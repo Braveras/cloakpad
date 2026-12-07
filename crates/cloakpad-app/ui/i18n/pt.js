@@ -148,7 +148,6 @@ I18N.add('pt', {
   'pf.direct': 'Usar o controle diretamente (não emular)',
   'pf.direct.d': 'Para jogos e emuladores que já usam o giroscópio e a vibração nativos do seu controle (Dolphin, Cemu, jogos com suporte ao Switch Pro…). Enquanto estiverem abertos, o Cloak pausa e não oculta nada: o jogo fala com o seu controle físico.',
   'pf.direct.badge': 'controle direto',
-  'gy.pt': 'Se um jogo já usa o giroscópio do seu Switch Pro (Dolphin, Cemu, jogos com suporte nativo…), crie um perfil para ele com “Usar o controle diretamente”: assim o jogo fala com o seu controle sem passar pelo Cloakpad.', 'gy.pt.go': 'Ir para Perfis',
   'pf.add': '+ Adicionar jogo', 'pf.pick': 'Abra o jogo e escolha-o aqui:',
   'pf.exe.ph': 'ou digite o .exe (ex.: eldenring.exe)', 'pf.exe.add': 'Adicionar',
   'pf.searching': 'Procurando…', 'pf.noapps': 'Não há mais programas com janela aberta.', 'pf.listfail': 'Não foi possível listar: {e}',
@@ -266,4 +265,7 @@ I18N.add('pt', {
   'd.visD': 'Um programa alheio ao Cloakpad continua vendo o controle físico, então os jogos o verão duplicado. Verifique se outro programa (antivírus, Steam, outro HidHide) não alterou a lista do HidHide.',
   'd.probeT': 'Teste de visibilidade', 'd.probeD': 'Não foi possível verificar: {1}',
   'd.probe2T': 'Teste de controle oculto', 'd.probe2D': 'Ative o Cloak para verificar se o controle físico fica oculto.',
+  'ex.direct': 'Usar o controle diretamente',
+  'ex.direct.hint': 'Para jogos que já usam o giroscópio e a vibração nativos do seu controle (Dolphin, Cemu…): enquanto estiverem abertos, o Cloak pausa e o jogo fala com o controle físico. Só é preciso se você deixa o Cloak sempre ativo; caso contrário, basta não ativá-lo para esse jogo.',
+  'ex.direct.empty': 'Adicione primeiro o jogo na aba Perfis.',
 });

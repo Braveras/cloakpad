@@ -185,12 +185,9 @@
   .profile .x { border: 0; background: transparent; color: var(--dim); cursor: pointer; font-size: 16px; width: 26px; height: 26px; border-radius: 8px; }
   .profile .x:hover { color: var(--bad); background: rgba(255,107,129,.12); }
   .profile.pt { background: rgba(120,200,255,.07); }
-  .profile .pdirect { grid-column: 1 / -1; display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; cursor: pointer; }
-  .profile .pdirect input { margin-top: 2px; flex: none; }
-  .profile .pdirect small { display: block; color: var(--dim); font-size: 11.5px; line-height: 1.45; margin-top: 2px; }
-  .gypt { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin: 0 0 12px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--glass); font-size: 12px; line-height: 1.45; color: var(--dim); }
-  .gypt button { flex: none; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 8px; padding: 5px 10px; font: inherit; cursor: pointer; }
-  .gypt button:hover { background: rgba(255,255,255,.07); }
+  .pdirect { display: flex; padding: 6px 0; gap: 8px; align-items: flex-start; font-size: 12.5px; cursor: pointer; }
+  .pdirect input { margin-top: 2px; flex: none; }
+  .pdirect small { display: block; color: var(--dim); font-size: 11.5px; line-height: 1.45; margin-top: 2px; }
   .empty { font-size: 12.5px; color: var(--dim); padding: 6px 0 10px; }
   .picker { margin-top: 8px; padding: 10px; border-radius: 12px; border: 1px dashed rgba(255,255,255,.14); }
   .picker .apps { max-height: 190px; overflow-y: auto; margin: 8px 0; }
@@ -581,7 +578,6 @@
       <section>
         <h3 data-i18n="gy.title">Giroscopio</h3>
         <p data-i18n="gy.hint" class="hint">Usa el movimiento del mando para apuntar. Elige qué hace y ajústalo; se aplica mientras Cloak está activo.</p>
-        <div class="gypt"><span data-i18n="gy.pt">Si un juego ya usa el giroscopio de tu Switch Pro (Dolphin, Cemu, juegos con soporte nativo…), crea un perfil para él con “Usar el mando directamente”: así el juego habla con tu mando sin pasar por Cloakpad.</span><button type="button" id="gy-pt-go" data-i18n="gy.pt.go">Ir a Perfiles</button></div>
         <div class="shiftbar"><label for="gy-mode" data-i18n="gy.mode">Qué hace el giroscopio</label><select class="sel" id="gy-mode"></select></div>
         <p class="hint" id="gy-mode-d" style="margin-top:2px"></p>
         <div id="gy-box">
@@ -667,6 +663,11 @@
         <p data-i18n="ex.monitor.hint" class="hint">Morado = pulsado en tu mando · borde verde = pulsado para los juegos (tras remapeo).</p>
         <div class="chips" id="chips"></div>
         <div class="mono" id="mon" style="margin-top:10px"></div>
+      </section>
+      <section>
+        <h3 data-i18n="ex.direct">Usar el mando directamente</h3>
+        <p data-i18n="ex.direct.hint" class="hint"></p>
+        <div id="ptlist"></div>
       </section>
       <section>
         <h3 data-i18n="ex.test">Probar sin juego</h3>
@@ -1232,6 +1233,15 @@
     const key = JSON.stringify(list) + I18N.lang;
     if (key === profKey) return;
     profKey = key;
+    const pl = $('ptlist');
+    pl.textContent = '';
+    if (!list.length) pl.append(h('div', { class: 'empty' }, t('ex.direct.empty')));
+    for (const p of list) {
+      const pt = h('input', { type: 'checkbox' });
+      pt.checked = !!p.passthrough;
+      pt.onchange = () => call('set_profile_passthrough', { id: p.id, on: pt.checked });
+      pl.append(h('label', { class: 'pdirect' }, pt, h('span', {}, p.name, h('small', {}, p.exe))));
+    }
     const box = $('profiles');
     box.textContent = '';
     if (!list.length) { box.append(h('div', { class: 'empty' }, t('pf.empty'))); return; }
@@ -1245,13 +1255,9 @@
       sw.onchange = () => call('set_profile_enabled', { id: p.id, on: sw.checked });
       const del = h('button', { class: 'x', title: t('pf.remove') }, '✕');
       del.onclick = () => { if (confirm(t('pf.removeconfirm', { name: p.name }))) call('remove_profile', { id: p.id }); };
-      const pt = h('input', { type: 'checkbox' });
-      pt.checked = !!p.passthrough;
-      pt.onchange = () => call('set_profile_passthrough', { id: p.id, on: pt.checked });
-      const direct = h('label', { class: 'pdirect' }, pt, h('span', {}, t('pf.direct'), h('small', {}, t('pf.direct.d'))));
       const sub = p.passthrough ? p.exe + ' · ' + t('pf.direct.badge') : p.exe + (p.tuning ? ' · ' + t('pf.own') : '');
       sel.hidden = !!p.passthrough; sel.disabled = !!p.passthrough;
-      box.append(h('div', { class: 'profile' + (p.passthrough ? ' pt' : '') }, h('div', { class: 'nm' }, p.name, h('small', {}, sub)), sel, sw, del, direct));
+      box.append(h('div', { class: 'profile' + (p.passthrough ? ' pt' : '') }, h('div', { class: 'nm' }, p.name, h('small', {}, sub)), sel, sw, del));
     }
   }
   async function loadApps() {
@@ -1608,7 +1614,6 @@
   });
   syncLangToNative();
 
-  $('gy-pt-go').onclick = () => setTab('profiles');
   go.onclick = () => call('set_enabled', { on: !(go.getAttribute('aria-pressed') === 'true') });
   $('outsel').onchange = (e) => { call('set_output', { id: e.target.value }); };
   $('devsel').onchange = (e) => call('select_device', { id: e.target.value });

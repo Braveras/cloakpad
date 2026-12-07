@@ -148,7 +148,6 @@ I18N.add('fr', {
   'pf.direct': 'Utiliser la manette directement (ne pas émuler)',
   'pf.direct.d': 'Pour les jeux et émulateurs qui utilisent déjà le gyroscope et les vibrations natifs de votre manette (Dolphin, Cemu, jeux compatibles Switch Pro…). Tant qu\'ils sont ouverts, Cloak se met en pause et ne masque rien : le jeu parle à votre manette physique.',
   'pf.direct.badge': 'manette directe',
-  'gy.pt': 'Si un jeu utilise déjà le gyroscope de votre Switch Pro (Dolphin, Cemu, jeux avec prise en charge native…), créez-lui un profil avec « Utiliser la manette directement » : le jeu parle alors à votre manette sans passer par Cloakpad.', 'gy.pt.go': 'Aller aux Profils',
   'pf.add': '+ Ajouter un jeu', 'pf.pick': 'Ouvrez le jeu et choisissez-le ici :',
   'pf.exe.ph': 'ou saisissez le .exe (ex. eldenring.exe)', 'pf.exe.add': 'Ajouter',
   'pf.searching': 'Recherche…', 'pf.noapps': 'Aucun autre programme avec une fenêtre ouverte.', 'pf.listfail': 'Impossible de lister : {e}',
@@ -266,4 +265,7 @@ I18N.add('fr', {
   'd.visD': 'Un programme extérieur à Cloakpad voit encore la manette physique : les jeux la verront donc en double. Vérifiez qu’aucun autre programme (antivirus, Steam, un autre HidHide) n’a modifié la liste HidHide.',
   'd.probeT': 'Test de visibilité', 'd.probeD': 'Vérification impossible : {1}',
   'd.probe2T': 'Test de manette masquée', 'd.probe2D': 'Activez Cloak pour vérifier que la manette physique est bien masquée.',
+  'ex.direct': 'Utiliser la manette directement',
+  'ex.direct.hint': 'Pour les jeux qui utilisent déjà le gyroscope et les vibrations natifs de votre manette (Dolphin, Cemu…) : tant qu\'ils sont ouverts, Cloak se met en pause et le jeu parle à votre manette physique. Utile seulement si Cloak reste toujours actif ; sinon, ne l\'activez simplement pas pour ce jeu.',
+  'ex.direct.empty': 'Ajoutez d\'abord le jeu dans l\'onglet Profils.',
 });

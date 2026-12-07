@@ -148,7 +148,6 @@ I18N.add('zh-Hans', {
   'pf.direct': '直接使用手柄(不模拟)',
   'pf.direct.d': '适用于已经使用手柄原生陀螺仪和震动的游戏与模拟器(Dolphin、Cemu、支持 Switch Pro 的游戏等)。它们运行期间,Cloak 会暂停且不隐藏任何东西:游戏直接与你的实体手柄通信。',
   'pf.direct.badge': '直接使用',
-  'gy.pt': '如果某个游戏已经在使用你的 Switch Pro 陀螺仪(Dolphin、Cemu、原生支持的游戏等),请为它创建一个配置文件并选择“直接使用手柄”:这样游戏会直接与手柄通信,不经过 Cloakpad。', 'gy.pt.go': '前往配置文件',
   'pf.add': '+ 添加游戏', 'pf.pick': '请先打开游戏，然后在这里选择：',
   'pf.exe.ph': '或输入 .exe 文件名（例如 eldenring.exe）', 'pf.exe.add': '添加',
   'pf.searching': '正在搜索…', 'pf.noapps': '没有更多已打开窗口的程序。', 'pf.listfail': '无法列出：{e}',
@@ -266,4 +265,7 @@ I18N.add('zh-Hans', {
   'd.visD': 'Cloakpad 之外的程序仍能看到实体手柄，因此游戏会看到两个手柄。请检查是否有其他程序（杀毒软件、Steam、另一个 HidHide）修改了 HidHide 的列表。',
   'd.probeT': '可见性测试', 'd.probeD': '无法检查：{1}',
   'd.probe2T': '手柄隐藏测试', 'd.probe2D': '开启 Cloak 即可检查实体手柄是否已被隐藏。',
+  'ex.direct': '直接使用手柄',
+  'ex.direct.hint': '适用于已原生使用手柄陀螺仪和震动的游戏（Dolphin、Cemu 等）：游戏运行期间 Cloak 会暂停，游戏直接与实体手柄通信。仅在你让 Cloak 始终开启时才需要；否则只要不为该游戏启用 Cloak 即可。',
+  'ex.direct.empty': '请先在“配置文件”标签页中添加该游戏。',
 });

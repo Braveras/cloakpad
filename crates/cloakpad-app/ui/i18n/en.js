@@ -148,7 +148,6 @@ I18N.add('en', {
   'pf.direct': 'Use the controller directly (do not emulate)',
   'pf.direct.d': 'For games and emulators that already use your controller\'s native gyroscope and vibration (Dolphin, Cemu, games with Switch Pro support…). While they are open, Cloak pauses and hides nothing: the game talks to your physical controller.',
   'pf.direct.badge': 'direct controller',
-  'gy.pt': 'If a game already uses your Switch Pro\'s gyroscope (Dolphin, Cemu, games with native support…), create a profile for it with “Use the controller directly”: the game then talks to your controller without going through Cloakpad.', 'gy.pt.go': 'Go to Profiles',
   'pf.add': '+ Add game', 'pf.pick': 'Open the game and pick it here:',
   'pf.exe.ph': 'or type the .exe (e.g. eldenring.exe)', 'pf.exe.add': 'Add',
   'pf.searching': 'Searching…', 'pf.noapps': 'No more programs with an open window.', 'pf.listfail': 'Couldn’t list them: {e}',
@@ -266,4 +265,7 @@ I18N.add('en', {
   'd.visD': 'A program outside Cloakpad can still see the physical controller, so games will see it twice. Check that no other program (antivirus, Steam, another HidHide) has changed the HidHide list.',
   'd.probeT': 'Visibility test', 'd.probeD': 'Couldn’t check: {1}',
   'd.probe2T': 'Hidden controller test', 'd.probe2D': 'Turn on Cloak to check that the physical controller gets hidden.',
+  'ex.direct': 'Use the controller directly',
+  'ex.direct.hint': 'For games that already use your controller\'s native gyroscope and vibration (Dolphin, Cemu…): while they are open, Cloak pauses and the game talks to your physical controller. Only needed if you keep Cloak always on; otherwise just don\'t enable it for that game.',
+  'ex.direct.empty': 'First add the game in the Profiles tab.',
 });
