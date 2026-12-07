@@ -7,7 +7,7 @@ juego lo vea duplicado: **esconde tu mando real y presenta a los juegos uno virt
 con tus ajustes aplicados.
 
 <p align="center">
-  <img src="docs/img/morfeo.gif" width="46%" alt="El dibujo del mando se transforma de Switch Pro a Xbox y a PlayStation: la carcasa, los sticks, la cruceta, los botones, los hombros y los gatillos se mueven a su sitio">
+  <img src="docs/img/morfeo.webp" width="46%" alt="El dibujo del mando se transforma de Switch Pro a Xbox y a PlayStation: la carcasa, los sticks, la cruceta, los botones, los hombros y los gatillos se mueven a su sitio">
 </p>
 <p align="center"><sub>Al activar Cloak, el dibujo pasa de <b>tu mando</b> al <b>mando que verán los juegos</b>: la forma, los sticks, la cruceta, los botones y los gatillos se reordenan con una animación. (Grabación real de la aplicación.)</sub></p>
 

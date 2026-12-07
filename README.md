@@ -6,7 +6,7 @@ Cloakpad is a Windows app that makes your gamepad work properly in any game, wit
 it **hides your real controller and shows games a virtual one** (Xbox 360 or DualShock 4) with your settings applied.
 
 <p align="center">
-  <img src="docs/img/morfeo.gif" width="46%" alt="The controller drawing morphs from Switch Pro to Xbox to PlayStation: body, sticks, d-pad, buttons, bumpers and triggers move into place">
+  <img src="docs/img/morfeo.webp" width="46%" alt="The controller drawing morphs from Switch Pro to Xbox to PlayStation: body, sticks, d-pad, buttons, bumpers and triggers move into place">
 </p>
 <p align="center"><sub>When Cloak turns on, the drawing morphs from <b>your controller</b> to <b>the controller games will see</b>: the shape, sticks, d-pad, buttons and triggers rearrange with an animation. (Real recording of the app.)</sub></p>
 
