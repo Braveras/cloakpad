@@ -1,5 +1,7 @@
 # Supported controllers
 
+Cloakpad is built for any gamepad: it hides the real one and gives games a virtual Xbox 360 or DualShock 4. In practice, only the Switch Pro is verified on real hardware so far; the others below are implemented but experimental.
+
 | Controller | Status | Notes |
 |---|---|---|
 | Nintendo Switch Pro (USB) | **Verified** with real hardware | Automatic stick-centre calibration |

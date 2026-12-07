@@ -5,7 +5,7 @@ User-facing docs: [README.md](README.md). Automation surface: [docs/automation.m
 
 ## What this is
 
-A Rust workspace that hides a physical game controller (HidHide on Windows, evdev grab on Linux) and presents a virtual
+A Rust workspace that hides any physical game controller (HidHide on Windows, evdev grab on Linux) and presents a virtual
 Xbox 360 / DualShock 4 (ViGEmBus / uinput), with per-game profiles, button/stick/gyro tuning and a profile library.
 Windows is the primary target. No telemetry and no network (single, opt-in exception: `install.rs`).
 

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 260" width="960" height="260" role="img" aria-labelledby="t d">
   <title id="t">How Cloakpad works</title>
-  <desc id="d">Your real controller is hidden from games by HidHide. Cloakpad reads it, applies your settings and presents a virtual Xbox 360 or DualShock 4 controller, made with ViGEmBus, to the game.</desc>
+  <desc id="d">Any real gamepad is hidden from games by HidHide. Cloakpad reads it, applies your settings and presents a virtual Xbox 360 or DualShock 4 controller, made with ViGEmBus, to the game.</desc>
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7bff"/><stop offset="1" stop-color="#4de1c8"/></linearGradient>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232842"/><stop offset="1" stop-color="#14172a"/></linearGradient>
@@ -20,8 +20,8 @@
   <!-- real controller -->
   <rect class="box" x="20" y="70" width="210" height="120" rx="16"/>
   <text class="tag" x="40" y="98">YOUR CONTROLLER</text>
-  <text class="t1" x="40" y="128">Switch Pro</text>
-  <text class="t2" x="40" y="152">USB or Bluetooth</text>
+  <text class="t1" x="40" y="128">Any gamepad</text>
+  <text class="t2" x="40" y="152">e.g. Switch Pro, DualSense…</text>
   <text class="t2" x="40" y="172">(hidden from games)</text>
 
   <!-- cloakpad -->

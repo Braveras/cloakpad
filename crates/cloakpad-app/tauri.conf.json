@@ -39,8 +39,8 @@
     "publisher": "Cloakpad",
     "copyright": "Copyright (c) Cloakpad contributors",
     "category": "Utility",
-    "shortDescription": "Hides your physical controller and emulates an Xbox 360 or DualShock 4 controller for any game",
-    "longDescription": "Cloakpad hides your physical controller with HidHide and presents a virtual Xbox 360 or DualShock 4 controller (ViGEmBus) so games see a single controller, with no duplicates. Includes stick settings, button remapping and per-game profiles.",
+    "shortDescription": "Hides any physical gamepad and emulates an Xbox 360 or DualShock 4 controller for any game",
+    "longDescription": "Cloakpad hides any physical gamepad with HidHide and presents a virtual Xbox 360 or DualShock 4 controller (ViGEmBus) so games see a single controller, with no duplicates. Includes stick settings, button remapping and per-game profiles.",
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"

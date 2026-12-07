@@ -14,13 +14,14 @@
 </p>
 <p align="center"><sub>Grabación real de la app: al activar Cloak, tu mando se transforma en el que verán los juegos.</sub></p>
 
-Cloakpad es una pequeña aplicación para Windows que **esconde tu mando real y presenta a los juegos un Xbox 360 o un
-DualShock 4 virtual** con tus ajustes aplicados. Usa un Switch Pro en juegos que solo entienden mandos Xbox, acaba con el
-«veo mi mando duplicado» y ten perfiles por juego, apuntado con giroscopio, remapeo y vibración en un solo sitio.
+Cloakpad es una pequeña aplicación para Windows que toma **cualquier mando, lo esconde y presenta a los juegos un único
+Xbox 360 o DualShock 4 virtual** con tus ajustes aplicados. Juega con un mando que el juego no entiende, acaba con el
+«veo mi mando duplicado» y ten perfiles por juego, remapeo, vibración y (si el mando lo tiene) apuntado con giroscopio en un solo sitio.
 
-> **Estado: v0.1, pre-release.** Verificado con hardware real con un **mando Nintendo Switch Pro (USB y Bluetooth)** en
-> Plataforma: **Windows 10/11 (verificado en Windows 11)**. DualShock 4, DualSense y mandos HID genéricos están
-> implementados pero son **experimentales** (ver [mandos soportados](docs/CONTROLLERS.md)).
+> **Estado: v0.1, pre-release.** La idea vale para cualquier mando, pero hasta ahora solo el **mando Nintendo Switch Pro
+> (USB y Bluetooth)** está **verificado con hardware real**. DualShock 4, DualSense y mandos HID genéricos están
+> implementados pero son **experimentales**; Joy-Con y otros no están soportados (ver [mandos soportados](docs/CONTROLLERS.md)).
+> Plataforma: **Windows 10/11 (verificado en Windows 11)**.
 
 ## Demo
 
@@ -29,7 +30,7 @@ DualShock 4 virtual** con tus ajustes aplicados. Usa un Switch Pro en juegos que
 
 ## Cómo funciona
 
-<p align="center"><img src="docs/img/how-it-works.svg" width="92%" alt="HidHide esconde tu mando; Cloakpad lo lee, aplica tus ajustes y emite un Xbox 360 o DualShock 4 virtual al juego"></p>
+<p align="center"><img src="docs/img/how-it-works.svg" width="92%" alt="HidHide esconde cualquier mando; Cloakpad lo lee, aplica tus ajustes y emite un Xbox 360 o DualShock 4 virtual al juego"></p>
 
 ## Capturas
 
@@ -65,7 +66,7 @@ La herramienta de línea de comandos y el servidor MCP (`cloakpad-cli`) vienen e
 
 - 🎮 Salida **Xbox 360 o DualShock 4 virtual**, con tu mando real oculto para el resto de programas.
 - 🧭 **Perfiles por juego** que se activan solos mientras el juego está abierto, más una **biblioteca de perfiles de la comunidad**.
-- 🎯 **Apuntado con giroscopio** (Switch Pro): sensibilidad real, ratchet, activar manteniendo un botón, flick stick, vista previa en vivo. Las opciones avanzadas (flick stick, ratchet, aceleración, unidades) se han probado solo con entrada sintética, aún no en juegos reales.
+- 🎯 **Apuntado con giroscopio** (mandos con giroscopio; verificado en Switch Pro): sensibilidad real, ratchet, activar manteniendo un botón, flick stick, vista previa en vivo. Las opciones avanzadas (flick stick, ratchet, aceleración, unidades) se han probado solo con entrada sintética, aún no en juegos reales.
 - 🔧 Zonas muertas y curvas, **remapeo** completo, **turbo**, **capas Shift**, intercambios rápidos, detector de drift.
 - 📳 **Vibración de vuelta** al mando, nivel de batería, USB y Bluetooth.
 - 🛟 **Restauración integrada**: se restaura al desactivar Cloak o al cerrar, automáticamente en el siguiente arranque tras un cierre inesperado, y siempre a un clic (*Restaurar mi mando ahora*). Diagnóstico integrado para el problema del mando doble.
@@ -78,7 +79,7 @@ Todo el detalle: [docs/FEATURES.md](docs/FEATURES.md).
 
 | Mando | Estado |
 |---|---|
-| Nintendo **Switch Pro**, USB y Bluetooth | ✅ **Verificado** con hardware real |
+| Nintendo **Switch Pro**, USB y Bluetooth | ✅ **Verificado** con hardware real (el único por ahora) |
 | DualShock 4, DualSense / Edge, otros mandos HID | 🧪 Experimental, nunca probado con hardware real |
 | Joy-Con, adaptador GameCube, Switch 2, DualShock 3, Steam Controller/Deck | ❌ No soportados |
 

@@ -10,8 +10,8 @@ PackageUrl: https://github.com/Braveras/cloakpad
 License: MIT OR Apache-2.0
 LicenseUrl: https://github.com/Braveras/cloakpad/blob/master/LICENSE-MIT
 Copyright: Copyright (c) Cloakpad contributors
-ShortDescription: Hide your physical gamepad and emulate a single Xbox 360 or DualShock 4 controller for any game.
-Description: Cloakpad hides your physical controller with HidHide and presents one virtual Xbox 360 or DualShock 4 controller (ViGEmBus), so games see a single pad with no duplicates. Includes stick tuning, button remapping, per-game profiles and gyro support. It makes no network requests except when you press "Install for me" in the setup wizard.
+ShortDescription: Hide any physical gamepad and emulate a single Xbox 360 or DualShock 4 controller for any game.
+Description: Cloakpad hides any physical gamepad with HidHide and presents one virtual Xbox 360 or DualShock 4 controller (ViGEmBus), so games see a single pad with no duplicates. Includes stick tuning, button remapping, per-game profiles and gyro support. It makes no network requests except when you press "Install for me" in the setup wizard.
 Moniker: cloakpad
 Tags:
   - controller

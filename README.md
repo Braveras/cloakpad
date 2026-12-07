@@ -1,6 +1,6 @@
 <h1 align="center">Cloakpad</h1>
 
-<p align="center"><b>Hide your controller. Give games the one they understand.</b><br>No double inputs. No telemetry.</p>
+<p align="center"><b>Hide your gamepad. Give games the one they understand.</b><br>No double inputs. No telemetry.</p>
 
 <p align="center">
   <a href="https://github.com/Braveras/cloakpad/actions/workflows/ci.yml"><img src="https://github.com/Braveras/cloakpad/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -14,13 +14,14 @@
 </p>
 <p align="center"><sub>Real recording of the app: when Cloak turns on, your controller morphs into what games will see.</sub></p>
 
-Cloakpad is a small Windows app that **hides your real gamepad and shows games a virtual Xbox 360 or DualShock 4**
-with your settings applied. Use a Switch Pro in games that only understand Xbox pads, kill the "my controller shows up
-twice" problem, and get per-game profiles, gyro aiming, remapping and rumble, all in one place.
+Cloakpad is a small Windows app that takes **any gamepad, hides it, and shows games a single virtual Xbox 360 or
+DualShock 4** with your settings applied. Play with a pad the game does not understand, kill the "my controller shows up
+twice" problem, and get per-game profiles, remapping, rumble and (where the pad has it) gyro aiming, all in one place.
 
-> **Status: v0.1, pre-release.** Verified on real hardware with a **Nintendo Switch Pro controller (USB and Bluetooth)**
-> Platform: **Windows 10/11 (verified on Windows 11)**. DualShock 4, DualSense and generic HID pads are implemented but
-> **experimental** (see [supported controllers](docs/CONTROLLERS.md)).
+> **Status: v0.1, pre-release.** The idea works for any gamepad, but so far only the **Nintendo Switch Pro controller
+> (USB and Bluetooth)** is **verified on real hardware**. DualShock 4, DualSense and generic HID pads are implemented but
+> **experimental**; Joy-Con and others are unsupported (see [supported controllers](docs/CONTROLLERS.md)).
+> Platform: **Windows 10/11 (verified on Windows 11)**.
 
 ## Demo
 
@@ -29,7 +30,7 @@ twice" problem, and get per-game profiles, gyro aiming, remapping and rumble, al
 
 ## How it works
 
-<p align="center"><img src="docs/img/how-it-works.svg" width="92%" alt="Your controller is hidden by HidHide; Cloakpad reads it, applies your settings, and emits a virtual Xbox 360 or DualShock 4 controller to the game"></p>
+<p align="center"><img src="docs/img/how-it-works.svg" width="92%" alt="Any gamepad is hidden by HidHide; Cloakpad reads it, applies your settings, and emits a virtual Xbox 360 or DualShock 4 controller to the game"></p>
 
 ## Screenshots
 
@@ -63,9 +64,9 @@ The command-line tool and MCP server (`cloakpad-cli`) ship in the portable zip a
 
 ## Highlights
 
-- 🎮 **Virtual Xbox 360 or DualShock 4** output, with your real pad hidden from every other program.
+- 🎮 **Any gamepad in, one virtual Xbox 360 or DualShock 4 out**, with your real pad hidden from every other program.
 - 🧭 **Per-game profiles** that switch on by themselves while the game runs, plus a **community profile library**.
-- 🎯 **Gyro aiming** (Switch Pro): real-world sensitivity, ratchet, hold-to-activate, flick stick, live preview. The advanced options (flick stick, ratchet, acceleration, units) were tested with synthetic input only, not yet in real games.
+- 🎯 **Gyro aiming** (pads with a gyro; verified on Switch Pro): real-world sensitivity, ratchet, hold-to-activate, flick stick, live preview. The advanced options (flick stick, ratchet, acceleration, units) were tested with synthetic input only, not yet in real games.
 - 🔧 Dead zones and curves, full **remapping**, **turbo**, **Shift layers**, quick swaps, drift detector.
 - 📳 **Rumble sent back** to your controller, battery level, USB and Bluetooth.
 - 🛟 **Restore built in**: restored when you turn Cloak off or quit, automatically at next launch after a crash, and always one click away (*Restore my controller now*). Built-in diagnostics for the double-controller problem.
@@ -78,7 +79,7 @@ Everything in detail: [docs/FEATURES.md](docs/FEATURES.md).
 
 | Controller | Status |
 |---|---|
-| Nintendo **Switch Pro**, USB and Bluetooth | ✅ **Verified** on real hardware |
+| Nintendo **Switch Pro**, USB and Bluetooth | ✅ **Verified** on real hardware (the only one so far) |
 | DualShock 4, DualSense / Edge, other HID gamepads | 🧪 Experimental, never tested on real hardware |
 | Joy-Con, GameCube adapter, Switch 2, DualShock 3, Steam Controller/Deck | ❌ Not supported |
 
