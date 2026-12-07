@@ -7,7 +7,7 @@
 <style>
   @font-face { font-family: "Inter"; src: url("fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
   :root {
-    --bg: #07080d; --ink: #eef0f8; --muted: #8a90a8; --dim: #565c74;
+    --bg: #07080d; --ink: #eef0f8; --muted: #8a90a8; --dim: #8a90a8;
     --line: rgba(255,255,255,.07); --glass: rgba(255,255,255,.035);
     --v: #8b7bff; --c: #4de1c8; --bad: #ff6b81; --warn: #ffc65c;
   }
@@ -118,13 +118,15 @@
   .seg button:hover { color: var(--ink); }
   .seg button.sel { background: rgba(255,255,255,.1); color: var(--ink); box-shadow: 0 0 0 1px rgba(255,255,255,.1) inset; }
   #go { display: flex; align-items: center; gap: 12px; padding: 15px 34px; border-radius: 99px; border: 1px solid rgba(255,255,255,.14);
-    background: var(--glass); color: var(--ink); font: 600 15px "Inter", "Segoe UI", sans-serif; cursor: pointer;
+    background: linear-gradient(120deg, #6a4cff, #14c9ad); border-color: transparent; color: #fff; box-shadow: 0 6px 28px rgba(106,76,255,.35); font: 600 15px "Inter", "Segoe UI", sans-serif; cursor: pointer;
     backdrop-filter: blur(10px); transition: transform .12s, box-shadow .3s, background .3s; }
   #go svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  #go:hover:not(:disabled) { transform: translateY(-1px); background: rgba(255,255,255,.07); }
+  #go:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.1); }
+  #go:focus-visible, #gear:focus-visible, .wc button:focus-visible, .drawer button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   #go:active:not(:disabled) { transform: translateY(1px) scale(.99); }
-  #go[aria-pressed="true"] { background: linear-gradient(120deg, #6a4cff, #14c9ad); border-color: transparent; box-shadow: 0 8px 36px rgba(106,76,255,.45), 0 0 0 1px rgba(255,255,255,.12) inset; }
-  #go:disabled { opacity: .4; cursor: not-allowed; }
+  #go[aria-pressed="true"] { background: var(--glass); border-color: rgba(255,255,255,.28); box-shadow: none; }
+  #go:disabled { opacity: .4; cursor: not-allowed; filter: grayscale(.7); }
+  .drawer:not(.open) { visibility: hidden; }
   .note { font-size: 12.5px; color: var(--muted); min-height: 18px; text-align: center; max-width: 680px; transition: color .3s; }
   .note.warn { color: var(--warn); }
   footer { position: relative; z-index: 1; display: flex; justify-content: space-between; padding: 0 22px 12px; font-size: 11px; color: var(--dim); flex: none; }
@@ -137,7 +139,7 @@
   .padbox { padding-bottom: 40px; }
   .actions { padding: 6px 0 26px; gap: 14px; }
   .note.err { color: var(--bad); }
-  .scrim { position: absolute; left: 0; right: 0; top: 46px; bottom: 0; z-index: 18; background: rgba(4,5,9,.5); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .scrim { position: absolute; left: 0; right: 0; top: 46px; bottom: 0; z-index: 18; background: rgba(4,5,9,.6); opacity: 0; pointer-events: none; transition: opacity .25s; }
   .scrim.open { opacity: 1; pointer-events: auto; }
   .drawer { position: absolute; top: 46px; right: 0; bottom: 0; width: 420px; max-width: 100%; z-index: 19; display: flex; flex-direction: column;
     background: rgba(13,15,24,.94); backdrop-filter: blur(22px); border-left: 1px solid var(--line); transform: translateX(102%); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
@@ -209,7 +211,7 @@
   .rcard .rl { font-size: 10.5px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--dim); display: flex; align-items: center; gap: 8px; }
   .rcard select { -webkit-appearance: none; appearance: none; background: transparent; border: 0; outline: none; color: var(--ink); font: 600 14.5px "Inter", "Segoe UI", sans-serif; cursor: pointer; padding: 0 18px 0 0; max-width: 260px;
     background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: right 5px center, right 0 center; background-size: 5px 5px; background-repeat: no-repeat; }
-  .rcard select:disabled { cursor: default; background-image: none; padding-right: 0; color: var(--muted); }
+  .rcard select:disabled { cursor: default; background-image: none; padding-right: 0; color: var(--ink); }
   .rcard select option { background: #14161f; color: #eef0f8; }
   .rcard.on { border-color: rgba(77,225,200,.4); box-shadow: 0 0 26px rgba(77,225,200,.12); }
   .rcard.out.on { border-color: rgba(139,123,255,.5); box-shadow: 0 0 26px rgba(139,123,255,.18); }
@@ -277,7 +279,7 @@
   </div>
   <div class="spacer" data-tauri-drag-region></div>
   <div class="wc">
-    <button id="gear" class="gear" title="Avanzado" aria-label="Avanzado"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <button id="gear" class="gear" title="Ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <button id="w-min" title="Minimizar"><svg viewBox="0 0 11 11"><path d="M1 5.5h9"/></svg></button>
     <button id="w-max" title="Maximizar"><svg viewBox="0 0 11 11"><rect x="1.5" y="1.5" width="8" height="8"/></svg></button>
     <button id="w-x" class="x" title="Cerrar"><svg viewBox="0 0 11 11"><path d="M1 1l9 9M10 1l-9 9"/></svg></button>
@@ -353,7 +355,7 @@
       </g>
 
       <g class="ghosttxt">
-        <text x="380" y="262" text-anchor="middle" fill="#e9ecf8" font-size="26" font-weight="600" font-family="Inter, Segoe UI, sans-serif">Conecta tu mando por USB</text>
+        <text x="380" y="262" text-anchor="middle" fill="#e9ecf8" font-size="26" font-weight="600" font-family="Inter, Segoe UI, sans-serif">Conecta tu mando con un cable USB</text>
         <text x="380" y="294" text-anchor="middle" fill="#8a90a8" font-size="15" font-family="Inter, Segoe UI, sans-serif">Switch Pro · DualShock 4 · DualSense</text>
       </g>
     </svg>
@@ -363,14 +365,14 @@
 <div class="actions">
   <button id="go" aria-pressed="false" disabled>
     <svg viewBox="0 0 24 24"><path d="M12 3 19.5 6v5.5c0 4.4-3 8.1-7.5 9.5-4.5-1.4-7.5-5.1-7.5-9.5V6z"/></svg>
-    <span id="go-t">Activar Cloak</span>
+    <span id="go-t">Activar</span>
   </button>
   <div class="note" id="note">&nbsp;</div>
 </div>
 
 <div class="scrim" id="scrim"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<aside class="drawer" id="drawer" aria-label="Configuración avanzada" aria-hidden="true">
+<aside class="drawer" id="drawer" aria-label="Ajustes" aria-hidden="true">
   <header><h2>Avanzado</h2><button class="dclose" id="d-close" title="Cerrar (Esc)">✕</button></header>
   <div class="tabs" id="tabs" role="tablist">
     <button data-tab="general" class="sel" role="tab">General</button>
@@ -408,7 +410,7 @@
           <div class="link" id="l2"></div>
           <div class="node" id="n-x360"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/></svg></div><div class="t" id="t-out">Virtual</div><div class="s" id="s-x360">Inactivo</div></div>
           <div class="link" id="l3"></div>
-          <div class="node" id="n-game"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><div class="t">Juegos</div><div class="s" id="s-game">Ven el físico</div></div>
+          <div class="node" id="n-game"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><div class="t">Juegos</div><div class="s" id="s-game">Ven tu mando real</div></div>
         </div>
       </section>
     </div>
@@ -420,7 +422,7 @@
         <div class="sticks" id="stickpanels"></div>
         <div class="legend2"><span><i style="background:#8b7bff"></i>mando</span><span><i style="background:transparent;border:2px solid #4de1c8"></i>juegos</span><span><i style="background:rgba(255,107,129,.5)"></i>zona muerta</span><span><i style="background:transparent;border:1px dashed #ffc65c"></i>tope</span></div>
         <div class="drift">
-          <b>Medir el drift</b>
+          <b>Detectar drift (stick que se mueve solo)</b>
           <div class="hint" style="margin:3px 0 8px">Suelta los dos sticks y pulsa. Durante 3 s se anota lo que se desvían en reposo y se propone una zona muerta.</div>
           <div class="inline"><button class="btn sm" id="drift-go">Medir (3 s)</button><span id="drift-res" class="hint" style="margin:0"></span></div>
           <div class="bar" id="drift-bar"><i></i></div>
@@ -445,7 +447,7 @@
         <label class="row"><span>Gatillos ↔ hombros<small>L1/R1 hacen de L2/R2 y al revés</small></span><input type="checkbox" class="sw" id="t-swap_triggers_bumpers"></label>
       </section>
       <section>
-        <h3>Remapeo completo</h3>
+        <h3>Reasignar botones</h3>
         <p class="hint">Para cada botón de tu mando elige qué botón verán los juegos. Se aplica al final, después de los atajos de arriba.</p>
         <table class="remap" id="remap"></table>
         <button class="btn sm" id="remap-reset" style="margin-top:10px">Restablecer remapeo</button>
@@ -723,8 +725,8 @@
       ctl[k] = { dz, od };
       box.append(h('div', { class: 'stickcol' },
         h('h4', {}, name), canvas, ro[k],
-        h('div', { class: 'range' }, h('label', { for: 'dz-' + k }, 'Zona muerta'), dz.el, dz.out),
-        h('div', { class: 'range' }, h('label', { for: 'od-' + k }, 'Zona exterior (tope)'), od.el, od.out),
+        h('div', { class: 'range' }, h('label', { for: 'dz-' + k }, 'Zona muerta (ignora lo pequeño)'), dz.el, dz.out),
+        h('div', { class: 'range' }, h('label', { for: 'od-' + k }, 'Recorte exterior (llega al máximo antes)'), od.el, od.out),
         h('div', { class: 'range', style: 'grid-template-columns:1fr' }, h('label', { for: 'cu-' + k }, 'Curva'), cu),
         h('label', { class: 'row' }, h('span', {}, 'Invertir horizontal'), ix),
         h('label', { class: 'row' }, h('span', {}, 'Invertir vertical'), iy)));
@@ -768,7 +770,7 @@
       tb.append(h('tr', { class: cur !== b ? 'mod' : '' }, h('td', {}, fullname(inFam, b)), h('td', {}, sel)));
     }
   }
-  $('remap-reset').onclick = () => edit((t) => { t.remap = {}; });
+  $('remap-reset').onclick = () => { if (confirm('¿Restablecer todas las reasignaciones de botones?')) edit((t) => { t.remap = {}; }); };
 
   // Objetivo de edición (globales o un perfil).
   function renderTarget(st) {
@@ -779,7 +781,7 @@
     targetKey = key;
     const sel = $('tsel');
     sel.textContent = '';
-    sel.append(h('option', { value: '' }, 'Todos los juegos (globales)'));
+    sel.append(h('option', { value: '' }, 'Todos los juegos'));
     for (const p of profs) sel.append(h('option', { value: p.id }, 'Perfil: ' + p.name));
     sel.value = target || '';
     const p = target ? profs.find((x) => x.id === target) : null;
@@ -806,7 +808,7 @@
       sw.checked = p.enabled;
       sw.onchange = () => call('set_profile_enabled', { id: p.id, on: sw.checked });
       const del = h('button', { class: 'x', title: 'Quitar perfil' }, '✕');
-      del.onclick = () => call('remove_profile', { id: p.id });
+      del.onclick = () => { if (confirm('¿Quitar el perfil «' + p.name + '»?')) call('remove_profile', { id: p.id }); };
       box.append(h('div', { class: 'profile' }, h('div', { class: 'nm' }, p.name, h('small', {}, p.exe + (p.tuning ? ' · ajustes propios' : ''))), sel, sw, del));
     }
   }
@@ -951,13 +953,13 @@
 
   function noteFor(s) {
     if (s.crashed) return ['Error interno: reinicia Cloakpad. Tu mando físico vuelve a estar visible.', 'err'];
-    if (!s.hidhide_ok || !s.vigem_ok) return ['Faltan drivers: instala ' + [!s.hidhide_ok && 'HidHide', !s.vigem_ok && 'ViGEmBus'].filter(Boolean).join(' y ') + ' para continuar.', 'warn'];
+    if (!s.hidhide_ok || !s.vigem_ok) return ['Falta un componente de Windows (' + [!s.hidhide_ok && 'HidHide', !s.vigem_ok && 'ViGEmBus'].filter(Boolean).join(' y ') + '). Instálalo y reinicia Cloakpad; tu mando sigue funcionando mientras tanto.', 'warn'];
     if (/no se pudo|error|dañados/i.test(s.message || '')) return [s.message, 'warn'];
-    if (!s.pad_connected) return [s.enabled ? 'Cloak se activará en cuanto conectes el mando.' : 'Conecta el mando con un cable USB que transmita datos.', ''];
+    if (!s.pad_connected) return [s.enabled ? 'Se activará en cuanto conectes el mando.' : 'Conecta tu mando con un cable USB que transmita datos (Bluetooth no sirve).', ''];
     if (s.input && !s.input.verified && !s.hidden) return [s.input.name + ': soporte experimental, aún sin probar con un mando real.', 'warn'];
     if (s.hidden) return [s.auto && s.profile ? 'Perfil «' + s.profile + '»: Cloak se apaga solo al cerrar el juego.' : 'Los juegos ven un único mando: ' + s.output.name + '.', ''];
     if (s.enabled) return [s.message || 'Activando…', ''];
-    return ['Listo. Activa Cloak para que los juegos vean un ' + s.output.name + '.', ''];
+    return ['Listo. Al activar, tu mando se oculta y los juegos verán un mando ' + s.output.name + '. Tú lo sigues usando igual.', ''];
   }
 
   function render(s) {
@@ -1001,7 +1003,7 @@
     setNode('n-pad', s.pad_connected, 's-pad', s.pad_connected ? 'Conectado' : 'Sin mando');
     setNode('n-cloak', s.hidden, 's-cloak', s.hidden ? 'Oculto' : 'Visible');
     setNode('n-x360', s.virtual_connected, 's-x360', s.virtual_connected ? (s.xinput_slot != null ? 'XInput ' + (s.xinput_slot + 1) : 'Conectado') : 'Inactivo');
-    setNode('n-game', s.virtual_connected, 's-game', s.virtual_connected ? 'Ven 1 mando' : 'Ven el físico');
+    setNode('n-game', s.virtual_connected, 's-game', s.virtual_connected ? 'Ven un mando' : 'Ven tu mando real');
     $('l1').classList.toggle('on', s.pad_connected); $('l2').classList.toggle('on', s.virtual_connected); $('l3').classList.toggle('on', s.virtual_connected);
 
     for (const k of ['auto_enable_on_launch', 'keep_in_tray_when_active', 'auto_center']) setChecked('s-' + k, st[k]);
@@ -1020,7 +1022,7 @@
     const ready = s.pad_connected && s.hidhide_ok && s.vigem_ok;
     go.disabled = (!ready && !s.enabled) || !!s.crashed;
     go.setAttribute('aria-pressed', s.enabled ? 'true' : 'false');
-    $('go-t').textContent = s.enabled ? 'Desactivar Cloak' : 'Activar Cloak';
+    $('go-t').textContent = s.enabled ? (s.auto && s.profile ? 'Pausar hasta cerrar el juego' : 'Desactivar') : 'Activar';
     const [text, cls] = noteFor(s);
     const note = $('note');
     if (note.textContent !== text) note.textContent = text;
