@@ -21,6 +21,8 @@ fn curve(t: f32, c: Curve) -> f32 {
 
 /// Forma un stick: inversión, zona muerta interior (con reescalado), zona muerta exterior y curva.
 pub fn shape_stick(v: (i16, i16), inner: u8, outer: u8, c: Curve, inv_x: bool, inv_y: bool) -> (i16, i16) {
+    // Sin ajustes, el stick pasa intacto (también las esquinas de mandos con puerta cuadrada).
+    if inner == 0 && outer == 0 && c == Curve::Linear && !inv_x && !inv_y { return v; }
     let sx = if inv_x { -1.0 } else { 1.0 };
     let sy = if inv_y { -1.0 } else { 1.0 };
     let (x, y) = (v.0 as f32 * sx, v.1 as f32 * sy);
@@ -57,6 +59,11 @@ fn remap(s: &mut PadState, map: &BTreeMap<String, String>) {
         if dest == "LT" { lt = lt.max(analog); }
         if dest == "RT" { rt = rt.max(analog); }
     }
+    // Zona baja del gatillo analógico (por debajo del umbral de "pulsado"): si ese gatillo no se
+    // remapea a otro sitio, su valor pasa tal cual.
+    let keeps = |name: &str| map.get(name).map_or(true, |d| d == name);
+    if keeps("LT") && src.lt > 0 { lt = lt.max(src.lt); }
+    if keeps("RT") && src.rt > 0 { rt = rt.max(src.rt); }
     s.buttons = out;
     s.lt = lt;
     s.rt = rt;
@@ -200,10 +207,15 @@ mod tests {
         let s = PadState { rt: 120, ..Default::default() };
         let r = apply(s, &map(&[("RT", "S")]));
         assert_eq!((r.rt, r.buttons), (0, btn::SOUTH));
-        // gatillo analógico parcial sin remapear conserva su valor
-        let s = PadState { lt: 120, ..Default::default() };
-        let r = apply(s, &map(&[("S", "N")]));
-        assert_eq!(r.lt, 120);
+        // gatillo analógico parcial sin remapear conserva su valor, también la zona baja
+        for v in [120u8, 10] {
+            let s = PadState { lt: v, ..Default::default() };
+            let r = apply(s, &map(&[("S", "N")]));
+            assert_eq!(r.lt, v);
+        }
+        // esquinas de puerta cuadrada intactas sin ajustes
+        let s = PadState { left: (32767, 32767), ..Default::default() };
+        assert_eq!(apply(s, &none()).left, (32767, 32767));
     }
 
     #[test]

@@ -163,28 +163,36 @@ fn clear_profile_tuning(id: String, engine: State<Engine>) {
 
 /// Lo que se comparte entre equipos: ajustes de botones, perfiles y salida (no las preferencias del sistema).
 #[derive(Serialize, serde::Deserialize, Default)]
-#[serde(default)]
 struct Shareable {
-    output: String,
-    tuning: Tuning,
-    profiles: Vec<Profile>,
+    #[serde(default)]
+    output: Option<String>,
+    #[serde(default)]
+    tuning: Option<Tuning>,
+    #[serde(default)]
+    profiles: Option<Vec<Profile>>,
 }
 
 #[tauri::command]
 fn export_settings(engine: State<Engine>) -> Result<String, String> {
     let s = engine.snapshot().settings;
-    serde_json::to_string_pretty(&Shareable { output: s.output, tuning: s.tuning, profiles: s.profiles }).map_err(|e| e.to_string())
+    serde_json::to_string_pretty(&Shareable { output: Some(s.output), tuning: Some(s.tuning), profiles: Some(s.profiles) }).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 fn import_settings(json: String, engine: State<Engine>) -> Result<usize, String> {
     let bom = char::from_u32(0xFEFF).unwrap_or(' ');
     let sh: Shareable = serde_json::from_str(json.trim().trim_start_matches(bom)).map_err(|e| format!("JSON no válido: {e}"))?;
-    let n = sh.profiles.len();
+    if sh.output.is_none() && sh.tuning.is_none() && sh.profiles.is_none() {
+        return Err("El texto no parece una configuración de Cloakpad (faltan output, tuning y profiles).".into());
+    }
+    // Recuento tras sanear, igual que quedará guardado.
+    let n = sh.profiles.as_ref().map_or(0, |p| {
+        cloakpad_core::settings::Settings { profiles: p.clone(), ..Default::default() }.sanitized().profiles.len()
+    });
     engine.update(move |s| {
-        if !sh.output.is_empty() { s.output = sh.output; }
-        s.tuning = sh.tuning;
-        s.profiles = sh.profiles; // `sanitized` corrige ids, ejecutables y salidas
+        if let Some(o) = sh.output { if !o.is_empty() { s.output = o; } }
+        if let Some(t) = sh.tuning { s.tuning = t; }
+        if let Some(p) = sh.profiles { s.profiles = p; } // `sanitized` corrige ids, ejecutables y salidas
     });
     Ok(n)
 }

@@ -143,8 +143,14 @@ impl Settings {
             if p.output.as_deref().is_some_and(|o| crate::output::OutputKind::from_id(o).is_none()) { p.output = None; }
             p.tuning = p.tuning.take().map(Tuning::sanitized);
             if p.name.trim().is_empty() { p.name = p.exe.trim_end_matches(".exe").to_string(); }
-            if p.id.is_empty() { p.id = format!("p{}", seen.len() + 1); }
-            seen.insert(p.id.clone())
+            // id vacío o repetido: se regenera en vez de descartar el perfil
+            if p.id.is_empty() || seen.contains(&p.id) {
+                let mut n = seen.len() + 1;
+                while seen.contains(&format!("p{n}")) { n += 1; }
+                p.id = format!("p{n}");
+            }
+            seen.insert(p.id.clone());
+            true
         });
         // un ejecutable solo puede estar en un perfil
         let mut exes = std::collections::HashSet::new();
@@ -198,6 +204,15 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn ids_repetidos_se_regeneran_sin_perder_perfiles() {
+        let p = |id: &str, exe: &str| Profile { id: id.into(), exe: exe.into(), ..Default::default() };
+        let s = Settings { profiles: vec![p("", "a.exe"), p("p1", "b.exe"), p("p1", "c.exe")], ..Default::default() }.sanitized();
+        assert_eq!(s.profiles.len(), 3);
+        let ids: std::collections::HashSet<_> = s.profiles.iter().map(|p| p.id.clone()).collect();
+        assert_eq!(ids.len(), 3);
     }
 
     #[test]
@@ -288,8 +303,9 @@ mod tests {
         let s = s.sanitized();
         assert_eq!(s.output, "xbox360");
         assert_eq!(s.tuning.deadzone_left, 30);
-        assert_eq!(s.profiles.len(), 1);
+        assert_eq!(s.profiles.len(), 2); // a y b; el exe repetido y el vacío se descartan
         assert_eq!(s.profiles[0].output, None);
         assert_eq!(s.profiles[0].name, "a");
+        assert_ne!(s.profiles[0].id, s.profiles[1].id); // el id repetido se regenera
     }
 }

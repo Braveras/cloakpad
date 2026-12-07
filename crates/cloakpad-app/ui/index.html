@@ -566,8 +566,9 @@
   function edit(fn) {
     const t = local || tuningOf(last ? last.settings : DEF_SETTINGS);
     fn(t); local = t;
-    clearTimeout(localTimer); localTimer = setTimeout(() => { local = null; }, 600);
-    clearTimeout(sendTimer); sendTimer = setTimeout(() => call('set_tuning', { tuning: t, profileId: target }), 40);
+    const pid = target; // el destino es el de ESTA edición, aunque luego cambie el selector
+    clearTimeout(localTimer); localTimer = setTimeout(() => { local = null; }, 1500);
+    clearTimeout(sendTimer); sendTimer = setTimeout(() => call('set_tuning', { tuning: t, profileId: pid }), 40);
   }
 
   // ── etiquetas del mando, con animación al cambiar de familia ──
@@ -807,19 +808,22 @@
   $('recal').onclick = () => { call('recalibrate'); };
   const drift = { on: false, t0: 0, maxL: 0, maxR: 0, moved: false, sug: null };
   function driftStart() {
-    Object.assign(drift, { on: true, t0: performance.now(), maxL: 0, maxR: 0, moved: false, sug: null });
+    Object.assign(drift, { on: true, t0: performance.now(), prev: performance.now(), n: 0, maxL: 0, maxR: 0, moved: false, sug: null });
     $('drift-go').disabled = true; $('drift-apply').hidden = true; $('drift-bar').style.display = 'block'; $('drift-res').textContent = 'Midiendo… no toques los sticks.';
   }
   function driftTick(s) {
     if (!drift.on) return;
-    const el = (performance.now() - drift.t0) / 3000;
+    const now = performance.now();
+    if (now - drift.prev > 1000) { drift.t0 = now; drift.n = 0; drift.maxL = 0; drift.maxR = 0; } // la ventana estuvo oculta: reiniciar
+    drift.prev = now; drift.n++;
+    const el = (now - drift.t0) / 3000;
     $('drift-bar').firstElementChild.style.width = Math.min(100, el * 100) + '%';
     const mag = (v) => Math.hypot(v[0], v[1]);
     drift.maxL = Math.max(drift.maxL, mag(s.raw_left)); drift.maxR = Math.max(drift.maxR, mag(s.raw_right));
     if (drift.maxL > 0.45 || drift.maxR > 0.45) drift.moved = true;
     if (el < 1) return;
     drift.on = false; $('drift-go').disabled = false; $('drift-bar').style.display = 'none';
-    if (!s.pad_connected) { $('drift-res').textContent = 'No hay mando conectado.'; return; }
+    if (!s.pad_connected || !s.hz || drift.n < 5) { $('drift-res').textContent = 'No hay lecturas del mando para medir.'; return; }
     if (drift.moved) { $('drift-res').textContent = 'Moviste un stick (más del 45 %). Repite sin tocarlos.'; return; }
     const pl = drift.maxL * 100, pr = drift.maxR * 100;
     const sug = [Math.min(30, Math.ceil(pl) + 1), Math.min(30, Math.ceil(pr) + 1)];

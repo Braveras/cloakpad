@@ -263,6 +263,8 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     settings = settings.sanitized();
                     if let Err(e) = settings.save() { say(format!("No se pudieron guardar los ajustes: {e}")); }
                     if settings.auto_center != auto_before {
+                        // la medida del centro tarda 0,5 s: que el mando virtual no se quede con el último frame
+                        if let Some(e) = emu.as_mut() { e.vpad.update(&PadState::default()); }
                         if let Some(p) = pad.as_mut() { p.set_auto_center(settings.auto_center); }
                     }
                     last_policy = None; // reevaluar ya
@@ -385,7 +387,11 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
         if let Some(p) = &pad {
             match p.poll() {
                 Ok(Some(st)) => {
-                    raw_sample = Some(st);
+                    // lo "crudo" que ve la interfaz va en las posiciones lógicas (tras intercambiar sticks),
+                    // para que coincida con los ajustes por stick (zona muerta, inversión)
+                    let mut raw = st;
+                    if decision.tuning.swap_sticks { std::mem::swap(&mut raw.left, &mut raw.right); }
+                    raw_sample = Some(raw);
                     let st = tuning::apply(st, &decision.tuning);
                     sample = Some(st);
                     win_count += 1;
