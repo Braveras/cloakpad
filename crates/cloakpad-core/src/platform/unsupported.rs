@@ -69,3 +69,7 @@ pub fn status_report() -> Result<String, String> { Err(UNSUPPORTED.into()) }
 pub fn instance_id_from_hid_path(_: &str) -> Option<String> { None }
 pub fn device_key(id: &str) -> &str { id }
 pub fn is_virtual(_: &str) -> bool { false }
+
+/// Sin ratón del giroscopio en este sistema.
+pub fn mouse_supported() -> bool { false }
+pub fn mouse_move(_dx: i32, _dy: i32) {}

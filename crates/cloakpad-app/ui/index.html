@@ -255,6 +255,7 @@
   .drift { padding: 10px 12px; margin-top: 12px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line); font-size: 12.5px; }
   .drift .bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; margin: 8px 0 0; display: none; }
   .drift .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #6a4cff, #14c9ad); }
+  canvas.gv { width: 100%; max-width: 560px; aspect-ratio: 640 / 274; display: block; border-radius: 12px; background: rgba(0,0,0,.25); border: 1px solid var(--line); }
   .calibmsg { font-size: 12px; color: var(--muted); min-height: 16px; margin-top: 8px; }
   .calibmsg.done { color: #9fe8da; } .calibmsg.warn { color: var(--warn); } .calibmsg.error { color: var(--bad); }
   .remap { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
@@ -492,6 +493,7 @@
   <div class="tabs" id="tabs" role="tablist">
     <button data-i18n="tab.general" data-tab="general" class="sel" role="tab">General</button>
     <button data-i18n="tab.sticks" data-tab="sticks" role="tab">Sticks</button>
+    <button data-i18n="tab.gyro" data-tab="gyro" role="tab" id="tab-gyro" hidden>Giroscopio</button>
     <button data-i18n="tab.buttons" data-tab="buttons" role="tab">Botones</button>
     <button data-i18n="tab.profiles" data-tab="profiles" role="tab">Perfiles</button>
     <button data-i18n="tab.expert" data-tab="expert" role="tab">Experto</button>
@@ -565,6 +567,42 @@
         <label class="row"><span><span data-i18n="cal.auto">Calibrar el centro automáticamente</span><small data-i18n="cal.auto.s">Al conectar el mando (solo Switch Pro)</small></span><input type="checkbox" class="sw" id="s-auto_center"></label>
         <div class="inline" style="margin-top:6px"><button data-i18n="cal.go" class="btn sm" id="recal">Recalibrar sticks ahora</button></div>
         <div class="calibmsg" id="calibmsg"></div>
+      </section>
+    </div>
+
+    <div class="tabpane" data-pane="gyro">
+      <section>
+        <h3 data-i18n="gy.title">Giroscopio</h3>
+        <p data-i18n="gy.hint" class="hint">Usa el movimiento del mando para apuntar. Elige qué hace y ajústalo; se aplica mientras Cloak está activo.</p>
+        <div class="shiftbar"><label for="gy-mode" data-i18n="gy.mode">Qué hace el giroscopio</label><select class="sel" id="gy-mode"></select></div>
+        <p class="hint" id="gy-mode-d" style="margin-top:2px"></p>
+        <div id="gy-box">
+          <div class="shiftbar"><label for="gy-axes" data-i18n="gy.axes">Cómo sostienes el mando</label><select class="sel" id="gy-axes"></select></div>
+          <p class="hint" id="gy-axes-d" data-i18n="gy.axes.d" style="margin-top:2px"></p>
+          <p class="hint" id="gy-axes-d" data-i18n="gy.axes.d" style="margin-top:2px"></p>
+          <div class="range"><label for="gy-sens" data-i18n="gy.sens">Sensibilidad</label><input type="range" id="gy-sens" min="1" max="100" step="1"><output id="gy-sens-o">1,0</output></div>
+          <div class="range"><label for="gy-dz" data-i18n="gy.dz">Umbral antijitter (ignora temblores)</label><input type="range" id="gy-dz" min="0" max="40" step="1"><output id="gy-dz-o">2 °/s</output></div>
+          <div class="range"><label for="gy-smooth" data-i18n="gy.smooth">Suavizado</label><input type="range" id="gy-smooth" min="0" max="100" step="1"><output id="gy-smooth-o">0%</output></div>
+          <div class="range"><label for="gy-limit" data-i18n="gy.limit">Tope (máximo que suma al stick)</label><input type="range" id="gy-limit" min="10" max="100" step="1"><output id="gy-limit-o">100%</output></div>
+          <label class="row"><span data-i18n="gy.invx">Invertir horizontal</span><input type="checkbox" class="sw" id="gy-invx"></label>
+          <label class="row"><span data-i18n="gy.invy">Invertir vertical</span><input type="checkbox" class="sw" id="gy-invy"></label>
+          <div class="shiftbar"><label for="gy-btn" data-i18n="gy.btn">Botón de activación</label><select class="sel" id="gy-btn"></select></div>
+          <div class="shiftbar" id="gy-gate-box"><label for="gy-gate" data-i18n="gy.gate">Cómo actúa el botón</label><select class="sel" id="gy-gate"></select></div>
+        </div>
+      </section>
+      <section>
+        <h3 data-i18n="gy.live">Visor en vivo</h3>
+        <p data-i18n="gy.live.hint" class="hint">Barras: velocidad de giro (°/s) y aceleración (g) en los ejes del mando (x derecha, y delante, z arriba). Quieto sobre la mesa, el giro marca ≈ 0 y la aceleración ≈ 1 g en z.</p>
+        <canvas id="gy-cv" class="gv" width="640" height="274"></canvas>
+        <div class="readout" id="gy-ro">—</div>
+        <div class="inline"><span class="readout" id="gy-ang" style="margin:0">—</span><button data-i18n="gy.angle.reset" class="btn sm" id="gy-ang-reset">Poner a cero</button></div>
+        <p data-i18n="gy.angle.hint" class="hint" style="margin-top:6px">Para comprobar la escala: pon a cero, gira el mando 90° despacio y mira el eje que cambia.</p>
+      </section>
+      <section>
+        <h3 data-i18n="gy.cal.title">Calibración del giroscopio</h3>
+        <p data-i18n="gy.cal.hint" class="hint">Mide el sesgo del giro en reposo (también se hace al conectar el mando). Deja el mando quieto sobre la mesa y pulsa.</p>
+        <div class="inline" style="margin-top:6px"><button data-i18n="gy.cal.go" class="btn sm" id="gy-cal">Calibrar giroscopio</button></div>
+        <div class="calibmsg" id="gcalmsg"></div>
       </section>
     </div>
 
@@ -665,7 +703,7 @@
   const go = $('go');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let mode = 'nopad', famShown = '', devKey = '', profKey = '', targetKey = '', last = null, target = null, local = null;
-  let localTimer = 0, sendTimer = 0, calibSeen = '', tab = 'general';
+  let localTimer = 0, sendTimer = 0, calibSeen = '', gcalSeen = '', tab = 'general';
 
   // elemento DOM con propiedades e hijos (todo el texto va como textContent: nada se interpreta como HTML)
   const h = (tag, props = {}, ...kids) => {
@@ -720,7 +758,8 @@
 
   const DT = { swap_ab: false, swap_xy: false, swap_sticks: false, swap_triggers_bumpers: false, deadzone_left: 0, deadzone_right: 0,
     outer_left: 0, outer_right: 0, curve_left: 'linear', curve_right: 'linear', invert_lx: false, invert_ly: false, invert_rx: false, invert_ry: false, remap: {},
-    shift_button: null, shift_remap: {}, turbo_buttons: [], turbo_hz: 10, turbo_mode: 'hold' };
+    shift_button: null, shift_remap: {}, turbo_buttons: [], turbo_hz: 10, turbo_mode: 'hold',
+    gyro: { mode: 'off', axes: 'turn', sensitivity: 1, deadzone: 2, smoothing: 0, invert_x: false, invert_y: false, limit: 100, button: null, gate: 'hold' } };
   const DEF_SETTINGS = { output: 'xbox360', auto_enable_on_launch: false, keep_in_tray_when_active: true, auto_center: true, rumble_enabled: true, rumble_strength: 100, tuning: DT, profiles: [] };
 
   function tuningOf(st) {
@@ -935,6 +974,7 @@
     renderRemap('remap', 'remap', t);
     renderShift(t);
     renderTurbo(t);
+    syncGyro(t);
   }
 
   // Remapeo: una fila por botón físico. Sirve para la tabla normal (`remap`) y para la de Shift (`shift_remap`).
@@ -1004,6 +1044,96 @@
   }
   $('turbo-hz').oninput = (e) => { $('turbo-hz-o').textContent = I18N.t('hz.val', { n: e.target.value }); edit((t) => { t.turbo_hz = parseInt(e.target.value, 10); }); };
   $('turbo-mode').onchange = (e) => edit((t) => { t.turbo_mode = e.target.value; });
+
+  // ── giroscopio ──
+  const GY_MODES = [['off', 'gy.mode.off'], ['stick', 'gy.mode.stick'], ['mouse', 'gy.mode.mouse']];
+  const GY_AXES = [['turn', 'gy.axes.turn'], ['tilt', 'gy.axes.tilt']];
+  const GY_GATES = [['hold', 'gy.gate.hold'], ['disable', 'gy.gate.disable']];
+  const gyEdit = (fn) => { edit((t) => { t.gyro = Object.assign({}, DT.gyro, t.gyro); fn(t.gyro); }); if (local) syncGyro(local); }; // repinta ya: syncTuning no toca los controles mientras se edita
+  let gyKey = '';
+  function buildGyro() {
+    for (const [id, list] of [['gy-mode', GY_MODES], ['gy-axes', GY_AXES], ['gy-gate', GY_GATES]]) {
+      const el = $(id); el.textContent = '';
+      for (const [v, k] of list) el.append(h('option', { value: v }, t(k)));
+    }
+    gyKey = '';
+  }
+  buildGyro();
+  I18N.onChange(buildGyro);
+  $('gy-mode').onchange = (e) => gyEdit((g) => { g.mode = e.target.value; });
+  $('gy-axes').onchange = (e) => gyEdit((g) => { g.axes = e.target.value; });
+  $('gy-gate').onchange = (e) => gyEdit((g) => { g.gate = e.target.value; });
+  $('gy-btn').onchange = (e) => gyEdit((g) => { g.button = e.target.value || null; });
+  $('gy-sens').oninput = (e) => { const v = parseInt(e.target.value, 10) / 10; $('gy-sens-o').textContent = I18N.num(v, 1); gyEdit((g) => { g.sensitivity = v; }); };
+  $('gy-dz').oninput = (e) => { const v = parseInt(e.target.value, 10) / 2; $('gy-dz-o').textContent = t('gy.dps', { n: I18N.num(v, 1) }); gyEdit((g) => { g.deadzone = v; }); };
+  $('gy-smooth').oninput = (e) => { $('gy-smooth-o').textContent = e.target.value + '%'; gyEdit((g) => { g.smoothing = parseInt(e.target.value, 10); }); };
+  $('gy-limit').oninput = (e) => { $('gy-limit-o').textContent = e.target.value + '%'; gyEdit((g) => { g.limit = parseInt(e.target.value, 10); }); };
+  $('gy-invx').onchange = (e) => gyEdit((g) => { g.invert_x = e.target.checked; });
+  $('gy-invy').onchange = (e) => gyEdit((g) => { g.invert_y = e.target.checked; });
+  $('gy-cal').onclick = () => { call('calibrate_gyro'); };
+  function syncGyro(tu) {
+    const g = Object.assign({}, DT.gyro, tu.gyro || {});
+    const inFam = last && last.input ? last.input.family : 'nintendo';
+    const key = inFam + I18N.lang;
+    if (key !== gyKey) {
+      gyKey = key;
+      const sel = $('gy-btn'); sel.textContent = '';
+      sel.append(h('option', { value: '' }, I18N.t('gy.btn.none')));
+      for (const b of ORDER) sel.append(h('option', { value: b }, fullname(inFam, b)));
+    }
+    const setSel = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
+    setSel('gy-mode', g.mode); setSel('gy-axes', g.axes); setSel('gy-gate', g.gate); setSel('gy-btn', g.button || '');
+    const mouseOk = !last || last.mouse_supported !== false;
+    $('gy-mode').querySelector('option[value=mouse]').disabled = !mouseOk;
+    const desc = g.mode === 'mouse' && !mouseOk ? I18N.t('gy.mouse.na') : I18N.t('gy.mode.' + g.mode + '.d');
+    $('gy-mode-d').textContent = desc;
+    $('gy-box').hidden = g.mode === 'off';
+    $('gy-gate-box').hidden = !g.button;
+    const sl = (id, v, o, f) => { const el = $(id); if (document.activeElement !== el) el.value = v; $(o).textContent = f(parseFloat(el.value)); };
+    sl('gy-sens', Math.round(g.sensitivity * 10), 'gy-sens-o', (v) => I18N.num(v / 10, 1));
+    sl('gy-dz', Math.round(g.deadzone * 2), 'gy-dz-o', (v) => I18N.t('gy.dps', { n: I18N.num(v / 2, 1) }));
+    sl('gy-smooth', g.smoothing, 'gy-smooth-o', (v) => v + '%');
+    sl('gy-limit', g.limit, 'gy-limit-o', (v) => v + '%');
+    setChecked('gy-invx', g.invert_x); setChecked('gy-invy', g.invert_y);
+    // el tope solo tiene sentido al sumar al stick; la sensibilidad del ratón se nota igual
+    $('gy-limit').closest('.range').hidden = g.mode !== 'stick';
+  }
+  // Ángulo acumulado: integra la velocidad de giro que llega con cada consulta (aproximado; sirve para comprobar la escala).
+  const gyAng = { v: [0, 0, 0], t: 0 };
+  function gyroTick(s) {
+    const now = performance.now(), dt = Math.min(0.1, (now - gyAng.t) / 1000);
+    if (gyAng.t && s.gyro) for (let i = 0; i < 3; i++) gyAng.v[i] += s.gyro[i] * dt;
+    gyAng.t = now;
+    const m = $('gcalmsg');
+    if (s.gyro_calib) {
+      const key = s.gyro_calib.id + s.gyro_calib.state, ctext = tm(s.gyro_calib.text);
+      m.textContent = ctext; m.className = 'calibmsg ' + s.gyro_calib.state;
+      if (key !== gcalSeen) { gcalSeen = key; toast(ctext, s.gyro_calib.state === 'running' ? '' : s.gyro_calib.state, s.gyro_calib.state === 'running' ? 0 : 5000); }
+    }
+    $('gy-cal').disabled = !s.pad_connected;
+  }
+  $('gy-ang-reset').onclick = () => { gyAng.v = [0, 0, 0]; };
+  function drawBars(g, W, y0, title, vals, range, unit, color) {
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '600 15px "Segoe UI", sans-serif'; g.textAlign = 'left'; g.fillText(title, 14, y0 + 2);
+    const X0 = 60, X1 = W - 90, cx = (X0 + X1) / 2;
+    ['x', 'y', 'z'].forEach((ax, i) => {
+      const y = y0 + 22 + i * 30, v = vals[i], f = Math.max(-1, Math.min(1, v / range));
+      g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(X0, y, X1 - X0, 16);
+      g.fillStyle = color; g.fillRect(f >= 0 ? cx : cx + f * (X1 - X0) / 2, y, Math.abs(f) * (X1 - X0) / 2, 16);
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(cx - 1, y - 3, 2, 22);
+      g.fillStyle = 'rgba(255,255,255,.7)'; g.font = '600 14px ui-monospace, Consolas, monospace'; g.textAlign = 'left'; g.fillText(ax, 36, y + 13);
+      g.textAlign = 'right'; g.fillText((v >= 0 ? '+' : '') + v.toFixed(unit === 'g' ? 3 : 1), W - 12, y + 13);
+    });
+  }
+  function drawGyro(s) {
+    const c = $('gy-cv'), g = c.getContext('2d'), W = c.width;
+    g.clearRect(0, 0, W, c.height);
+    const gy = s.gyro || [0, 0, 0], ac = s.accel || [0, 0, 0];
+    drawBars(g, W, 22, t('gy.gyro') + '  ±300', gy, 300, 'dps', '#8b7bff');
+    drawBars(g, W, 148, t('gy.accel') + '  ±1,5', ac, 1.5, 'g', '#4de1c8');
+    $('gy-ro').textContent = t('gy.mag', { a: I18N.num(Math.hypot(ac[0], ac[1], ac[2]), 3), r: I18N.num(Math.hypot(gy[0], gy[1], gy[2]), 1) });
+    $('gy-ang').textContent = t('gy.angle', { x: I18N.num(gyAng.v[0], 1), y: I18N.num(gyAng.v[1], 1), z: I18N.num(gyAng.v[2], 1) });
+  }
 
   // ── vibración de vuelta al mando físico ──
   let rbUntil = 0;
@@ -1176,7 +1306,9 @@
     requestAnimationFrame(frame);
     if (!last || !$('drawer').classList.contains('open')) return;
     const s = last;
-    if (tab === 'sticks') {
+    if (tab === 'gyro') {
+      drawGyro(s);
+    } else if (tab === 'sticks') {
       const t = local || tuningOf(s.settings || DEF_SETTINGS);
       drawStick('l', s.raw_left, s.left, t);
       drawStick('r', s.raw_right, s.right, t);
@@ -1198,7 +1330,7 @@
     tab = name;
     for (const b of document.querySelectorAll('#tabs button')) { const on = b.dataset.tab === name; b.classList.toggle('sel', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
     for (const p of document.querySelectorAll('.tabpane')) p.classList.toggle('sel', p.dataset.pane === name);
-    $('tbar').classList.toggle('show', name === 'sticks' || name === 'buttons');
+    $('tbar').classList.toggle('show', name === 'sticks' || name === 'buttons' || name === 'gyro');
     document.querySelector('.dbody').scrollTop = 0;
   }
   for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => setTab(b.dataset.tab);
@@ -1254,6 +1386,7 @@
     mv($('lcap'), $('lnub'), geo.ls, s.left); mv($('rcap'), $('rnub'), geo.rs, s.right);
 
     renderDevices(s);
+    { const hm = !!(s.input && s.input.has_motion); $('tab-gyro').hidden = !hm; if (!hm && tab === 'gyro') setTab('general'); gyroTick(s); }
     renderBattery(s.battery);
     renderRecovery(s.recovery);
     if (!wiz.open && !wiz.done && s.settings && s.settings.onboarded === false) wizOpen();

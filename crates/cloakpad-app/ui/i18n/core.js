@@ -163,6 +163,7 @@ const I18N = (() => {
     'DS4Windows, reWASD puede crear entradas duplicadas. Ciérralo mientras usas Cloakpad.',
     'No se pudo comprobar: la prueba tardó demasiado',
     'Mando genérico (054C:09CC)',
+    'Giroscopio calibrado: sesgo (-0.10, 0.03, -0.47) °/s, ruido 0.05 °/s.',
   ];
   function selfTest() {
     const errs = [];

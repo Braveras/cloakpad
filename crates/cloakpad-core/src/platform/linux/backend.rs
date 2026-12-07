@@ -26,3 +26,7 @@ pub fn device_key(id: &str) -> &str { super::ids::device_key(id) }
 pub fn has_pending_backup() -> bool { false }
 pub fn restore() -> io::Result<()> { Ok(()) }
 pub fn restore_forced(_attempts: u32, _pause: Duration) -> io::Result<bool> { Ok(false) }
+
+/// Ratón del giroscopio: sin implementar en Linux todavía (haría falta un dispositivo uinput relativo).
+pub fn mouse_supported() -> bool { false }
+pub fn mouse_move(_dx: i32, _dy: i32) {}

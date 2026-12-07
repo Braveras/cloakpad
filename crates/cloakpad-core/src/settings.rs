@@ -33,6 +33,93 @@ pub enum TurboMode {
     Toggle,
 }
 
+/// Qué hace el giroscopio.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum GyroMode {
+    /// No hace nada.
+    #[default]
+    Off,
+    /// Se suma al stick derecho (apuntado en shooters).
+    Stick,
+    /// Mueve el ratón (solo donde la plataforma lo admite; ver `platform::mouse_supported`).
+    Mouse,
+}
+
+/// Cómo se sostiene el mando: qué giros cuentan como «mirar a los lados».
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum GyroAxes {
+    /// Girar el mando en horizontal (guiñada) + subir/bajar el morro (cabeceo).
+    #[default]
+    Turn,
+    /// Inclinar el mando a izquierda/derecha (alabeo) + subir/bajar el morro (cabeceo).
+    Tilt,
+}
+
+/// Cómo se usa el botón de activación del giro.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum GyroGate {
+    /// El giro actúa solo mientras se mantiene el botón.
+    #[default]
+    Hold,
+    /// El giro actúa siempre, salvo mientras se mantiene el botón.
+    Disable,
+}
+
+pub const GYRO_SENS_DEFAULT: f32 = 1.0;
+pub const GYRO_SENS_MIN: f32 = 0.1;
+pub const GYRO_SENS_MAX: f32 = 10.0;
+pub const GYRO_DZ_DEFAULT: f32 = 2.0;
+pub const GYRO_DZ_MAX: f32 = 20.0;
+pub const GYRO_LIMIT_MIN: u8 = 10;
+
+/// Ajustes del giroscopio (dentro de `Tuning`, así que también por perfil). Ver `gyro.rs`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct GyroTuning {
+    pub mode: GyroMode,
+    pub axes: GyroAxes,
+    /// Sensibilidad (0,1–10). Stick: 1,0 = una velocidad de giro de 100 °/s lleva el stick al tope.
+    /// Ratón: 1,0 = 4 px por grado girado.
+    pub sensitivity: f32,
+    /// Umbral antijitter en °/s (0–20): por debajo no hay movimiento; por encima se reescala sin salto.
+    pub deadzone: f32,
+    /// Suavizado en % (0–100): 0 = sin filtro; 100 = constante de tiempo de 150 ms.
+    pub smoothing: u8,
+    /// Invierte el giro horizontal (izquierda/derecha).
+    pub invert_x: bool,
+    /// Invierte el giro vertical (arriba/abajo).
+    pub invert_y: bool,
+    /// Tope de lo que el giro puede sumar al stick, en % del recorrido (10–100).
+    pub limit: u8,
+    /// Botón canónico de activación (`None` = el giro actúa siempre).
+    pub button: Option<String>,
+    pub gate: GyroGate,
+}
+
+impl Default for GyroTuning {
+    fn default() -> Self {
+        Self {
+            mode: GyroMode::Off, axes: GyroAxes::Turn, sensitivity: GYRO_SENS_DEFAULT, deadzone: GYRO_DZ_DEFAULT,
+            smoothing: 0, invert_x: false, invert_y: false, limit: 100, button: None, gate: GyroGate::Hold,
+        }
+    }
+}
+
+impl GyroTuning {
+    pub fn sanitized(mut self) -> Self {
+        let fin = |v: f32, d: f32| if v.is_finite() { v } else { d };
+        self.sensitivity = fin(self.sensitivity, GYRO_SENS_DEFAULT).clamp(GYRO_SENS_MIN, GYRO_SENS_MAX);
+        self.deadzone = fin(self.deadzone, GYRO_DZ_DEFAULT).clamp(0.0, GYRO_DZ_MAX);
+        self.smoothing = self.smoothing.min(100);
+        self.limit = self.limit.clamp(GYRO_LIMIT_MIN, 100);
+        if self.button.as_deref().is_some_and(|b| !real_button(b)) { self.button = None; }
+        self
+    }
+}
+
 pub const TURBO_HZ_DEFAULT: u8 = 10;
 pub const TURBO_HZ_MIN: u8 = 1;
 pub const TURBO_HZ_MAX: u8 = 30;
@@ -73,6 +160,8 @@ pub struct Tuning {
     /// Pulsaciones por segundo del turbo (1–30).
     pub turbo_hz: u8,
     pub turbo_mode: TurboMode,
+    /// Giroscopio (mandos con IMU).
+    pub gyro: GyroTuning,
 }
 
 impl Default for Tuning {
@@ -84,6 +173,7 @@ impl Default for Tuning {
             invert_lx: false, invert_ly: false, invert_rx: false, invert_ry: false,
             remap: Default::default(), shift_button: None, shift_remap: Default::default(),
             turbo_buttons: Default::default(), turbo_hz: TURBO_HZ_DEFAULT, turbo_mode: TurboMode::Hold,
+            gyro: GyroTuning::default(),
         }
     }
 }
@@ -106,6 +196,7 @@ impl Tuning {
         if self.shift_button.as_deref().is_some_and(|b| !real_button(b)) { self.shift_button = None; }
         self.turbo_buttons.retain(|b| real_button(b));
         self.turbo_hz = self.turbo_hz.clamp(TURBO_HZ_MIN, TURBO_HZ_MAX);
+        self.gyro = self.gyro.sanitized();
         self
     }
 }
@@ -262,6 +353,23 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn giro_ajustes_por_defecto_y_saneado() {
+        // un JSON antiguo sin «gyro» carga con el giro desactivado
+        let t: Tuning = serde_json::from_str("{}").unwrap();
+        assert_eq!(t.gyro, GyroTuning::default());
+        assert_eq!(t.gyro.mode, GyroMode::Off);
+        let bad = GyroTuning { sensitivity: f32::NAN, deadzone: 99.0, smoothing: 250, limit: 0, button: Some("XX".into()), ..Default::default() };
+        let c = Tuning { gyro: bad, ..Default::default() }.sanitized().gyro;
+        assert_eq!((c.sensitivity, c.deadzone, c.smoothing, c.limit, c.button), (GYRO_SENS_DEFAULT, GYRO_DZ_MAX, 100, GYRO_LIMIT_MIN, None));
+        let far = GyroTuning { sensitivity: 1e9, button: Some("LB".into()), ..Default::default() }.sanitized();
+        assert_eq!((far.sensitivity, far.button.as_deref()), (GYRO_SENS_MAX, Some("LB")));
+        // ida y vuelta por JSON
+        let g = GyroTuning { mode: GyroMode::Mouse, axes: GyroAxes::Tilt, gate: GyroGate::Disable, ..Default::default() };
+        let back: GyroTuning = serde_json::from_str(&serde_json::to_string(&g).unwrap()).unwrap();
+        assert_eq!(back, g);
+    }
 
     fn tmpdir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("cloakpad-test-{name}-{}", std::process::id()));

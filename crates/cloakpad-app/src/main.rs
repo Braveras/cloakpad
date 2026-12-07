@@ -23,11 +23,12 @@ struct Device {
     name: String,
     family: &'static str,
     verified: bool,
+    has_motion: bool,
 }
 
 impl From<&DeviceView> for Device {
     fn from(d: &DeviceView) -> Self {
-        Self { id: d.id.clone(), name: d.name.clone(), family: d.family, verified: d.verified }
+        Self { id: d.id.clone(), name: d.name.clone(), family: d.family, verified: d.verified, has_motion: d.has_motion }
     }
 }
 
@@ -82,6 +83,13 @@ struct Status {
     /// El mando en uso admite vibración.
     rumble_supported: bool,
     calib: Option<CalibDto>,
+    /// Calibración del giroscopio (mismo formato que `calib`).
+    gyro_calib: Option<CalibDto>,
+    /// Giroscopio (°/s, sin sesgo) y acelerómetro (g) del mando físico; ceros si no hay movimiento.
+    gyro: [f32; 3],
+    accel: [f32; 3],
+    /// La plataforma puede mover el ratón (giroscopio → ratón).
+    mouse_supported: bool,
     /// Batería del mando físico; ausente si el modelo no la informa.
     battery: Option<cloakpad_core::pad::Battery>,
     /// Aviso persistente de cierre inesperado (se descarta con `dismiss_recovery`).
@@ -134,6 +142,10 @@ fn get_status(engine: State<Engine>) -> Status {
         shift_active: s.shift_active,
         rumble_supported: s.rumble_supported,
         calib: s.calib.map(|c| CalibDto { id: c.id, state: c.state, text: c.text }),
+        gyro_calib: s.gyro_calib.map(|c| CalibDto { id: c.id, state: c.state, text: c.text }),
+        gyro: s.motion.map_or([0.0; 3], |m| m.gyro),
+        accel: s.motion.map_or([0.0; 3], |m| m.accel),
+        mouse_supported: s.mouse_supported,
         battery: s.battery,
         recovery: s.recovery.map(|r| RecoveryDto { ok: r.ok, text: r.text }),
         input: s.input.as_ref().map(Device::from),
@@ -163,6 +175,12 @@ fn select_device(id: Option<String>, engine: State<Engine>) {
 #[tauri::command]
 fn recalibrate(engine: State<Engine>) {
     engine.recalibrate();
+}
+
+/// «Calibrar giroscopio»: mide el sesgo en reposo (el resultado llega en `gyro_calib`).
+#[tauri::command]
+fn calibrate_gyro(engine: State<Engine>) {
+    engine.calibrate_gyro();
 }
 
 /// Ajustes de botones y sticks: los globales, o los propios de un perfil si se da su id.
@@ -473,7 +491,7 @@ fn main() {
     tauri::Builder::default()
         .manage(Engine::start())
         .invoke_handler(tauri::generate_handler![
-            get_status, set_enabled, set_output, select_device, recalibrate, set_tuning, clear_profile_tuning, export_settings,
+            get_status, set_enabled, set_output, select_device, recalibrate, calibrate_gyro, set_tuning, clear_profile_tuning, export_settings,
             import_settings, set_option, set_rumble_strength, test_rumble,
             add_profile, remove_profile, set_profile_enabled, set_profile_output, list_apps, diagnose, fix,
             get_autostart, set_autostart, close_window, restore_now, dismiss_recovery, open_url, open_game_controllers, set_onboarded,

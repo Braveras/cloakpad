@@ -101,6 +101,17 @@ impl Input {
         match self { Input::Switch(p) => p.battery(), Input::Hid(p) => p.battery(), Input::Generic(_) => None }
     }
 
+    /// Movimiento del último informe leído (una sola vez por informe); `None` si el modelo no tiene IMU
+    /// (`PadModel::has_motion`) o no ha llegado uno nuevo.
+    pub fn take_motion(&self) -> Option<crate::pad::Motion> {
+        match self { Input::Switch(p) => p.take_motion(), _ => None }
+    }
+
+    /// Mide el sesgo del giroscopio con el mando quieto. `None` si el mando no tiene giroscopio.
+    pub fn calibrate_gyro(&mut self) -> Option<crate::switch::GyroCalOutcome> {
+        match self { Input::Switch(p) => Some(p.calibrate_gyro()), _ => None }
+    }
+
     /// Envía un informe de salida (vibración). Los mandos genéricos no admiten escritura.
     pub fn send_report(&self, data: &[u8]) -> HidResult<()> {
         match self {

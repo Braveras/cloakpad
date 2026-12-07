@@ -21,6 +21,7 @@
 //! * [`autostart_is_enabled`], [`autostart_set_enabled`]: iniciar con la sesión (`crate::autostart` las envuelve).
 //! * [`InstanceLock`], [`focus_primary`]: instancia única.
 //! * [`open_url_unchecked`], [`open_game_controllers`]: abrir la web / la herramienta de prueba de mandos.
+//! * [`mouse_supported`], [`mouse_move`]: ratón relativo para el giroscopio (solo Windows por ahora).
 //! * [`config_dir`]: carpeta de ajustes.
 //! * [`backend_checks`], [`visibility_checks`]: textos y comprobaciones del diagnóstico.
 //! * [`instance_id_from_hid_path`], [`device_key`], [`is_virtual`]: identidad de los dispositivos HID.

@@ -5,6 +5,13 @@
 //! 1. **Intercambios** (A↔B, X↔Y, gatillos↔hombros, sticks). Todo lo posterior habla ya de botones
 //!    «tras el intercambio», que son los que ve el usuario en la tabla de reasignación.
 //! 2. **Forma de los sticks** (inversión, zonas muertas, curva).
+//! 2b. **Giroscopio** (`gyro.rs`), justo DESPUÉS de dar forma a los sticks: en modo «stick derecho» su aportación
+//!    se SUMA (con saturación) al stick derecho ya formado. Así no pasa por la zona muerta, la curva ni la
+//!    inversión del stick físico (que están pensadas para un muelle analógico y apagarían los giros pequeños o
+//!    lo deformarían) y usa los suyos (umbral en °/s, suavizado, inversión, tope). «Derecho» es el derecho tras el
+//!    intercambio de sticks. El botón de activación del giro se lee en este punto (botón físico tras los
+//!    intercambios, antes de Shift/remapeo) y NO se consume. En modo «ratón» no se toca el stick: se devuelve
+//!    el desplazamiento en `Applied::mouse` y lo envía el motor.
 //! 3. **Shift / remapeo.** El estado de la capa se decide con el botón Shift tal como está en este punto
 //!    (antes de remapear: es el botón físico, no su destino). Con Shift pulsado el botón no llega al juego y
 //!    se usa `shift_remap` en vez de `remap`.
@@ -13,7 +20,8 @@
 //!
 //! El tiempo entra como parámetro (`now_ms`) y el estado mínimo (turbo) vive en [`TuningState`], propiedad
 //! del motor: la lógica no usa relojes y es determinista.
-use crate::pad::{btn, PadState};
+use crate::gyro::{self, GyroState};
+use crate::pad::{btn, Motion, PadState};
 use crate::settings::{Curve, Tuning, TurboMode};
 use std::collections::BTreeMap;
 
@@ -121,6 +129,7 @@ struct TurboBtn {
 pub struct TuningState {
     turbo: BTreeMap<u32, TurboBtn>,
     mode: TurboMode,
+    gyro: GyroState,
 }
 
 /// Resultado de aplicar los ajustes.
@@ -129,6 +138,8 @@ pub struct Applied {
     pub state: PadState,
     /// ¿Está activa la capa Shift (el botón Shift configurado está pulsado)?
     pub shift: bool,
+    /// Desplazamiento de ratón (px) que pide el giroscopio en modo «ratón»; lo envía el motor.
+    pub mouse: (i32, i32),
 }
 
 /// Turbo sobre `s` (ya remapeado): ciclo de `1000 / hz` ms, mitad pulsado y mitad suelto, empezando pulsado.
@@ -166,7 +177,12 @@ pub fn apply(s: PadState, t: &Tuning) -> PadState {
     apply_at(s, t, 0, &mut TuningState::default()).state
 }
 
-pub fn apply_at(mut s: PadState, t: &Tuning, now_ms: u64, st: &mut TuningState) -> Applied {
+pub fn apply_at(s: PadState, t: &Tuning, now_ms: u64, st: &mut TuningState) -> Applied {
+    apply_motion(s, t, now_ms, st, None, false)
+}
+
+/// Como [`apply_at`], con la muestra de movimiento del mando (si la hay) y si la plataforma puede mover el ratón.
+pub fn apply_motion(mut s: PadState, t: &Tuning, now_ms: u64, st: &mut TuningState, motion: Option<&Motion>, mouse_ok: bool) -> Applied {
     if t.swap_ab { s.buttons = swap_bits(s.buttons, btn::SOUTH, btn::EAST); }
     if t.swap_xy { s.buttons = swap_bits(s.buttons, btn::WEST, btn::NORTH); }
     if t.swap_triggers_bumpers {
@@ -187,6 +203,9 @@ pub fn apply_at(mut s: PadState, t: &Tuning, now_ms: u64, st: &mut TuningState) 
     }
     s.left = shape_stick(s.left, t.deadzone_left, t.outer_left, t.curve_left, t.invert_lx, t.invert_ly);
     s.right = shape_stick(s.right, t.deadzone_right, t.outer_right, t.curve_right, t.invert_rx, t.invert_ry);
+    let gate = t.gyro.button.as_deref().is_some_and(|b| is_pressed(&s, b));
+    let g = gyro::process(motion, &t.gyro, gyro::gate_open(&t.gyro, gate), mouse_ok, now_ms, &mut st.gyro);
+    s.right = gyro::add_stick(s.right, g.stick);
     let shift = t.shift_button.as_deref().is_some_and(|b| is_pressed(&s, b));
     if shift {
         if let Some(b) = t.shift_button.as_deref() { release(&mut s, b); } // el modificador no llega al juego
@@ -195,7 +214,7 @@ pub fn apply_at(mut s: PadState, t: &Tuning, now_ms: u64, st: &mut TuningState) 
         remap(&mut s, &t.remap);
     }
     turbo(&mut s, t, now_ms, st);
-    Applied { state: s, shift }
+    Applied { state: s, shift, mouse: g.mouse }
 }
 
 #[cfg(test)]
@@ -499,5 +518,69 @@ mod tests {
         let _ = at(&tt, &mut st, 0, true);
         let th = turbo_t(&["S"], 10, TurboMode::Hold);
         assert_eq!(at(&th, &mut st, 10, false), 0);
+    }
+
+    // ── giroscopio ──
+    use crate::settings::{GyroGate, GyroMode, GyroTuning};
+
+    fn gyro_t(g: GyroTuning) -> Tuning { Tuning { gyro: g, ..none() } }
+    fn stick_gyro() -> GyroTuning { GyroTuning { mode: GyroMode::Stick, deadzone: 0.0, ..Default::default() } }
+    fn turning(dps: f32) -> Motion { Motion { gyro: [0.0, 0.0, dps], accel: [0.0, 0.0, 1.0] } }
+
+    #[test]
+    fn giro_se_suma_al_stick_derecho_despues_de_darle_forma() {
+        // la zona muerta del stick físico (30 %) apaga el stick, pero no el aporte del giro
+        let t = Tuning { deadzone_right: 30, ..gyro_t(stick_gyro()) };
+        let s = PadState { right: (1000, 0), ..Default::default() };
+        let a = apply_motion(s, &t, 0, &mut TuningState::default(), Some(&turning(-50.0)), false);
+        assert_eq!(a.state.right.0, 16384); // 50 °/s a la derecha = media carrera; el stick físico quedó en 0
+        assert_eq!(a.state.left, (0, 0));
+        assert_eq!(a.mouse, (0, 0));
+        // y satura al sumar con un stick ya al tope
+        let s = PadState { right: (30000, 0), ..Default::default() };
+        let a = apply_motion(s, &gyro_t(stick_gyro()), 0, &mut TuningState::default(), Some(&turning(-100.0)), false);
+        assert_eq!(a.state.right.0, 32767);
+    }
+
+    #[test]
+    fn giro_quieto_o_apagado_deja_el_stick_intacto() {
+        let s = PadState { right: (1234, -4321), buttons: btn::SOUTH, ..Default::default() };
+        let quiet = Motion { gyro: [0.3, -0.2, 0.5], accel: [0.0, 0.0, 1.0] };
+        let on = Tuning { gyro: GyroTuning { deadzone: 2.0, ..stick_gyro() }, ..none() };
+        assert_eq!(apply_motion(s, &on, 0, &mut TuningState::default(), Some(&quiet), false).state, s);
+        let off = none();
+        assert_eq!(apply_motion(s, &off, 0, &mut TuningState::default(), Some(&turning(500.0)), false).state, s);
+        // sin muestra (mando sin IMU) tampoco cambia nada
+        assert_eq!(apply_motion(s, &on, 0, &mut TuningState::default(), None, false).state, s);
+    }
+
+    #[test]
+    fn giro_con_boton_de_activacion() {
+        let hold = GyroTuning { button: Some("LB".into()), gate: GyroGate::Hold, ..stick_gyro() };
+        let t = gyro_t(hold);
+        let m = turning(-50.0);
+        let free = PadState::default();
+        let held = PadState { buttons: btn::LB, ..Default::default() };
+        assert_eq!(apply_motion(free, &t, 0, &mut TuningState::default(), Some(&m), false).state.right, (0, 0));
+        // el botón no se consume: sigue llegando al juego
+        let a = apply_motion(held, &t, 0, &mut TuningState::default(), Some(&m), false).state;
+        assert_eq!((a.right.0, a.buttons), (16384, btn::LB));
+        let dis = gyro_t(GyroTuning { button: Some("LB".into()), gate: GyroGate::Disable, ..stick_gyro() });
+        assert_eq!(apply_motion(held, &dis, 0, &mut TuningState::default(), Some(&m), false).state.right, (0, 0));
+        assert_eq!(apply_motion(free, &dis, 0, &mut TuningState::default(), Some(&m), false).state.right.0, 16384);
+    }
+
+    #[test]
+    fn giro_modo_raton_no_toca_el_stick() {
+        let t = gyro_t(GyroTuning { mode: GyroMode::Mouse, deadzone: 0.0, ..Default::default() });
+        let mut st = TuningState::default();
+        let m = turning(-50.0);
+        apply_motion(PadState::default(), &t, 0, &mut st, Some(&m), true);
+        let a = apply_motion(PadState::default(), &t, 10, &mut st, Some(&m), true);
+        assert_eq!(a.state.right, (0, 0));
+        assert!((1..=2).contains(&a.mouse.0));
+        // plataforma sin ratón: nada
+        let a = apply_motion(PadState::default(), &t, 20, &mut TuningState::default(), Some(&m), false);
+        assert_eq!(a.mouse, (0, 0));
     }
 }

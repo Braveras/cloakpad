@@ -56,6 +56,20 @@ pub struct Battery {
     pub charging: bool,
 }
 
+/// Movimiento del mando físico (giroscopio + acelerómetro), ya en unidades físicas y con el sesgo de reposo
+/// del giro restado. Va por un canal aparte (como la batería) porque `PadState` es `Copy`, viaja al mando
+/// virtual y lo comparan muchos tests: el movimiento solo lo usa el módulo `gyro`.
+///
+/// Ejes del mando (Switch Pro, ver `switch::imu_axes`): x = hacia la derecha, y = hacia delante (lejos del
+/// jugador), z = hacia arriba con el mando plano y los sticks hacia arriba. Giro con la regla de la mano derecha.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize)]
+pub struct Motion {
+    /// Velocidad angular en grados por segundo.
+    pub gyro: [f32; 3],
+    /// Aceleración en g (en reposo, la gravedad: |accel| ≈ 1).
+    pub accel: [f32; 3],
+}
+
 /// Familia de nombres de botones (para etiquetar en la interfaz).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Family {
@@ -89,6 +103,14 @@ impl PadModel {
     }
     pub fn family(self) -> Family {
         match self { PadModel::SwitchPro => Family::Nintendo, PadModel::Generic => Family::Xbox, _ => Family::PlayStation }
+    }
+    /// ¿Entrega movimiento (giroscopio + acelerómetro) que Cloakpad sepa leer?
+    /// Hoy solo el Switch Pro. Para añadir DualShock 4 / DualSense: el informe de entrada 0x01 (USB) trae el
+    /// giroscopio y el acelerómetro en i16 (DS4: bytes 13..25; DualSense: 16..28), con su calibración en el
+    /// informe de características (0x02 DS4 / 0x05 DualSense). Habría que parsearlos en `dualshock.rs`,
+    /// devolverlos como `Motion` y poner aquí `true` para ese modelo.
+    pub fn has_motion(self) -> bool {
+        matches!(self, PadModel::SwitchPro)
     }
     /// ¿Probado con hardware real por el autor?
     pub fn verified(self) -> bool {

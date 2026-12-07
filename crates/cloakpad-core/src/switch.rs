@@ -6,7 +6,14 @@ pub const PID: u16 = 0x2009;
 
 pub struct ProController {
     dev: HidDevice,
-    counter: u8,
+    counter: std::cell::Cell<u8>,
+    /// Informes seguidos con el IMU a cero (ver `poll`: otro programa pudo apagarlo) y cuándo se le reenvió la orden.
+    imu_zero_run: std::cell::Cell<u32>,
+    imu_kick: std::cell::Cell<Option<Instant>>,
+    /// Calibración del IMU leída de la SPI del mando (o la teórica si no respondió).
+    imu: ImuCal,
+    /// De dónde salió `imu` (para diagnóstico).
+    imu_cal_source: ImuCalSource,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -15,6 +22,8 @@ pub struct State {
     pub left: (u16, u16),
     pub right: (u16, u16),
     pub battery: u8,
+    /// Las 3 muestras de IMU del informe 0x30 (cada una: acelerómetro xyz + giroscopio xyz, i16 crudos).
+    pub imu: Option<[[i16; 6]; 3]>,
 }
 
 pub const BUTTON_NAMES: [&str; 22] = [
@@ -27,10 +36,12 @@ impl ProController {
     /// Abre ESE dispositivo concreto (por ruta), para no confundir dos mandos idénticos.
     pub fn open_path(api: &hidapi::HidApi, path: &std::ffi::CStr) -> HidResult<Self> {
         let dev = api.open_path(path)?;
-        let mut c = Self { dev, counter: 0 };
+        let mut c = Self { dev, counter: Default::default(), imu_zero_run: Default::default(), imu_kick: Default::default(), imu: ImuCal::THEORETICAL, imu_cal_source: ImuCalSource::Theoretical };
         c.handshake()?;
         Ok(c)
     }
+
+    pub fn imu_cal(&self) -> &ImuCal { &self.imu }
 
     /// Envía un informe de salida tal cual (el primer byte es el id de informe; hidapi rellena hasta el tamaño).
     pub fn write_report(&self, data: &[u8]) -> HidResult<()> {
@@ -54,14 +65,59 @@ impl ProController {
         }
         // Modo de reporte completo 0x30
         self.subcommand(0x03, &[0x30])?;
+        // IMU: subcomando 0x40 (enable IMU) y calibración de la SPI. Todo esto es opcional: si el mando no
+        // responde se sigue con la calibración teórica y la conexión no se ve afectada.
+        let _ = self.subcommand_reply(0x40, &[0x01], IMU_REPLY_TIMEOUT);
+        let (cal, src) = self.read_imu_cal();
+        self.imu = cal;
+        self.imu_cal_source = src;
         Ok(())
     }
 
-    pub fn subcommand(&mut self, sub: u8, args: &[u8]) -> HidResult<()> {
+    /// Envía un subcomando y espera su respuesta (informe 0x21 con el mismo id de subcomando en el byte 14),
+    /// descartando los informes de entrada que lleguen mientras tanto. `Ok(None)` = sin respuesta a tiempo.
+    fn subcommand_reply(&self, sub: u8, args: &[u8], timeout: Duration) -> HidResult<Option<[u8; 64]>> {
+        self.subcommand(sub, args)?;
+        let end = Instant::now() + timeout;
+        while Instant::now() < end {
+            let mut r = [0u8; 64];
+            let n = self.dev.read_timeout(&mut r, 50)?;
+            if n >= 15 && r[0] == 0x21 && r[14] == sub { return Ok(Some(r)); }
+        }
+        Ok(None)
+    }
+
+    /// Lee `len` (≤ 29) bytes de la SPI flash del mando (subcomando 0x10). None si no responde o la respuesta
+    /// no corresponde a esa dirección.
+    fn spi_read(&self, addr: u32, len: u8) -> Option<Vec<u8>> {
+        let a = addr.to_le_bytes();
+        for _ in 0..2 {
+            let r = self.subcommand_reply(0x10, &[a[0], a[1], a[2], a[3], len], IMU_REPLY_TIMEOUT).ok().flatten()?;
+            if let Some(d) = parse_spi_reply(&r, addr, len) { return Some(d); }
+        }
+        None
+    }
+
+    /// Calibración del IMU: primero la de usuario (0x8026, válida si empieza por la marca B2 A1), luego la de
+    /// fábrica (0x6020). Fuente: dekuNukem/Nintendo_Switch_Reverse_Engineering, spi_flash_notes.md
+    /// («Factory configuration and calibration» / «User calibration»).
+    fn read_imu_cal(&self) -> (ImuCal, ImuCalSource) {
+        if let Some(m) = self.spi_read(0x8026, 26) {
+            if m.len() == 26 && m[0] == 0xB2 && m[1] == 0xA1 {
+                if let Some(c) = ImuCal::parse(&m[2..26]) { return (c, ImuCalSource::User); }
+            }
+        }
+        if let Some(f) = self.spi_read(0x6020, 24) {
+            if let Some(c) = ImuCal::parse(&f) { return (c, ImuCalSource::Factory); }
+        }
+        (ImuCal::THEORETICAL, ImuCalSource::Theoretical)
+    }
+
+    pub fn subcommand(&self, sub: u8, args: &[u8]) -> HidResult<()> {
         let mut buf = [0u8; 64];
         buf[0] = 0x01;
-        buf[1] = self.counter;
-        self.counter = (self.counter + 1) & 0x0F;
+        buf[1] = self.counter.get();
+        self.counter.set((self.counter.get() + 1) & 0x0F);
         // rumble neutro
         buf[2..10].copy_from_slice(&[0x00, 0x01, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40]);
         buf[10] = sub;
@@ -86,8 +142,170 @@ impl ProController {
         let stick = |b: &[u8]| -> (u16, u16) {
             (b[0] as u16 | ((b[1] as u16 & 0x0F) << 8), (b[1] as u16 >> 4) | ((b[2] as u16) << 4))
         };
-        Ok(Some(State { buttons, left: stick(&r[6..9]), right: stick(&r[9..12]), battery: r[2] >> 4 }))
+        let imu = (n >= 49).then(|| parse_imu(&r[13..49]));
+        // Otro programa (p. ej. Steam al reaparecer el mando tras ocultarlo) puede apagar el IMU: el informe sigue
+        // llegando pero con las muestras a cero. Un acelerómetro vivo nunca da 0 exacto en los tres ejes durante
+        // 0,4 s, así que se reenvía «activar IMU» (como mucho una vez por segundo).
+        if let Some(raw) = &imu {
+            if raw.iter().all(|s| s[..3] == [0, 0, 0]) {
+                let run = self.imu_zero_run.get() + 1;
+                self.imu_zero_run.set(run);
+                if run >= IMU_DEAD_REPORTS && self.imu_kick.get().is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
+                    self.imu_kick.set(Some(Instant::now()));
+                    let _ = self.subcommand(0x40, &[0x01]);
+                }
+            } else {
+                self.imu_zero_run.set(0);
+            }
+        }
+        Ok(Some(State { buttons, left: stick(&r[6..9]), right: stick(&r[9..12]), battery: r[2] >> 4, imu }))
     }
+}
+
+// ───────────────────────── IMU (giroscopio + acelerómetro) ─────────────────────────
+//
+// Fuentes: dekuNukem/Nintendo_Switch_Reverse_Engineering, `imu_sensor_notes.md` y `spi_flash_notes.md`.
+// * Subcomando 0x40 con argumento 0x01 = activar el IMU.
+// * El informe 0x30 trae 3 muestras de IMU de 12 bytes (bytes 13..49), una cada 5 ms: acelerómetro
+//   x, y, z y giroscopio x, y, z, todo i16 little-endian.
+// * Escala nominal con la configuración por defecto (acelerómetro ±8 G, giroscopio ±2000 °/s):
+//   0,000244 g/LSB (= 1/4096) y 0,06103 °/s/LSB (= 2000/32768).
+// * Calibración (SPI 0x6020 de fábrica; 0x8026 de usuario, tras la marca B2 A1): 24 bytes = origen del
+//   acelerómetro (3×i16), «coeficiente de sensibilidad» del acelerómetro (3×i16), origen del giro (3×i16) y
+//   coeficiente del giro (3×i16).
+//
+// Conversión usada, contrastada con el mando real de este proyecto (ver docs/FUNCIONES.md):
+// * Acelerómetro:  g = raw · 4 / coef   (coef = 16384 → 1/4096 g/LSB). El «origen» NO se resta: con este mando,
+//   restarlo daba |a| = 0,89 g en reposo (error del 11 %) y sin restarlo 1,02 g.
+// * Giroscopio:  °/s = (raw − origen) · 936 / (coef − origen). El mando entrega coef = 15335 y
+//   936/15343 = 0,06100 °/s/LSB, que coincide con la escala nominal ±2000 °/s sobre 16 bits (2000/32768 = 0,06103);
+//   por eso la calibración teórica del giro es origen 0 y coef 15335 (la cifra de dekuNukem, 13371, con 936
+//   daría 0,070 °/s/LSB, la sensibilidad de la hoja de datos del sensor a ±2000 °/s, y con 816 daría 0,0610).
+//   El sentido físico (¿0,061 o 0,053 o 0,070?) se verifica girando el mando un ángulo conocido (visor «ángulo
+//   acumulado» de la pestaña Giroscopio).
+
+/// Tiempo máximo de espera de la respuesta a un subcomando del IMU / SPI.
+const IMU_REPLY_TIMEOUT: Duration = Duration::from_millis(400);
+/// Informes seguidos con el acelerómetro a cero tras los que se da el IMU por apagado y se reactiva.
+const IMU_DEAD_REPORTS: u32 = 30;
+
+const ACC_FULL_G: f32 = 4.0;
+const GYRO_FULL_DPS: f32 = 936.0;
+
+/// Calibración del IMU en el marco de ejes del propio sensor.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ImuCal {
+    pub acc_origin: [f32; 3],
+    pub acc_coef: [f32; 3],
+    pub gyro_origin: [f32; 3],
+    pub gyro_coef: [f32; 3],
+}
+
+/// De dónde sale la calibración del IMU en uso.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImuCalSource { User, Factory, Theoretical }
+
+impl ImuCal {
+    /// Valores teóricos (usados si el mando no entrega los suyos): escalas nominales ±8 G y ±2000 °/s.
+    pub const THEORETICAL: ImuCal = ImuCal {
+        acc_origin: [0.0; 3], acc_coef: [16384.0; 3], gyro_origin: [0.0; 3], gyro_coef: [15335.0; 3],
+    };
+
+    /// Interpreta los 24 bytes de calibración. None si salen valores absurdos (SPI sin calibrar o corrupta):
+    /// los orígenes deben estar cerca de 0 y los coeficientes cerca de los nominales.
+    pub fn parse(b: &[u8]) -> Option<ImuCal> {
+        if b.len() < 24 { return None; }
+        let v = |i: usize| i16::from_le_bytes([b[2 * i], b[2 * i + 1]]) as f32;
+        let arr = |o: usize| [v(o), v(o + 1), v(o + 2)];
+        let c = ImuCal { acc_origin: arr(0), acc_coef: arr(3), gyro_origin: arr(6), gyro_coef: arr(9) };
+        let ok = |orig: &[f32; 3], coef: &[f32; 3], nominal: f32| {
+            (0..3).all(|i| orig[i].abs() <= 4000.0 && (coef[i] - orig[i] - nominal).abs() <= nominal * 0.35)
+        };
+        (ok(&c.acc_origin, &c.acc_coef, 16384.0) && ok(&c.gyro_origin, &c.gyro_coef, 15335.0)).then_some(c)
+    }
+
+    /// Una muestra cruda (acelerómetro xyz, giroscopio xyz) → (g, °/s) en los ejes del sensor.
+    pub fn convert(&self, raw: &[i16; 6]) -> ([f32; 3], [f32; 3]) {
+        let mut a = [0.0; 3];
+        let mut g = [0.0; 3];
+        for i in 0..3 {
+            a[i] = raw[i] as f32 * ACC_FULL_G / self.acc_coef[i];
+            g[i] = (raw[3 + i] as f32 - self.gyro_origin[i]) * GYRO_FULL_DPS / (self.gyro_coef[i] - self.gyro_origin[i]);
+        }
+        (a, g)
+    }
+}
+
+/// 36 bytes (3 muestras de 12) → 3 × [acc xyz, gyro xyz] crudos.
+pub fn parse_imu(b: &[u8]) -> [[i16; 6]; 3] {
+    let mut out = [[0i16; 6]; 3];
+    for (k, s) in out.iter_mut().enumerate() {
+        for (i, v) in s.iter_mut().enumerate() {
+            let o = k * 12 + i * 2;
+            *v = i16::from_le_bytes([b[o], b[o + 1]]);
+        }
+    }
+    out
+}
+
+/// Respuesta a un SPI read (informe 0x21): ack en el byte 13 (bit 7), subcomando 0x10 en el 14, la dirección
+/// repetida en 15..19, la longitud en 19 y los datos desde el 20. None si no es la respuesta pedida.
+pub fn parse_spi_reply(r: &[u8], addr: u32, len: u8) -> Option<Vec<u8>> {
+    let end = 20 + len as usize;
+    if r.len() < end || r[0] != 0x21 || r[13] & 0x80 == 0 || r[14] != 0x10 { return None; }
+    if r[15..19] != addr.to_le_bytes() || r[19] != len { return None; }
+    Some(r[20..end].to_vec())
+}
+
+/// Cambio de ejes de sensor a ejes canónicos del mando (`pad::Motion`: x derecha, y delante, z arriba).
+/// Determinado con el mando real (acelerómetro en reposo, ver docs/FUNCIONES.md); se aplica igual al
+/// acelerómetro y al giroscopio porque comparten marco.
+pub fn imu_axes(v: [f32; 3]) -> [f32; 3] { v }
+
+/// Media de las 3 muestras de un informe, convertida y en ejes canónicos (el sesgo del giro NO está restado).
+pub fn motion_from_raw(cal: &ImuCal, raw: &[[i16; 6]; 3]) -> crate::pad::Motion {
+    let (mut a, mut g) = ([0.0f32; 3], [0.0f32; 3]);
+    for s in raw {
+        let (sa, sg) = cal.convert(s);
+        for i in 0..3 { a[i] += sa[i] / 3.0; g[i] += sg[i] / 3.0; }
+    }
+    crate::pad::Motion { gyro: imu_axes(g), accel: imu_axes(a) }
+}
+
+/// Media y desviación típica por eje de una serie de vectores.
+pub fn mean_std(v: &[[f32; 3]]) -> ([f32; 3], [f32; 3]) {
+    let n = v.len().max(1) as f32;
+    let mut m = [0.0; 3];
+    for x in v { for i in 0..3 { m[i] += x[i] / n; } }
+    let mut s = [0.0; 3];
+    for x in v { for i in 0..3 { s[i] += (x[i] - m[i]).powi(2) / n; } }
+    (m, [s[0].sqrt(), s[1].sqrt(), s[2].sqrt()])
+}
+
+/// Desviación típica máxima (°/s) para dar por «quieto» el mando al calibrar el giro, y sesgo máximo creíble.
+pub const GYRO_REST_STD_MAX: f32 = 1.5;
+pub const GYRO_BIAS_MAX: f32 = 30.0;
+/// Duración de la calibración del giro y mínimo de informes válidos.
+pub const GYRO_CAL_MS: u64 = 800;
+pub const GYRO_CAL_MIN_SAMPLES: usize = 20;
+
+/// Resultado de calibrar el sesgo del giroscopio en reposo.
+#[derive(Clone, Debug, PartialEq)]
+pub enum GyroCalOutcome {
+    /// Sesgo aceptado (°/s por eje) y ruido (desviación típica, °/s).
+    Done { bias: [f32; 3], noise: [f32; 3], samples: usize },
+    /// Faltaron lecturas de movimiento.
+    NoData { samples: usize },
+    /// El mando se movió (o el sesgo es absurdo): se conserva el sesgo anterior.
+    Moved { noise: [f32; 3], samples: usize },
+}
+
+/// Decide si una serie de lecturas del giro (°/s, mando en reposo) sirve para calibrar.
+pub fn judge_gyro_rest(g: &[[f32; 3]]) -> GyroCalOutcome {
+    if g.len() < GYRO_CAL_MIN_SAMPLES { return GyroCalOutcome::NoData { samples: g.len() }; }
+    let (bias, noise) = mean_std(g);
+    let still = noise.iter().all(|s| *s <= GYRO_REST_STD_MAX) && bias.iter().all(|b| b.abs() <= GYRO_BIAS_MAX);
+    if still { GyroCalOutcome::Done { bias, noise, samples: g.len() } } else { GyroCalOutcome::Moved { noise, samples: g.len() } }
 }
 
 /// Batería del Pro Controller a partir del nibble alto del byte 2 del informe 0x30
@@ -211,6 +429,10 @@ pub fn sane_center(cx: f32, cy: f32) -> bool {
 pub struct SwitchPad {
     pad: ProController,
     battery: std::cell::Cell<Option<crate::pad::Battery>>,
+    /// Última muestra de movimiento sin recoger (`take_motion`).
+    motion: std::cell::Cell<Option<crate::pad::Motion>>,
+    /// Sesgo del giro en reposo (°/s, ejes canónicos), restado a cada muestra.
+    gyro_bias: [f32; 3],
     left: StickCal,
     right: StickCal,
 }
@@ -220,8 +442,11 @@ impl SwitchPad {
 
     pub fn open(api: &hidapi::HidApi, path: &std::ffi::CStr, auto_center: bool) -> HidResult<Self> {
         let pad = ProController::open_path(api, path)?;
-        let mut me = Self { pad, battery: Default::default(), left: StickCal::centered(2048.0, 2048.0), right: StickCal::centered(2048.0, 2048.0) };
+        let mut me = Self { pad, battery: Default::default(), motion: Default::default(), gyro_bias: [0.0; 3], left: StickCal::centered(2048.0, 2048.0), right: StickCal::centered(2048.0, 2048.0) };
         if auto_center { me.recalibrate(); }
+        // Sesgo del giro en reposo al conectar; si el mando se está moviendo se queda en 0 (el botón
+        // «Calibrar giroscopio» lo repite cuando se quiera).
+        let _ = me.calibrate_gyro();
         Ok(me)
     }
 
@@ -261,9 +486,38 @@ impl SwitchPad {
     pub fn poll(&self) -> HidResult<Option<PadState>> {
         Ok(self.pad.poll()?.map(|s| {
             if let Some(b) = battery_from_nibble(s.battery) { self.battery.set(Some(b)); }
+            if let Some(raw) = &s.imu {
+                let mut m = motion_from_raw(self.pad.imu_cal(), raw);
+                for i in 0..3 { m.gyro[i] -= self.gyro_bias[i]; }
+                self.motion.set(Some(m));
+            }
             switch_to_pad(&s, &self.left, &self.right)
         }))
     }
+
+    /// Movimiento del último informe (una sola vez: devuelve None hasta el siguiente informe).
+    pub fn take_motion(&self) -> Option<crate::pad::Motion> { self.motion.take() }
+
+    /// Calibración del IMU en uso y de dónde sale.
+    pub fn imu_cal(&self) -> (ImuCal, ImuCalSource) { (*self.pad.imu_cal(), self.pad.imu_cal_source) }
+
+    /// Mide el sesgo del giroscopio con el mando quieto (`GYRO_CAL_MS`). Solo se acepta si el movimiento es
+    /// mínimo (ruido ≤ `GYRO_REST_STD_MAX` °/s por eje); si no, se conserva el sesgo anterior.
+    pub fn calibrate_gyro(&mut self) -> GyroCalOutcome {
+        let mut g: Vec<[f32; 3]> = Vec::new();
+        let end = Instant::now() + Duration::from_millis(GYRO_CAL_MS);
+        while Instant::now() < end {
+            if let Ok(Some(State { imu: Some(raw), .. })) = self.pad.poll() {
+                g.push(motion_from_raw(self.pad.imu_cal(), &raw).gyro);
+            }
+        }
+        let out = judge_gyro_rest(&g);
+        if let GyroCalOutcome::Done { bias, .. } = &out { self.gyro_bias = *bias; }
+        out
+    }
+
+    /// Sesgo del giro en uso (°/s).
+    pub fn gyro_bias(&self) -> [f32; 3] { self.gyro_bias }
 
     /// Última batería leída (None hasta el primer informe válido).
     pub fn battery(&self) -> Option<crate::pad::Battery> { self.battery.get() }
@@ -277,7 +531,7 @@ mod tests {
     use super::*;
 
     fn st(buttons: u32, left: (u16, u16), right: (u16, u16)) -> State {
-        State { buttons, left, right, battery: 9 }
+        State { buttons, left, right, battery: 9, imu: None }
     }
     const CAL: StickCal = StickCal { cx: 2000.0, cy: 2000.0, range: 1500.0 };
     fn conv(buttons: u32) -> PadState { switch_to_pad(&st(buttons, (2000, 2000), (2000, 2000)), &CAL, &CAL) }
@@ -343,5 +597,105 @@ mod tests {
             assert_eq!(seen & r, 0, "botón duplicado");
             seen |= r;
         }
+    }
+
+    // ── IMU ──
+    fn cal_bytes(v: [i16; 12]) -> Vec<u8> { v.iter().flat_map(|x| x.to_le_bytes()).collect() }
+
+    #[test]
+    fn escala_teorica_del_imu() {
+        let c = ImuCal::THEORETICAL;
+        // 4096 LSB = 1 g (±8 G sobre 16 bits); 16384 LSB = 4 g
+        let (a, g) = c.convert(&[4096, -4096, 0, 0, 0, 0]);
+        assert!((a[0] - 1.0).abs() < 1e-6 && (a[1] + 1.0).abs() < 1e-6 && a[2] == 0.0, "{a:?}");
+        assert_eq!(g, [0.0; 3]);
+        // 0,06103 °/s por LSB: 16384 LSB = 1000 °/s
+        let (_, g) = c.convert(&[0, 0, 0, 16384, 0, -1000]);
+        assert!((g[0] - 1000.0).abs() < 1.0, "{g:?}");
+        assert!((g[2] + 61.03).abs() < 0.05, "{g:?}");
+    }
+
+    #[test]
+    fn calibracion_resta_origen_y_reescala() {
+        // orígenes distintos de cero y coeficientes distintos por eje
+        let b = cal_bytes([100, -50, 20, 16500, 16200, 16384, 30, -20, 10, 15400, 15300, 15335]);
+        let c = ImuCal::parse(&b).expect("válida");
+        // giro: en su origen da 0 °/s
+        let (_, g) = c.convert(&[0, 0, 0, 30, -20, 10]);
+        assert!(g.iter().all(|x| x.abs() < 1e-6), "{g:?}");
+        // un coeficiente equivale a su fondo de escala: acelerómetro raw = coef → 4 g; giro origen + (coef − origen) → 936 °/s
+        let (a, g) = c.convert(&[16500, 16200, 16384, 30 + (15400 - 30), 0, 0]);
+        assert!(a.iter().all(|x| (x - 4.0).abs() < 1e-4), "{a:?}");
+        assert!((g[0] - 936.0).abs() < 1e-2, "{g:?}");
+        // el origen del acelerómetro no se resta (ver comentario del módulo)
+        let (a, _) = c.convert(&[100, -50, 20, 0, 0, 0]);
+        assert!(a[0] > 0.02, "{a:?}");
+    }
+
+    #[test]
+    fn calibracion_absurda_se_descarta() {
+        assert!(ImuCal::parse(&[0xFF; 24]).is_none()); // SPI sin escribir (−1 en todo)
+        assert!(ImuCal::parse(&[0u8; 24]).is_none()); // coeficientes 0
+        assert!(ImuCal::parse(&[0u8; 10]).is_none()); // corta
+        let nominal = cal_bytes([0, 0, 0, 16384, 16384, 16384, 0, 0, 0, 15335, 15335, 15335]);
+        assert_eq!(ImuCal::parse(&nominal), Some(ImuCal::THEORETICAL));
+    }
+
+    #[test]
+    fn muestras_del_informe_0x30() {
+        let mut b = vec![0u8; 36];
+        b[0..2].copy_from_slice(&4096i16.to_le_bytes()); // muestra 0, acc x
+        b[10..12].copy_from_slice(&(-300i16).to_le_bytes()); // muestra 0, gyro z
+        b[12 + 6..12 + 8].copy_from_slice(&500i16.to_le_bytes()); // muestra 1, gyro x
+        b[24 + 2..24 + 4].copy_from_slice(&(-1i16).to_le_bytes()); // muestra 2, acc y
+        let r = parse_imu(&b);
+        assert_eq!((r[0][0], r[0][5], r[1][3], r[2][1]), (4096, -300, 500, -1));
+        // la media de las 3 muestras
+        let m = motion_from_raw(&ImuCal::THEORETICAL, &[[3 * 4096, 0, 0, 0, 0, 0], [0; 6], [0; 6]]);
+        assert!((m.accel[0] - 1.0).abs() < 1e-5, "{m:?}");
+    }
+
+    #[test]
+    fn respuesta_spi() {
+        let mut r = [0u8; 64];
+        r[0] = 0x21; r[13] = 0x90; r[14] = 0x10;
+        r[15..19].copy_from_slice(&0x6020u32.to_le_bytes());
+        r[19] = 24;
+        for i in 0..24 { r[20 + i] = i as u8; }
+        let d = parse_spi_reply(&r, 0x6020, 24).unwrap();
+        assert_eq!((d.len(), d[0], d[23]), (24, 0, 23));
+        assert!(parse_spi_reply(&r, 0x8026, 24).is_none()); // otra dirección
+        assert!(parse_spi_reply(&r, 0x6020, 20).is_none()); // otra longitud
+        r[13] = 0x00; // sin ack
+        assert!(parse_spi_reply(&r, 0x6020, 24).is_none());
+        r[13] = 0x90; r[0] = 0x30; // no es un 0x21
+        assert!(parse_spi_reply(&r, 0x6020, 24).is_none());
+        assert!(parse_spi_reply(&r[..30], 0x6020, 24).is_none()); // truncada
+    }
+
+    #[test]
+    fn calibracion_del_giro_en_reposo() {
+        // ruido bajo con sesgo constante: se acepta y se mide el sesgo
+        let g: Vec<[f32; 3]> = (0..60).map(|i| { let n = if i % 2 == 0 { 0.2 } else { -0.2 }; [1.5 + n, -2.0 - n, 0.7] }).collect();
+        match judge_gyro_rest(&g) {
+            GyroCalOutcome::Done { bias, noise, samples } => {
+                assert_eq!(samples, 60);
+                assert!((bias[0] - 1.5).abs() < 1e-4 && (bias[1] + 2.0).abs() < 1e-4 && (bias[2] - 0.7).abs() < 1e-4, "{bias:?}");
+                assert!(noise.iter().all(|n| *n < 0.3));
+            }
+            o => panic!("{o:?}"),
+        }
+        // movimiento durante la medida: se rechaza
+        let mv: Vec<[f32; 3]> = (0..60).map(|i| [if i < 30 { 0.0 } else { 90.0 }, 0.0, 0.0]).collect();
+        assert!(matches!(judge_gyro_rest(&mv), GyroCalOutcome::Moved { .. }));
+        // sesgo absurdo constante (mando girando sin parar)
+        assert!(matches!(judge_gyro_rest(&vec![[200.0, 0.0, 0.0]; 60]), GyroCalOutcome::Moved { .. }));
+        // casi sin lecturas
+        assert!(matches!(judge_gyro_rest(&g[..5]), GyroCalOutcome::NoData { samples: 5 }));
+        // tras restar el sesgo, el reposo da cero
+        let (bias, _) = mean_std(&g);
+        let after: Vec<[f32; 3]> = g.iter().map(|x| [x[0] - bias[0], x[1] - bias[1], x[2] - bias[2]]).collect();
+        let (m, _) = mean_std(&after);
+        assert!(m.iter().all(|x| x.abs() < 1e-4));
     }
 }

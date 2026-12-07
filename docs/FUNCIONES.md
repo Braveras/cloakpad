@@ -1,6 +1,6 @@
 # Funciones añadidas (vibración, turbo, capas Shift)
 
-Orden de los ajustes de botones (`crates/cloakpad-core/src/tuning.rs`, `apply_at`): intercambios -> forma de sticks -> Shift/remapeo -> turbo.
+Orden de los ajustes de botones (`crates/cloakpad-core/src/tuning.rs`, `apply_at`): intercambios -> forma de sticks -> giroscopio (se suma al stick derecho ya formado) -> Shift/remapeo -> turbo.
 
 ## Vibración de vuelta al mando físico
 - `rumble.rs`: lógica pura (tipos `Vibration`, escalado de fuerza, codificación HD del Switch Pro con la fuente dekuNukem en los comentarios, `RumbleDriver`: contador 0-15, <= 60 informes/s, refresco cada 50 ms, apagado forzado). Informes de DualShock 4/DualSense: solo formato, desactivados (`EXPERIMENTAL_PS_RUMBLE = false` en `engine.rs`).
@@ -15,3 +15,16 @@ Orden de los ajustes de botones (`crates/cloakpad-core/src/tuning.rs`, `apply_at
 ## Capas Shift
 - `Tuning`: `shift_button` (ninguno por defecto) y `shift_remap`. El botón Shift no llega al juego; solo «mantener».
 - UI: Ajustes > Botones > Capa Shift (segunda tabla con el mismo componente que el remapeo). El monitor en vivo (Experto) muestra «Shift activo/inactivo».
+
+## Giroscopio (Switch Pro)
+- **Lectura** (`switch.rs`): en el handshake se activa el IMU (subcomando `0x40`) y se lee la calibración de la SPI con el subcomando `0x10` (usuario `0x8026` si empieza por `B2 A1`; si no, fábrica `0x6020`; si el mando no responde o los valores son absurdos, calibración teórica y la conexión sigue). El informe `0x30` trae 3 muestras de IMU (bytes 13..49, i16 LE: acelerómetro xyz + giro xyz); se promedian por informe. Si algún programa (Steam al reaparecer el mando, etc.) apaga el IMU, el informe sigue llegando con ceros: tras 30 informes seguidos a cero se reenvía `0x40` (como mucho 1/s).
+- **Conversión** (comentarios de `switch.rs`): acelerómetro `g = raw * 4 / coef` (coef 16384 -> 1/4096 g/LSB; el «origen» de la SPI no se resta: en el mando real daba 0,89 g en reposo y sin restarlo 1,02 g); giro `°/s = (raw - origen) * 936 / (coef - origen)` (coef de fábrica 15335 -> 0,0610 °/s/LSB = 2000/32768; calibración teórica: origen 0, coef 15335). `imu_axes()` fija los ejes canónicos (x derecha, y delante, z arriba, giro con la mano derecha).
+- **Canal propio**: `pad::Motion { gyro [°/s], accel [g] }` (no entra en `PadState`, que es `Copy` y va al mando virtual). `Input::take_motion()` -> motor -> `Snapshot.motion` (UI) y `tuning::apply_motion`. `PadModel::has_motion()` (solo Switch Pro; el comentario explica cómo añadir DS4/DualSense) -> `DeviceView.has_motion`.
+- **Sesgo en reposo**: `SwitchPad::calibrate_gyro()` mide 0,8 s; solo acepta si el ruido es <= 1,5 °/s por eje y el sesgo <= 30 °/s (si no, conserva el anterior: estado `warn`). Se ejecuta al conectar y con el botón «Calibrar giroscopio» (comando `calibrate_gyro`, estado en `Snapshot.gyro_calib` con los mismos `running/done/warn/error/na` que `calib`; independiente de la calibración de sticks).
+- **Procesado** (`gyro.rs`, puro; el tiempo entra como `now_ms`, el intervalo se limita a 1..40 ms): ejes + inversiones -> zona muerta radial en °/s con reescalado -> suavizado exponencial -> sensibilidad -> tope radial. `Tuning.gyro` (`GyroTuning`, serde default, saneado, por perfil): `mode` (`off` por defecto | `stick` | `mouse`), `axes` (`turn` = guiñada+cabeceo | `tilt` = alabeo+cabeceo), `sensitivity` (0,1-10; stick: 1,0 = 100 °/s al tope; ratón: 4 px/grado), `deadzone` (0-20 °/s, 2 por defecto), `smoothing` (0-100 %, 100 % = 150 ms), `invert_x/y`, `limit` (10-100 %), `button` + `gate` (`hold`: solo actúa mientras se mantiene; `disable`: actúa salvo mientras se pulsa; el botón no se consume).
+- **Orden**: el giro se suma al stick derecho DESPUÉS de dar forma a los sticks (no pasa por la zona muerta ni la curva del stick físico) y antes de Shift/remapeo; ver la cabecera de `tuning.rs`.
+- **Ratón**: `platform::mouse_supported()` / `mouse_move(dx, dy)` (Windows: `SendInput` relativo; Linux y otros: no disponible). Solo se mueve con Cloak activo. `Snapshot.mouse_supported` deshabilita la opción en la UI.
+- **UI**: pestaña «Giroscopio» (visible solo si el mando tiene IMU; con selector de perfil como Sticks/Botones). Es una pestaña propia y no una sección de Sticks porque tiene su propio modo, 7 ajustes, un visor y su calibración, y Sticks ya está llena. Incluye el visor en vivo de los 3 ejes del giro y del acelerómetro, el ángulo acumulado (aproximado, para comprobar la escala girando el mando 90°) y «Calibrar giroscopio».
+- **CLI**: `cloakpad-cli imu [s]` resume con el mando quieto: calibración usada, sesgo, ruido, |a| (debe salir ≈ 1 g) y gravedad por eje.
+- Medido con el Switch Pro real (calibración de fábrica leída de la SPI): |a| = 1,021 g (desv. 0,0006), gravedad (-0,169; -0,001; +1,007) g con el mando sobre la mesa, ruido del giro 0,04-0,05 °/s, sesgo (-0,09; 0,03; -0,46) °/s, 74 informes/s.
+

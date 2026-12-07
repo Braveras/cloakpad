@@ -37,6 +37,7 @@ fn main() {
             Err(e) => { eprintln!("Error: {e}"); std::process::exit(1) }
         } }
         Some("list") => list(),
+        Some("imu") => imu(num.unwrap_or(5)),
         Some("run") => run(num, kind),
         Some("selftest") => {
             let ok = selftest();
@@ -45,7 +46,7 @@ fn main() {
         }
         Some("read") | None => read_pad(num.unwrap_or(15)),
         Some(other) => {
-            eprintln!("Comando desconocido: {other}\nUso: cloakpad-cli [list | read [s] | run [s] [xbox360|ds4] | selftest | hh-status | hh-restore]");
+            eprintln!("Comando desconocido: {other}\nUso: cloakpad-cli [list | read [s] | imu [s] | run [s] [xbox360|ds4] | selftest | hh-status | hh-restore]");
             std::process::exit(2)
         }
     }
@@ -82,6 +83,40 @@ fn read_pad(secs: u64) {
                 last = Some(s);
             }
         }
+    }
+}
+
+/// Lee el IMU del Switch Pro `secs` segundos (con el mando quieto sobre la mesa) y resume: calibración usada,
+/// sesgo del giro, ruido, |aceleración| (debe salir ≈ 1 g) y la gravedad por eje (para validar ejes y escala).
+fn imu(secs: u64) {
+    let api = HidApi::new().expect("no se pudo iniciar hidapi");
+    let devs = devices::list(&api);
+    let Some(info) = devs.iter().find(|d| d.model.has_motion()) else { eprintln!("Ningún mando con IMU."); std::process::exit(1) };
+    let devices::Input::Switch(mut pad) = devices::Input::open(&api, info, true).unwrap_or_else(|e| { eprintln!("Error abriendo el mando: {e}"); std::process::exit(1) }) else { std::process::exit(1) };
+    let (cal, src) = pad.imu_cal();
+    println!("Calibración IMU ({src:?}): {cal:?}");
+    println!("Sesgo del giro aplicado (°/s): {:?}", pad.gyro_bias());
+    println!("Midiendo {secs} s: no muevas el mando...");
+    let (mut a, mut g) = (Vec::new(), Vec::new());
+    let end = Instant::now() + Duration::from_secs(secs);
+    while Instant::now() < end {
+        if let Ok(Some(_)) = pad.poll() {
+            if let Some(m) = pad.take_motion() { a.push(m.accel); g.push(m.gyro); }
+        }
+    }
+    let (am, asd) = cloakpad_core::switch::mean_std(&a);
+    let (gm, gsd) = cloakpad_core::switch::mean_std(&g);
+    let mag: Vec<[f32; 3]> = a.iter().map(|v| [(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt(), 0.0, 0.0]).collect();
+    let (mm, msd) = cloakpad_core::switch::mean_std(&mag);
+    println!("{} informes ({:.0}/s)", a.len(), a.len() as f32 / secs as f32);
+    println!("acel media g: [{:.4}, {:.4}, {:.4}]  desv: [{:.4}, {:.4}, {:.4}]", am[0], am[1], am[2], asd[0], asd[1], asd[2]);
+    println!("|acel| = {:.4} g (desv {:.4})", mm[0], msd[0]);
+    println!("giro (tras sesgo) media °/s: [{:.3}, {:.3}, {:.3}]  desv: [{:.3}, {:.3}, {:.3}]", gm[0], gm[1], gm[2], gsd[0], gsd[1], gsd[2]);
+    let peak = g.iter().flat_map(|v| v.iter()).fold(0.0f32, |m, x| m.max(x.abs()));
+    println!("giro pico |°/s| = {peak:.3}");
+    match pad.calibrate_gyro() {
+        cloakpad_core::switch::GyroCalOutcome::Done { bias, noise, samples } => println!("recalibración: sesgo {bias:.3?} ruido {noise:.3?} ({samples} informes)"),
+        o => println!("recalibración: {o:?}"),
     }
 }
 

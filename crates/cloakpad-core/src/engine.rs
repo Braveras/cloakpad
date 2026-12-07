@@ -9,7 +9,7 @@ use crate::{
     devices::{self, DeviceInfo, Input},
     diag::{self, Check},
     output::OutputKind,
-    pad::{Battery, PadState},
+    pad::{Battery, Motion, PadState},
     platform::{self, HideGuard, Hider, VirtualGamepad, VirtualPad, HIDER_NAME},
     policy::Policy,
     procs,
@@ -30,11 +30,13 @@ pub struct DeviceView {
     pub name: String,
     pub family: &'static str,
     pub verified: bool,
+    /// El mando entrega movimiento (giroscopio + acelerómetro).
+    pub has_motion: bool,
 }
 
 impl From<&DeviceInfo> for DeviceView {
     fn from(d: &DeviceInfo) -> Self {
-        Self { id: d.id.clone(), name: d.name.clone(), family: d.model.family().id(), verified: d.model.verified() }
+        Self { id: d.id.clone(), name: d.name.clone(), family: d.model.family().id(), verified: d.model.verified(), has_motion: d.model.has_motion() }
     }
 }
 
@@ -82,6 +84,12 @@ pub struct Snapshot {
     pub calib: Option<Calib>,
     /// Batería del mando físico (si el modelo la informa y ya se ha leído).
     pub battery: Option<Battery>,
+    /// Último movimiento del mando físico (giroscopio en °/s sin sesgo, acelerómetro en g), si el modelo lo tiene.
+    pub motion: Option<Motion>,
+    /// Estado de la última calibración del giroscopio (mismo formato que `calib`).
+    pub gyro_calib: Option<Calib>,
+    /// La plataforma puede mover el ratón (giroscopio → ratón).
+    pub mouse_supported: bool,
     /// Restauración tras un cierre inesperado, pendiente de que el usuario la descarte.
     pub recovery: Option<Recovery>,
     pub hz: f32,
@@ -104,7 +112,7 @@ impl Default for Snapshot {
     fn default() -> Self {
         Self {
             hidhide_ok: false, vigem_ok: false, pad_connected: false, enabled: false, manual: false, auto: false,
-            profile: None, hidden: false, virtual_connected: false, xinput_slot: None, state: None, raw: None, calib: None, battery: None, recovery: None, hz: 0.0,
+            profile: None, hidden: false, virtual_connected: false, xinput_slot: None, state: None, raw: None, calib: None, battery: None, motion: None, gyro_calib: None, mouse_supported: platform::mouse_supported(), recovery: None, hz: 0.0,
             shift_active: false, rumble_supported: false,
             message: String::new(), crashed: false, input: None, devices: vec![], output: OutputKind::Xbox360,
             settings: Settings::default(),
@@ -119,6 +127,8 @@ enum Cmd {
     Update(Update),
     Select(Option<String>),
     Recalibrate,
+    /// Mide el sesgo del giroscopio con el mando quieto.
+    CalibrateGyro,
     Diagnose(mpsc::Sender<Vec<Check>>),
     Fix(String),
     /// Desactiva Cloak y fuerza la restauración de HidHide desde la copia de seguridad.
@@ -194,6 +204,8 @@ impl Engine {
     /// Elige el mando de entrada por su id; `None` = automático.
     pub fn select_device(&self, id: Option<String>) { self.send(Cmd::Select(id)); }
     pub fn recalibrate(&self) { self.send(Cmd::Recalibrate); }
+    /// «Calibrar giroscopio»: el estado va a `Snapshot::gyro_calib`. Bloquea el motor ~0,8 s.
+    pub fn calibrate_gyro(&self) { self.send(Cmd::CalibrateGyro); }
     pub fn fix(&self, what: &str) { self.send(Cmd::Fix(what.to_string())); }
     /// El usuario descarta el aviso de «cierre inesperado».
     pub fn dismiss_recovery(&self) { self.send(Cmd::DismissRecovery); }
@@ -319,6 +331,8 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
     let mut failed_at: Option<Instant> = None;
     let mut restore_at: Option<Instant> = None;
     let mut calib_id = 0u32;
+    let mut gyro_calib_id = 0u32;
+    let mut motion_sample: Option<Motion> = None;
     let mut raw_sample: Option<PadState> = None;
     let mut sel: Option<String> = None;
     let (mut want_prev, mut out_prev) = (false, decision.output.clone());
@@ -378,6 +392,27 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                                 Some(r) if r.left_ok && r.right_ok => set("done", r.describe()),
                                 Some(r) => set("warn", r.describe()),
                                 None => set("na", "Este mando no necesita calibración.".into()),
+                            }
+                        }
+                    }
+                }
+                Cmd::CalibrateGyro => {
+                    use crate::switch::GyroCalOutcome as O;
+                    gyro_calib_id += 1;
+                    let set = |state: &'static str, text: String| lock(&sh.snap).gyro_calib = Some(Calib { id: gyro_calib_id, state, text });
+                    match pad.as_mut() {
+                        None => set("error", "No hay ningún mando conectado.".into()),
+                        Some(p) => {
+                            set("running", "Calibrando giroscopio… deja el mando quieto sobre la mesa (0,8 s).".into());
+                            if let Some(e) = emu.as_mut() { e.vpad.update(&PadState::default()); }
+                            match p.calibrate_gyro() {
+                                Some(O::Done { bias, noise, .. }) => {
+                                    let n = noise.iter().cloned().fold(0.0f32, f32::max);
+                                    set("done", format!("Giroscopio calibrado: sesgo ({:.2}, {:.2}, {:.2}) °/s, ruido {:.2} °/s.", bias[0], bias[1], bias[2], n));
+                                }
+                                Some(O::NoData { .. }) => set("error", "No llegaron lecturas de movimiento del mando.".into()),
+                                Some(O::Moved { .. }) => set("warn", "El mando se movió durante la calibración del giroscopio; se mantiene el sesgo anterior. Déjalo quieto sobre la mesa y repite.".into()),
+                                None => set("na", "Este mando no tiene giroscopio compatible.".into()),
                             }
                         }
                     }
@@ -510,7 +545,12 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     let mut raw = st;
                     if decision.tuning.swap_sticks { std::mem::swap(&mut raw.left, &mut raw.right); }
                     raw_sample = Some(raw);
-                    let ap = tuning::apply_at(st, &decision.tuning, t0.elapsed().as_millis() as u64, &mut tstate);
+                    // movimiento del informe (si el mando tiene IMU): al módulo de giroscopio y a la interfaz
+                    let motion = p.take_motion();
+                    if motion.is_some() { motion_sample = motion; }
+                    let ap = tuning::apply_motion(st, &decision.tuning, t0.elapsed().as_millis() as u64, &mut tstate, motion.as_ref(), emu.is_some() && platform::mouse_supported());
+                    // giroscopio → ratón: solo con Cloak activo (sin él los ajustes no se aplican a nada)
+                    if emu.is_some() && ap.mouse != (0, 0) { platform::mouse_move(ap.mouse.0, ap.mouse.1); }
                     let st = ap.state;
                     shift_now = ap.shift;
                     sample = Some(st);
@@ -565,6 +605,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
         s.output = out_kind;
         s.pad_connected = pad.is_some();
         s.battery = pad.as_ref().and_then(|p| p.battery());
+        s.motion = if pad.is_some() { motion_sample } else { None };
         s.hidden = emu.is_some();
         s.virtual_connected = emu.is_some();
         s.xinput_slot = emu.as_ref().and_then(|e| e.slot);
@@ -575,7 +616,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
         s.settings = settings.clone();
         if emu.is_some() { s.hidhide_ok = true; s.vigem_ok = true; } else { s.hidhide_ok = hidhide_ok; s.vigem_ok = vigem_ok; }
         if let Some(st) = sample { s.state = Some(st); s.raw = raw_sample; }
-        if pad.is_none() { s.state = None; s.raw = None; s.hz = 0.0; }
+        if pad.is_none() { s.state = None; s.raw = None; s.hz = 0.0; motion_sample = None; }
         if elapsed >= Duration::from_secs(1) {
             s.hz = win_count as f32 / elapsed.as_secs_f32();
             win_start = Instant::now();
