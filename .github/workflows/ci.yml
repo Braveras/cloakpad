@@ -35,3 +35,5 @@ jobs:
           node-version: 20
       - name: I18N.selfTest()
         run: node tools/check-i18n.js
+      - name: Markdown links
+        run: node tools/check-links.js

@@ -23,10 +23,10 @@ On first launch a wizard walks you through installing whatever is missing.
 
 ## Installation
 
-There is no published release yet: for now, build from source (see [CONTRIBUTING.md](CONTRIBUTING.md)). Once there is
+There is no published release yet: for now, build from source (see [CONTRIBUTING.md](../CONTRIBUTING.md)). Once there is
 one, the installer will be an `.exe` that installs **without administrator rights**, for your user only (it downloads
 WebView2 if it is missing), and the release will also be offered through `winget` and `scoop`. Every release will
-publish a `SHA256SUMS.txt`; see [docs/RELEASE.md](docs/RELEASE.md).
+publish a `SHA256SUMS.txt`; see [RELEASE.md](RELEASE.md).
 
 On first launch the wizard checks for HidHide and ViGEmBus and offers **Install for me** for whatever is missing (see
 [Privacy](PRIVACY.md) for exactly what that does).

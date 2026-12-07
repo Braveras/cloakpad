@@ -16,7 +16,7 @@
   before doing anything. User name, computer name, your user-folder paths and e-mail addresses are removed
   automatically; process and profile names are left out unless you tick a box. Nothing is sent by Cloakpad: you can
   copy the text, or open a pre-filled GitHub issue page **in your browser** (only `github.com/Braveras/cloakpad`
-  issue templates are allowed) and paste it yourself. Details: [docs/FEEDBACK-Y-PRIVACIDAD.md](docs/FEEDBACK-Y-PRIVACIDAD.md).
+  issue templates are allowed) and paste it yourself. Details: [FEEDBACK-AND-PRIVACY.md](FEEDBACK-AND-PRIVACY.md).
 * The window uses Microsoft WebView2 (a Windows component); its own network behaviour is outside Cloakpad's control.
 * Settings are stored locally in `%APPDATA%\cloakpad`.
 * What it does do, inherent to what it is: it reads your controller, lists running processes (for per-game profiles)

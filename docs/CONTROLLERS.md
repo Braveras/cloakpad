@@ -20,7 +20,7 @@ are not supported as input.
 
 Virtual output: Xbox 360 (understood by almost every game) or DualShock 4 (PlayStation icons). An experimental
 controller is labelled as such inside the app. **If you try one, tell us how it went** with the
-[new controller template](.github/ISSUE_TEMPLATE/mando_nuevo.yml).
+[new controller template](https://github.com/Braveras/cloakpad/issues/new?template=new_controller.yml).
 
 Other systems: Linux has ported code that is **experimental and ships no binaries** (it has never run against a real
-kernel); macOS is **not supported**. Details in [docs/PLATAFORMAS.md](docs/PLATAFORMAS.md) (Spanish).
+kernel); macOS is **not supported**. Details in [PLATFORMS.md](PLATFORMS.md).

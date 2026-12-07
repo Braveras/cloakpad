@@ -14,10 +14,10 @@ If Cloakpad will not open: `cloakpad-cli hh-restore` (command-line tool in this 
 controller in the *Devices* tab of HidHide Configuration Client and turn off *Enable device hiding*.
 
 **Windows SmartScreen warns when running the installer.** Normal for installers without a signing certificate;
-see [docs/RELEASE.md](docs/RELEASE.md).
+see [RELEASE.md](RELEASE.md).
 
 ## Reporting a controller
 
-Use the [new controller template](.github/ISSUE_TEMPLATE/mando_nuevo.yml): it asks for the model, VID:PID, how you
+Use the [new controller template](https://github.com/Braveras/cloakpad/issues/new?template=new_controller.yml): it asks for the model, VID:PID, how you
 connect it, a screenshot of the live monitor and of the diagnostics, and what works and what does not. It is what
 helps most to move a controller from "experimental" to "verified".
