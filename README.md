@@ -118,6 +118,11 @@ kernel); macOS is **not supported**. Details in [docs/PLATAFORMAS.md](docs/PLATA
   (the accelerometer fixes the frame, the table-spin test confirms yaw). A guided test is included if you want to
   check yours: close Cloakpad and run `probar-giroscopio.bat` (or `probar-giro-mesa.bat` for a one-minute version).
   It leaves a report and a CSV in `logs\`, which you can re-analyse with `cloakpad-cli gyro-analyze`.
+* **Advanced gyro aiming**: sensitivity in real units ("full in-game turn = N degrees of wrist"), right-stick or mouse
+  output, hold-to-activate / disable-while-held on any button, a ratchet button that pauses the gyro, short-window
+  smoothing, optional acceleration and flick stick (mouse output is exact, stick output is a short ramp approximation),
+  with a live preview. Per profile and exportable. *The axes and scale are verified on a real Switch Pro; these new options
+  have only been tested with synthetic motion so far.*
 * **Rumble sent back to the controller**: the vibration games send reaches your Switch Pro (Xbox 360 output).
 * **Battery** level on the main screen.
 * **Per-game profiles**: Cloak turns on by itself while the game is running, with its own output and settings.

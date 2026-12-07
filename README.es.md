@@ -117,6 +117,11 @@ kernel real); macOS **no está soportado**. Detalles en [docs/PLATAFORMAS.md](do
   acelerómetro fija el marco y la prueba de giro sobre la mesa confirma el giro). Hay un asistente guiado por si
   quieres comprobar el tuyo: cierra Cloakpad y ejecuta `probar-giroscopio.bat` (o `probar-giro-mesa.bat`, versión de
   un minuto). Deja un informe y un CSV en `logs\`, que puedes analizar con `cloakpad-cli gyro-analyze`.
+* **Apuntado con giroscopio avanzado**: sensibilidad en unidades reales («vuelta completa del juego = N grados de
+  muñeca»), salida al stick derecho o al ratón, activar solo mientras mantienes un botón o desactivar mientras lo
+  mantienes, botón de ratchet que pausa el giro, suavizado de ventana corta, aceleración opcional y flick stick (con
+  ratón es exacto; con stick es una rampa aproximada), con vista previa en vivo. Por perfil y exportable. *Los ejes y la
+  escala están verificados con un Switch Pro real; estas opciones nuevas solo se han probado con movimiento sintético.*
 * **Vibración de vuelta al mando**: la vibración que mandan los juegos llega a tu Switch Pro (salida Xbox 360).
 * **Batería** del mando en la pantalla principal.
 * **Perfiles por juego**: Cloak se activa solo mientras el juego está abierto, con su salida y ajustes propios.
