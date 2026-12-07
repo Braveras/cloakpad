@@ -22,6 +22,11 @@ DualShock 4 virtual** con tus ajustes aplicados. Usa un Switch Pro en juegos que
 > Windows 11. DualShock 4, DualSense y mandos HID genéricos están implementados pero son **experimentales**
 > (ver [mandos soportados](docs/CONTROLLERS.md)).
 
+## Demo
+
+<p align="center"><img src="docs/media/cloakpad-demo.webp" width="90%" alt="Cloakpad demo: a controller is hidden and replaced by a virtual Xbox 360 or DualShock 4"></p>
+<p align="center"><sub>Recorrido de 20 segundos (animado). [Descarga el MP4](docs/media/cloakpad-trailer.mp4) para compartir.</sub></p>
+
 ## Cómo funciona
 
 <p align="center"><img src="docs/img/how-it-works.svg" width="92%" alt="HidHide esconde tu mando; Cloakpad lo lee, aplica tus ajustes y emite un Xbox 360 o DualShock 4 virtual al juego"></p>

@@ -22,6 +22,11 @@ twice" problem, and get per-game profiles, gyro aiming, remapping and rumble, al
 > on Windows 11. DualShock 4, DualSense and generic HID pads are implemented but **experimental**
 > (see [supported controllers](docs/CONTROLLERS.md)).
 
+## Demo
+
+<p align="center"><img src="docs/media/cloakpad-demo.webp" width="90%" alt="Cloakpad demo: a controller is hidden and replaced by a virtual Xbox 360 or DualShock 4"></p>
+<p align="center"><sub>20-second tour (animated). [Download the MP4](docs/media/cloakpad-trailer.mp4) for sharing.</sub></p>
+
 ## How it works
 
 <p align="center"><img src="docs/img/how-it-works.svg" width="92%" alt="Your controller is hidden by HidHide; Cloakpad reads it, applies your settings, and emits a virtual Xbox 360 or DualShock 4 controller to the game"></p>
