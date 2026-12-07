@@ -61,7 +61,7 @@
   .shell { fill: url(#gShell); stroke: rgba(255,255,255,.1); stroke-width: 1.5; transition: stroke .5s; }
   body[data-mode="cloak"] .shell { stroke: url(#gEdge); stroke-width: 2.5; }
   body[data-mode="nopad"] .shell { stroke-dasharray: 6 7; stroke: rgba(255,255,255,.22); fill: rgba(255,255,255,.025); }
-  .rim { fill: none; stroke: rgba(255,255,255,.05); stroke-width: 1; }
+  .rim { fill: none; stroke: url(#gRim); stroke-width: 1.4; pointer-events: none; }
   .shoulder { fill: url(#gKey); stroke: rgba(255,255,255,.09); stroke-width: 1.2; }
   .key { fill: url(#gKey); stroke: rgba(255,255,255,.1); stroke-width: 1.2; transition: fill .06s, filter .06s; }
   .key.on { fill: var(--v); stroke: #fff; filter: drop-shadow(0 0 10px var(--v)); }
@@ -70,6 +70,8 @@
   .key.on + .lbl { fill: #06110f !important; }
   .cap.on { stroke: #fff; filter: drop-shadow(0 0 8px var(--c)); }
   .gloss { fill: url(#gGloss); pointer-events: none; }
+  .drop { fill: #000; opacity: .45; pointer-events: none; }
+  .lightbar { fill: none; stroke: #6f9bff; stroke-width: 3; stroke-linecap: round; opacity: 0; pointer-events: none; filter: drop-shadow(0 0 4px #6f9bff); }
   .lbl { fill: #aab0c8; font: 700 17px "Inter", "Segoe UI", "Segoe UI Symbol", sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; transition: fill .3s; }
   .lbl.sm { font-size: 12px; }
   .well { fill: #0b0d15; stroke: rgba(255,255,255,.07); stroke-width: 1.5; }
@@ -311,6 +313,8 @@
         <linearGradient id="gEdge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7bff"/><stop offset="1" stop-color="#4de1c8"/></linearGradient>
         <linearGradient id="gScan" x1="0" x2="1"><stop offset="0" stop-color="#4de1c8" stop-opacity="0"/><stop offset=".6" stop-color="#8b7bff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>
         <linearGradient id="gGloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".35" stop-color="#fff" stop-opacity=".02"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>
+        <linearGradient id="gRim" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="490"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".3" stop-color="#fff" stop-opacity=".07"/><stop offset=".75" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
+        <filter id="fBlur" x="-10%" y="-10%" width="120%" height="130%"><feGaussianBlur stdDeviation="9"/></filter>
         <clipPath id="bodyclip"><path id="cl-body"/></clipPath>
       </defs>
 
@@ -318,15 +322,18 @@
 
       <g class="parts">
         <!-- la geometría la pone el script (morfea entre familias); data-b = botón canónico, data-l = etiqueta según la familia -->
+        <path class="drop" id="g-shadow" filter="url(#fBlur)"/>
         <path class="shoulder key" id="g-trl" data-b="LT"/><text class="lbl sm" id="g-ttl" data-l="LT">ZL</text>
         <path class="shoulder key" id="g-trr" data-b="RT"/><text class="lbl sm" id="g-ttr" data-l="RT">ZR</text>
-        <path class="shoulder key" id="g-bul" data-b="LB"/><text class="lbl sm" id="g-tbl" data-l="LB">L</text>
-        <path class="shoulder key" id="g-bur" data-b="RB"/><text class="lbl sm" id="g-tbr" data-l="RB">R</text>
 
         <path class="shell" id="g-shell"/>
         <path class="gloss" id="g-gloss"/>
         <path class="rim" id="g-rim"/>
         <g clip-path="url(#bodyclip)"><rect class="scan" x="0" y="100" width="140" height="360"/></g>
+
+        <path class="shoulder key" id="g-bul" data-b="LB"/><text class="lbl sm" id="g-tbl" data-l="LB">L</text>
+        <path class="shoulder key" id="g-bur" data-b="RB"/><text class="lbl sm" id="g-tbr" data-l="RB">R</text>
+        <path class="lightbar" id="g-lbl"/><path class="lightbar" id="g-lbr"/>
 
         <rect class="touchpad key" id="g-touch" data-b="TOUCH" rx="14"/>
 
@@ -569,29 +576,35 @@
   // ── geometría del mando por familia: todo se dibuja desde aquí y se morfea al cambiar ──
   // Formas = polígonos con esquinas redondeadas [x, y, radio]; solo la mitad izquierda, la derecha es el espejo.
   const LAYOUT = {
+    // Switch Pro: cuerpo ancho, parte superior casi plana, empuñaduras largas que se curvan hacia dentro.
     nintendo: {
-      shell: [[208, 110, 48], [58, 350, 50], [108, 452, 50], [218, 360, 34], [262, 331, 16]],
-      trg: [[316, 34, 14], [206, 38, 30], [184, 74, 12], [316, 74, 12]],
-      bum: [[336, 84, 12], [186, 84, 26], [160, 110, 10], [336, 110, 10]],
+      shell: [[322, 106, 0], [190, 104, 40], [114, 112, 50], [52, 236, 46], [64, 372, 30], [94, 474, 40], [174, 470, 26], [240, 396, 56], [298, 346, 44]],
+      trg: [[316, 80, 22], [252, 56, 40], [184, 66, 38], [148, 116, 20], [210, 122, 10], [316, 122, 10]],
+      bum: [[322, 92, 12], [186, 86, 34], [120, 122, 26], [142, 148, 14], [184, 122, 22], [322, 120, 12]],
+      lab: [[248, 78], [250, 105]],
       ls: [222, 186], rs: [468, 282], dpad: [293, 282], fr: 23,
       face: { N: [538, 148], W: [498, 188], E: [578, 188], S: [538, 228] },
       back: [347, 158, 34, 13], start: [413, 158, 34, 13], misc: [349, 217, 22, 22], guide: [414, 217, 13], touch: [380, 178, 90, 60, 0],
     },
+    // Xbox 360 / One / Series: simétrico abajo, empuñaduras gruesas, hombros finos que siguen la curva superior.
     xbox: {
-      shell: [[214, 112, 56], [62, 372, 58], [122, 466, 50], [240, 372, 44], [286, 326, 30]],
-      trg: [[306, 26, 26], [224, 32, 34], [206, 70, 12], [306, 72, 12]],
-      bum: [[318, 80, 14], [196, 80, 30], [168, 110, 10], [318, 110, 10]],
+      shell: [[320, 112, 0], [206, 98, 58], [96, 146, 66], [48, 300, 54], [62, 428, 46], [116, 478, 46], [194, 470, 40], [252, 404, 56], [306, 358, 44]],
+      trg: [[306, 70, 24], [250, 38, 40], [194, 48, 38], [166, 98, 22], [210, 118, 10], [306, 118, 10]],
+      bum: [[322, 94, 10], [208, 82, 36], [134, 134, 26], [154, 156, 12], [212, 110, 22], [322, 116, 10]],
+      lab: [[238, 62], [232, 98]],
       ls: [212, 184], rs: [452, 290], dpad: [298, 292], fr: 24,
       face: { N: [538, 154], W: [496, 194], E: [580, 194], S: [538, 234] },
       back: [336, 176, 30, 13], start: [424, 176, 30, 13], misc: [380, 222, 22, 22], guide: [380, 142, 14], touch: [380, 178, 90, 60, 0],
     },
+    // DualShock 4 / DualSense: empuñaduras redondeadas y abiertas, panel táctil central, sticks abajo-centro.
     playstation: {
-      shell: [[206, 112, 54], [68, 372, 56], [130, 470, 54], [246, 414, 46], [310, 392, 34]],
-      trg: [[312, 12, 16], [228, 16, 30], [212, 76, 12], [312, 78, 12]],
-      bum: [[322, 88, 10], [204, 88, 22], [178, 110, 10], [322, 110, 10]],
+      shell: [[322, 98, 0], [212, 106, 58], [104, 172, 62], [86, 302, 50], [64, 414, 40], [94, 480, 34], [160, 488, 34], [224, 448, 46], [288, 404, 40]],
+      trg: [[322, 56, 18], [266, 18, 34], [214, 28, 32], [194, 98, 16], [238, 118, 10], [322, 118, 10]],
+      bum: [[322, 94, 10], [204, 90, 28], [150, 126, 22], [168, 150, 12], [238, 118, 14], [322, 120, 10]],
+      lab: [[250, 56], [226, 110]],
       ls: [292, 318], rs: [468, 318], dpad: [218, 196], fr: 22,
       face: { N: [542, 150], W: [502, 192], E: [582, 192], S: [542, 234] },
-      back: [298, 150, 24, 12], start: [462, 150, 24, 12], misc: [380, 262, 24, 16], guide: [380, 296, 13], touch: [380, 176, 124, 74, 1],
+      back: [270, 142, 22, 12], start: [490, 142, 22, 12], misc: [380, 262, 24, 16], guide: [380, 296, 13], touch: [380, 176, 124, 74, 1],
     },
   };
   const mir = (p) => [760 - p[0], p[1], p[2]];
@@ -616,11 +629,19 @@
   function drawGeo(g) {
     geo = g;
     const sh = rpath(both(g.shell));
-    for (const id of ['g-shell', 'g-gloss', 'cl-body']) $(id).setAttribute('d', sh);
+    for (const id of ['g-shell', 'g-gloss', 'cl-body', 'g-shadow']) $(id).setAttribute('d', sh);
+    $('g-shadow').setAttribute('transform', 'translate(0 12)');
     $('g-rim').setAttribute('d', rpath(both(g.shell.map((p) => [380 + (p[0] - 380) * 0.94, 290 + (p[1] - 290) * 0.92, p[2] * 0.9]))));
-    for (const [id, tid, half] of [['g-trl', 'g-ttl', g.trg], ['g-trr', 'g-ttr', g.trg.map(mir)], ['g-bul', 'g-tbl', g.bum], ['g-bur', 'g-tbr', g.bum.map(mir)]]) {
+    for (const [id, tid, half, lp] of [['g-trl', 'g-ttl', g.trg, g.lab[0]], ['g-trr', 'g-ttr', g.trg.map(mir), mir(g.lab[0])], ['g-bul', 'g-tbl', g.bum, g.lab[1]], ['g-bur', 'g-tbr', g.bum.map(mir), mir(g.lab[1])]]) {
       $(id).setAttribute('d', rpath(half));
-      const c = centroid(half); setA(tid, { x: c[0], y: c[1] });
+      setA(tid, { x: lp[0], y: lp[1] });
+    }
+    { // barras de luz a los lados del panel táctil (solo PlayStation)
+      const [tx, ty, tw, th, to] = g.touch, y1 = ty - th / 2 + 6, y2 = ty + th / 2 - 6;
+      for (const [id, x] of [['g-lbl', tx - tw / 2 - 9], ['g-lbr', tx + tw / 2 + 9]]) {
+        $(id).setAttribute('d', 'M' + x.toFixed(1) + ' ' + y1.toFixed(1) + 'L' + x.toFixed(1) + ' ' + y2.toFixed(1));
+        $(id).style.opacity = (Math.max(0, Math.min(1, to)) * 0.75).toFixed(2);
+      }
     }
     for (const [w, c, n, p] of [['lw', 'lcap', 'lnub', g.ls], ['rw', 'rcap', 'rnub', g.rs]]) { setA(w, { cx: p[0], cy: p[1] }); }
     const [dx, dy] = g.dpad;
