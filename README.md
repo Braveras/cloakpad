@@ -2,6 +2,9 @@
 
 **English** · [Español](README.es.md)
 
+### Hide your controller. Give games the one they understand.
+**No double inputs. No telemetry.** [20-second demo video](docs/media/cloakpad-trailer.mp4)
+
 Cloakpad is a Windows app that makes your gamepad work properly in any game, without the game seeing it twice:
 it **hides your real controller and shows games a virtual one** (Xbox 360 or DualShock 4) with your settings applied.
 

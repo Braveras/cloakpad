@@ -2,6 +2,9 @@
 
 [English](README.md) · **Español**
 
+### Esconde tu mando. Dale a los juegos el que entienden.
+**Sin entradas duplicadas. Sin telemetría.** [Vídeo demo de 20 segundos](docs/media/cloakpad-trailer.mp4)
+
 Cloakpad es una aplicación para Windows que hace que tu mando funcione bien en cualquier juego, sin que el
 juego lo vea duplicado: **esconde tu mando real y presenta a los juegos uno virtual** (Xbox 360 o DualShock 4)
 con tus ajustes aplicados.
