@@ -1,23 +1,29 @@
+mod switch;
 use hidapi::HidApi;
+use std::time::{Duration, Instant};
 
 fn main() {
+    let secs: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(15);
     let api = HidApi::new().expect("no se pudo iniciar hidapi");
-    println!("Dispositivos HID de tipo mando/joystick (usage page 0x01, usage 0x04/0x05):\n");
-    let mut n = 0;
-    for d in api.device_list() {
-        if d.usage_page() == 0x01 && matches!(d.usage(), 0x04 | 0x05) {
-            n += 1;
-            println!(
-                "{:04X}:{:04X}  {} ({})\n    path: {}\n",
-                d.vendor_id(),
-                d.product_id(),
-                d.product_string().unwrap_or("?"),
-                d.manufacturer_string().unwrap_or("?"),
-                d.path().to_string_lossy()
-            );
+    println!("Abriendo Pro Controller {:04X}:{:04X}...", switch::VID, switch::PID);
+    let mut pad = match switch::ProController::open(&api) {
+        Ok(p) => p,
+        Err(e) => { eprintln!("Error: {e}"); std::process::exit(1); }
+    };
+    println!("Leyendo {secs}s. Pulsa botones y mueve los sticks.\n");
+    let end = Instant::now() + Duration::from_secs(secs);
+    let mut last = None;
+    let mut reports = 0u32;
+    while Instant::now() < end {
+        match pad.poll() {
+            Ok(Some(s)) => {
+                reports += 1;
+                if last != Some(s) { println!("{}", switch::describe(&s)); last = Some(s); }
+            }
+            Ok(None) => {}
+            Err(e) => { eprintln!("Error de lectura: {e}"); break; }
         }
     }
-    if n == 0 {
-        println!("Ninguno encontrado.");
-    }
+    println!("\nReportes 0x30 recibidos: {reports}");
+    let _ = &mut pad;
 }
