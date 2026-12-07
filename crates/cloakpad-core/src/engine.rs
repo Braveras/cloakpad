@@ -37,6 +37,16 @@ impl From<&DeviceInfo> for DeviceView {
     }
 }
 
+/// Estado de la última recalibración, para que la interfaz pueda dar feedback.
+#[derive(Clone, Debug)]
+pub struct Calib {
+    /// Contador: cambia en cada recalibración (la interfaz lo usa para mostrar un aviso nuevo).
+    pub id: u32,
+    /// "running" | "done" | "warn" | "na" | "error"
+    pub state: &'static str,
+    pub text: String,
+}
+
 #[derive(Clone, Debug)]
 pub struct Snapshot {
     pub hidhide_ok: bool,
@@ -52,7 +62,11 @@ pub struct Snapshot {
     pub hidden: bool,
     pub virtual_connected: bool,
     pub xinput_slot: Option<u32>,
+    /// Lo que ven los juegos (tras remapeo y ajustes).
     pub state: Option<PadState>,
+    /// Lo que entrega el mando físico (ya normalizado, sin ajustes del usuario).
+    pub raw: Option<PadState>,
+    pub calib: Option<Calib>,
     pub hz: f32,
     pub message: String,
     /// El hilo del motor murió por un error interno: hay que reiniciar la aplicación.
@@ -69,7 +83,7 @@ impl Default for Snapshot {
     fn default() -> Self {
         Self {
             hidhide_ok: false, vigem_ok: false, pad_connected: false, enabled: false, manual: false, auto: false,
-            profile: None, hidden: false, virtual_connected: false, xinput_slot: None, state: None, hz: 0.0,
+            profile: None, hidden: false, virtual_connected: false, xinput_slot: None, state: None, raw: None, calib: None, hz: 0.0,
             message: String::new(), crashed: false, input: None, devices: vec![], output: OutputKind::Xbox360,
             settings: Settings::default(),
         }
@@ -229,6 +243,8 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
     let (mut win_start, mut win_count) = (Instant::now(), 0u32);
     let mut failed_at: Option<Instant> = None;
     let mut restore_at: Option<Instant> = None;
+    let mut calib_id = 0u32;
+    let mut raw_sample: Option<PadState> = None;
     let mut sel: Option<String> = None;
     let (mut want_prev, mut out_prev) = (false, decision.output.clone());
     let mut running_cache = std::collections::HashSet::new();
@@ -241,10 +257,14 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                 Cmd::Manual(on) => { policy.set_manual(on); last_policy = None; } // reflejarlo ya, no en 500 ms
                 Cmd::Update(f) => {
                     let device_model = settings.device_model.clone();
+                    let auto_before = settings.auto_center;
                     f(&mut settings);
                     settings.device_model = device_model; // lo gestiona el motor
                     settings = settings.sanitized();
                     if let Err(e) = settings.save() { say(format!("No se pudieron guardar los ajustes: {e}")); }
+                    if settings.auto_center != auto_before {
+                        if let Some(p) = pad.as_mut() { p.set_auto_center(settings.auto_center); }
+                    }
                     last_policy = None; // reevaluar ya
                 }
                 Cmd::Select(id) => {
@@ -257,10 +277,19 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     last_scan = None;
                 }
                 Cmd::Recalibrate => {
-                    if let Some(p) = pad.as_mut() {
-                        if let Some(e) = emu.as_mut() { e.vpad.update(&PadState::default()); }
-                        p.recalibrate();
-                        say("Sticks recalibrados.".into());
+                    calib_id += 1;
+                    let set = |state: &'static str, text: String| lock(&sh.snap).calib = Some(Calib { id: calib_id, state, text });
+                    match pad.as_mut() {
+                        None => set("error", "No hay ningún mando conectado.".into()),
+                        Some(p) => {
+                            set("running", "Calibrando… no toques los sticks (0,5 s).".into());
+                            if let Some(e) = emu.as_mut() { e.vpad.update(&PadState::default()); }
+                            match p.recalibrate() {
+                                Some(r) if r.left_ok && r.right_ok => set("done", r.describe()),
+                                Some(r) => set("warn", r.describe()),
+                                None => set("na", "Este mando no necesita calibración.".into()),
+                            }
+                        }
                     }
                 }
                 Cmd::Diagnose(tx) => {
@@ -307,7 +336,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
             if pad.is_none() {
                 let pick = pick_device(&devices, sel.as_deref(), settings.device_model.as_deref()).cloned();
                 if let Some(d) = pick {
-                    match Input::open(&api, &d) {
+                    match Input::open(&api, &d, settings.auto_center) {
                         Ok(p) => { pad = Some(p); cur = Some(d); }
                         Err(e) => say(format!("No se pudo abrir {}: {e}", d.model.name())),
                     }
@@ -356,6 +385,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
         if let Some(p) = &pad {
             match p.poll() {
                 Ok(Some(st)) => {
+                    raw_sample = Some(st);
                     let st = tuning::apply(st, &decision.tuning);
                     sample = Some(st);
                     win_count += 1;
@@ -391,8 +421,8 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
         s.devices = devices.iter().map(DeviceView::from).collect();
         s.settings = settings.clone();
         if emu.is_some() { s.hidhide_ok = true; s.vigem_ok = true; } else { s.hidhide_ok = hidhide_ok; s.vigem_ok = vigem_ok; }
-        if let Some(st) = sample { s.state = Some(st); }
-        if pad.is_none() { s.state = None; s.hz = 0.0; }
+        if let Some(st) = sample { s.state = Some(st); s.raw = raw_sample; }
+        if pad.is_none() { s.state = None; s.raw = None; s.hz = 0.0; }
         if elapsed >= Duration::from_secs(1) {
             s.hz = win_count as f32 / elapsed.as_secs_f32();
             win_start = Instant::now();

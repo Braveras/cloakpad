@@ -72,16 +72,22 @@ pub enum Input {
 }
 
 impl Input {
-    pub fn open(api: &HidApi, info: &DeviceInfo) -> HidResult<Self> {
+    pub fn open(api: &HidApi, info: &DeviceInfo, auto_center: bool) -> HidResult<Self> {
         match info.model {
-            PadModel::SwitchPro => Ok(Input::Switch(SwitchPad::open(api, &info.path)?)),
+            PadModel::SwitchPro => Ok(Input::Switch(SwitchPad::open(api, &info.path, auto_center)?)),
             m => Ok(Input::Hid(HidPad::new(api.open_path(&info.path)?, m))),
         }
     }
 
     /// Vuelve a medir el centro de los sticks (solo el Switch Pro lo necesita).
-    pub fn recalibrate(&mut self) {
-        if let Input::Switch(p) = self { p.recalibrate(); }
+    /// `None` si este mando no necesita calibración.
+    pub fn recalibrate(&mut self) -> Option<crate::switch::CalibReport> {
+        match self { Input::Switch(p) => Some(p.recalibrate()), _ => None }
+    }
+
+    /// Cambia entre centro medido y centro teórico.
+    pub fn set_auto_center(&mut self, on: bool) {
+        if let Input::Switch(p) = self { if on { p.recalibrate(); } else { p.use_theoretical_center(); } }
     }
 
     pub fn poll(&self) -> HidResult<Option<PadState>> {

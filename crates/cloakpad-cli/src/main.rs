@@ -69,7 +69,7 @@ fn read_pad(secs: u64) {
     let api = HidApi::new().expect("no se pudo iniciar hidapi");
     let devs = devices::list(&api);
     let Some(info) = devs.first() else { eprintln!("Ningún mando reconocido."); std::process::exit(1) };
-    let pad = devices::Input::open(&api, info).unwrap_or_else(|e| { eprintln!("Error abriendo el mando: {e}"); std::process::exit(1) });
+    let pad = devices::Input::open(&api, info, true).unwrap_or_else(|e| { eprintln!("Error abriendo el mando: {e}"); std::process::exit(1) });
     println!("Leyendo {} durante {secs}s...", info.model.name());
     let end = Instant::now() + Duration::from_secs(secs);
     let mut last: Option<PadState> = None;

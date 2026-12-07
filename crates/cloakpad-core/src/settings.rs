@@ -4,7 +4,25 @@ use serde::{Deserialize, Serialize};
 use std::{fs, io, path::{Path, PathBuf}};
 
 /// Ajustes de botones y sticks que se aplican antes de emitir el mando virtual.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
+/// Curva de respuesta de un stick tras la zona muerta.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Curve {
+    /// 1:1.
+    #[default]
+    Linear,
+    /// Menos sensible cerca del centro (más precisión fina).
+    Soft,
+    /// Más sensible cerca del centro (reacciona antes).
+    Sharp,
+}
+
+/// Nombres de salida válidos para el remapeo (más "NONE" = desactivar el botón).
+pub fn valid_button(name: &str) -> bool {
+    name == "NONE" || crate::pad::btn::NAMES.iter().any(|(n, _)| *n == name)
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct Tuning {
     /// Intercambia Sur↔Este (A↔B).
@@ -18,12 +36,27 @@ pub struct Tuning {
     /// Zona muerta radial en porcentaje (0–30).
     pub deadzone_left: u8,
     pub deadzone_right: u8,
+    /// Zona muerta exterior en porcentaje (0–20): el stick llega al máximo antes de llegar al tope físico.
+    pub outer_left: u8,
+    pub outer_right: u8,
+    pub curve_left: Curve,
+    pub curve_right: Curve,
+    pub invert_lx: bool,
+    pub invert_ly: bool,
+    pub invert_rx: bool,
+    pub invert_ry: bool,
+    /// Remapeo botón de entrada → botón de salida (nombres canónicos de `pad::btn::NAMES`;
+    /// "NONE" desactiva el botón). Lo que no aparece pasa tal cual.
+    pub remap: std::collections::BTreeMap<String, String>,
 }
 
 impl Tuning {
     pub fn sanitized(mut self) -> Self {
         self.deadzone_left = self.deadzone_left.min(30);
         self.deadzone_right = self.deadzone_right.min(30);
+        self.outer_left = self.outer_left.min(20);
+        self.outer_right = self.outer_right.min(20);
+        self.remap.retain(|k, v| valid_button(k) && k != "NONE" && valid_button(v) && k != v);
         self
     }
 }
@@ -60,6 +93,9 @@ pub struct Settings {
     pub auto_enable_on_launch: bool,
     /// Si Cloak está activo, cerrar la ventana la deja en la bandeja en vez de salir.
     pub keep_in_tray_when_active: bool,
+    /// Medir el centro de los sticks al abrir el mando (compensa el drift de reposo). Si se
+    /// desactiva se usa el centro teórico y el drift se ve (y se corrige con la zona muerta).
+    pub auto_center: bool,
     pub tuning: Tuning,
     pub profiles: Vec<Profile>,
 }
@@ -72,6 +108,7 @@ impl Default for Settings {
             device_model: None,
             auto_enable_on_launch: false,
             keep_in_tray_when_active: true,
+            auto_center: true,
             tuning: Tuning::default(),
             profiles: vec![],
         }
@@ -104,7 +141,7 @@ impl Settings {
             let Some(exe) = normalize_exe(&p.exe) else { return false };
             p.exe = exe;
             if p.output.as_deref().is_some_and(|o| crate::output::OutputKind::from_id(o).is_none()) { p.output = None; }
-            p.tuning = p.tuning.map(Tuning::sanitized);
+            p.tuning = p.tuning.take().map(Tuning::sanitized);
             if p.name.trim().is_empty() { p.name = p.exe.trim_end_matches(".exe").to_string(); }
             if p.id.is_empty() { p.id = format!("p{}", seen.len() + 1); }
             seen.insert(p.id.clone())

@@ -158,6 +158,28 @@ pub fn switch_to_pad(s: &State, left: &StickCal, right: &StickCal) -> PadState {
     }
 }
 
+/// Resultado de una calibración: centros medidos (valores crudos de 12 bits) y si se aceptaron.
+#[derive(Clone, Debug)]
+pub struct CalibReport {
+    pub samples: u32,
+    pub left: (f32, f32),
+    pub right: (f32, f32),
+    pub left_ok: bool,
+    pub right_ok: bool,
+}
+
+impl CalibReport {
+    pub fn describe(&self) -> String {
+        if self.samples < 3 {
+            return "No llegaron lecturas del mando: se usa el centro teórico.".into();
+        }
+        let f = |name: &str, c: (f32, f32), ok: bool| {
+            if ok { format!("{name} ({:.0}, {:.0})", c.0, c.1) } else { format!("{name} ({:.0}, {:.0}) fuera de rango → centro teórico", c.0, c.1) }
+        };
+        format!("Centros medidos: {} · {}. Suelta los sticks al recalibrar.", f("izq", self.left, self.left_ok), f("der", self.right, self.right_ok))
+    }
+}
+
 /// ¿Es plausible que (cx, cy) sea el centro en reposo de un stick? El teórico es 2048.
 pub fn sane_center(cx: f32, cy: f32) -> bool {
     (cx - 2048.0).abs() <= 700.0 && (cy - 2048.0).abs() <= 700.0
@@ -173,16 +195,22 @@ pub struct SwitchPad {
 impl SwitchPad {
     pub const MODEL: PadModel = PadModel::SwitchPro;
 
-    pub fn open(api: &hidapi::HidApi, path: &std::ffi::CStr) -> HidResult<Self> {
+    pub fn open(api: &hidapi::HidApi, path: &std::ffi::CStr, auto_center: bool) -> HidResult<Self> {
         let pad = ProController::open_path(api, path)?;
         let mut me = Self { pad, left: StickCal::centered(2048.0, 2048.0), right: StickCal::centered(2048.0, 2048.0) };
-        me.recalibrate();
+        if auto_center { me.recalibrate(); }
         Ok(me)
+    }
+
+    /// Usa el centro teórico (2048) sin medir: el drift de reposo queda visible.
+    pub fn use_theoretical_center(&mut self) {
+        self.left = StickCal::centered(2048.0, 2048.0);
+        self.right = StickCal::centered(2048.0, 2048.0);
     }
 
     /// Mide el centro de los sticks en reposo (0,5 s). Si el resultado es absurdo (stick tocado
     /// durante la medición, sin lecturas) se usa el centro teórico 2048 en vez de un centro malo.
-    pub fn recalibrate(&mut self) {
+    pub fn recalibrate(&mut self) -> CalibReport {
         let (mut n, mut l, mut r) = (0f32, (0f32, 0f32), (0f32, 0f32));
         let end = Instant::now() + Duration::from_millis(500);
         while Instant::now() < end {
@@ -192,13 +220,19 @@ impl SwitchPad {
                 r = (r.0 + s.right.0 as f32, r.1 + s.right.1 as f32);
             }
         }
-        let center = |sum: (f32, f32)| {
-            if n < 3.0 { return StickCal::centered(2048.0, 2048.0); }
+        if n < 3.0 {
+            self.use_theoretical_center();
+            return CalibReport { samples: n as u32, left: (2048.0, 2048.0), right: (2048.0, 2048.0), left_ok: false, right_ok: false };
+        }
+        let pick = |sum: (f32, f32)| {
             let (cx, cy) = (sum.0 / n, sum.1 / n);
-            if sane_center(cx, cy) { StickCal::centered(cx, cy) } else { StickCal::centered(2048.0, 2048.0) }
+            if sane_center(cx, cy) { (StickCal::centered(cx, cy), (cx, cy), true) } else { (StickCal::centered(2048.0, 2048.0), (cx, cy), false) }
         };
-        self.left = center(l);
-        self.right = center(r);
+        let (lc, lraw, lok) = pick(l);
+        let (rc, rraw, rok) = pick(r);
+        self.left = lc;
+        self.right = rc;
+        CalibReport { samples: n as u32, left: lraw, right: rraw, left_ok: lok, right_ok: rok }
     }
 
     pub fn poll(&self) -> HidResult<Option<PadState>> {

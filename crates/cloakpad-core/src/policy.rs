@@ -62,7 +62,7 @@ impl Policy {
         let active = self.manual || auto;
         let prof = self.matched.as_ref().filter(|_| active);
         let output = prof.and_then(|p| p.output.clone()).unwrap_or_else(|| s.output.clone());
-        let tuning = prof.and_then(|p| p.tuning).unwrap_or(s.tuning);
+        let tuning = prof.and_then(|p| p.tuning.clone()).unwrap_or_else(|| s.tuning.clone());
         Decision {
             active,
             profile: prof.map(|p| p.name.clone()),

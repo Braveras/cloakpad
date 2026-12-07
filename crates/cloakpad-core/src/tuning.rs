@@ -1,6 +1,7 @@
 //! Ajustes que se aplican al estado canónico antes de emitir el mando virtual.
 use crate::pad::{btn, PadState};
-use crate::settings::Tuning;
+use crate::settings::{Curve, Tuning};
+use std::collections::BTreeMap;
 
 fn swap_bits(b: u32, a: u32, c: u32) -> u32 {
     let (ha, hc) = (b & a != 0, b & c != 0);
@@ -10,16 +11,55 @@ fn swap_bits(b: u32, a: u32, c: u32) -> u32 {
     r
 }
 
-/// Zona muerta radial con reescalado (la salida arranca en 0 justo al salir de la zona).
-pub fn deadzone(v: (i16, i16), percent: u8) -> (i16, i16) {
-    if percent == 0 { return v; }
-    let (x, y) = (v.0 as f32, v.1 as f32);
+fn curve(t: f32, c: Curve) -> f32 {
+    match c {
+        Curve::Linear => t,
+        Curve::Soft => t.powf(1.6),
+        Curve::Sharp => t.powf(0.6),
+    }
+}
+
+/// Forma un stick: inversión, zona muerta interior (con reescalado), zona muerta exterior y curva.
+pub fn shape_stick(v: (i16, i16), inner: u8, outer: u8, c: Curve, inv_x: bool, inv_y: bool) -> (i16, i16) {
+    let sx = if inv_x { -1.0 } else { 1.0 };
+    let sy = if inv_y { -1.0 } else { 1.0 };
+    let (x, y) = (v.0 as f32 * sx, v.1 as f32 * sy);
     let mag = (x * x + y * y).sqrt();
-    let dz = 32767.0 * (percent.min(30) as f32) / 100.0;
-    if mag <= dz { return (0, 0); }
-    let k = ((mag - dz) / (32767.0 - dz)).min(1.0) * 32767.0 / mag;
+    let dz = 32767.0 * (inner.min(30) as f32) / 100.0;
+    let maxr = 32767.0 * (1.0 - outer.min(20) as f32 / 100.0);
+    if mag <= dz || mag == 0.0 { return (0, 0); }
+    let t = curve(((mag - dz) / (maxr - dz)).clamp(0.0, 1.0), c);
+    let k = t * 32767.0 / mag;
     let f = |c: f32| (c * k).round().clamp(-32768.0, 32767.0) as i16;
     (f(x), f(y))
+}
+
+/// Zona muerta radial simple (sin curva ni zona exterior).
+pub fn deadzone(v: (i16, i16), percent: u8) -> (i16, i16) {
+    shape_stick(v, percent, 0, Curve::Linear, false, false)
+}
+
+fn remap(s: &mut PadState, map: &BTreeMap<String, String>) {
+    if map.is_empty() { return; }
+    let src = *s;
+    let (mut out, mut lt, mut rt) = (0u32, 0u8, 0u8);
+    for (name, mask) in btn::NAMES {
+        let (pressed, analog) = match name {
+            "LT" => (src.lt > 30 || src.buttons & btn::LT != 0, if src.lt > 0 { src.lt } else { 255 }),
+            "RT" => (src.rt > 30 || src.buttons & btn::RT != 0, if src.rt > 0 { src.rt } else { 255 }),
+            _ => (src.buttons & mask != 0, 255),
+        };
+        if !pressed { continue; }
+        let dest = map.get(name).map(String::as_str).unwrap_or(name);
+        if dest == "NONE" { continue; }
+        let Some(dm) = btn::NAMES.iter().find(|(n, _)| *n == dest).map(|(_, m)| *m) else { out |= mask; continue };
+        out |= dm;
+        if dest == "LT" { lt = lt.max(analog); }
+        if dest == "RT" { rt = rt.max(analog); }
+    }
+    s.buttons = out;
+    s.lt = lt;
+    s.rt = rt;
 }
 
 pub fn apply(mut s: PadState, t: &Tuning) -> PadState {
@@ -41,8 +81,9 @@ pub fn apply(mut s: PadState, t: &Tuning) -> PadState {
         std::mem::swap(&mut s.left, &mut s.right);
         s.buttons = swap_bits(s.buttons, btn::LSTICK, btn::RSTICK);
     }
-    s.left = deadzone(s.left, t.deadzone_left);
-    s.right = deadzone(s.right, t.deadzone_right);
+    s.left = shape_stick(s.left, t.deadzone_left, t.outer_left, t.curve_left, t.invert_lx, t.invert_ly);
+    s.right = shape_stick(s.right, t.deadzone_right, t.outer_right, t.curve_right, t.invert_rx, t.invert_ry);
+    remap(&mut s, &t.remap);
     s
 }
 
@@ -65,7 +106,6 @@ mod tests {
         let r = apply(s, &t);
         assert_eq!(r.buttons, btn::EAST | btn::WEST | btn::START);
         assert_eq!(apply(r, &t), s);
-        // ambos pulsados se mantienen ambos
         let both = PadState { buttons: btn::SOUTH | btn::EAST, ..Default::default() };
         assert_eq!(apply(both, &Tuning { swap_ab: true, ..none() }).buttons, btn::SOUTH | btn::EAST);
     }
@@ -93,15 +133,83 @@ mod tests {
     #[test]
     fn zona_muerta() {
         assert_eq!(deadzone((1000, 1000), 0), (1000, 1000));
-        assert_eq!(deadzone((1000, 1000), 10), (0, 0)); // dentro de la zona
-        let (x, y) = deadzone((32767, 0), 10);
-        assert_eq!((x, y), (32767, 0)); // el máximo sigue siendo el máximo
-        let (x, _) = deadzone((6000, 0), 10); // justo fuera de la zona (3277): ya se mueve poco
+        assert_eq!(deadzone((1000, 1000), 10), (0, 0));
+        assert_eq!(deadzone((32767, 0), 10), (32767, 0));
+        let (x, _) = deadzone((6000, 0), 10);
         assert!(x > 0 && x < 6000);
-        // no cambia la dirección
         let (x, y) = deadzone((20000, 20000), 10);
         assert_eq!(x, y);
-        // extremos del rango no desbordan
         let _ = deadzone((-32768, -32768), 30);
+    }
+
+    #[test]
+    fn zona_exterior_llega_al_maximo_antes() {
+        // con 10 % exterior, el 90 % del recorrido ya da el máximo
+        let (x, _) = shape_stick((29491, 0), 0, 10, Curve::Linear, false, false);
+        assert!(x >= 32700, "x={x}");
+        let (x, _) = shape_stick((16000, 0), 0, 10, Curve::Linear, false, false);
+        assert!(x > 16000 && x < 20000);
+    }
+
+    #[test]
+    fn curvas() {
+        let mid = |c| shape_stick((16384, 0), 0, 0, c, false, false).0;
+        assert!(mid(Curve::Soft) < mid(Curve::Linear));
+        assert!(mid(Curve::Sharp) > mid(Curve::Linear));
+        // los extremos no cambian
+        for c in [Curve::Linear, Curve::Soft, Curve::Sharp] {
+            assert_eq!(shape_stick((32767, 0), 0, 0, c, false, false).0, 32767);
+            assert_eq!(shape_stick((0, 0), 5, 5, c, false, false), (0, 0));
+        }
+    }
+
+    #[test]
+    fn inversion_de_ejes() {
+        let r = shape_stick((1000, -2000), 0, 0, Curve::Linear, true, true);
+        assert_eq!(r, (-1000, 2000));
+        let r = shape_stick((-32768, 0), 0, 0, Curve::Linear, true, false);
+        assert_eq!(r.0, 32767); // sin desbordar
+    }
+
+    fn map(pairs: &[(&str, &str)]) -> Tuning {
+        Tuning { remap: pairs.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(), ..none() }
+    }
+
+    #[test]
+    fn remapeo_de_botones() {
+        let s = PadState { buttons: btn::SOUTH | btn::START, ..Default::default() };
+        // S -> N ; START intacto
+        let r = apply(s, &map(&[("S", "N")]));
+        assert_eq!(r.buttons, btn::NORTH | btn::START);
+        // desactivar
+        let r = apply(s, &map(&[("S", "NONE")]));
+        assert_eq!(r.buttons, btn::START);
+        // dos entradas al mismo destino: se mezclan
+        let both = PadState { buttons: btn::SOUTH | btn::EAST, ..Default::default() };
+        assert_eq!(apply(both, &map(&[("S", "W"), ("E", "W")])).buttons, btn::WEST);
+    }
+
+    #[test]
+    fn remapeo_con_gatillos_analogicos() {
+        // botón RB -> gatillo izquierdo: sale analógico completo
+        let s = PadState { buttons: btn::RB, ..Default::default() };
+        let r = apply(s, &map(&[("RB", "LT")]));
+        assert_eq!(r.lt, 255);
+        assert!(r.buttons & btn::LT != 0 && r.buttons & btn::RB == 0);
+        // gatillo analógico parcial RT -> botón S: pulsa el botón; el gatillo ya no sale
+        let s = PadState { rt: 120, ..Default::default() };
+        let r = apply(s, &map(&[("RT", "S")]));
+        assert_eq!((r.rt, r.buttons), (0, btn::SOUTH));
+        // gatillo analógico parcial sin remapear conserva su valor
+        let s = PadState { lt: 120, ..Default::default() };
+        let r = apply(s, &map(&[("S", "N")]));
+        assert_eq!(r.lt, 120);
+    }
+
+    #[test]
+    fn remapeo_invalido_se_sanea() {
+        let t = map(&[("S", "S"), ("ZZ", "N"), ("S", "ZZ"), ("E", "NONE"), ("NONE", "N")]).sanitized();
+        assert_eq!(t.remap.len(), 1);
+        assert_eq!(t.remap.get("E").map(String::as_str), Some("NONE"));
     }
 }

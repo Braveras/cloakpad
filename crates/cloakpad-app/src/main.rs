@@ -38,6 +38,13 @@ struct Output {
 }
 
 #[derive(Serialize)]
+struct CalibDto {
+    id: u32,
+    state: &'static str,
+    text: String,
+}
+
+#[derive(Serialize)]
 struct Status {
     hidhide_ok: bool,
     vigem_ok: bool,
@@ -59,6 +66,11 @@ struct Status {
     pressed: Vec<&'static str>,
     left: [f32; 2],
     right: [f32; 2],
+    /// Sticks y botones del mando físico, antes de los ajustes del usuario (para ver el drift).
+    raw_left: [f32; 2],
+    raw_right: [f32; 2],
+    raw_pressed: Vec<&'static str>,
+    calib: Option<CalibDto>,
     input: Option<Device>,
     devices: Vec<Device>,
     output: Output,
@@ -78,6 +90,12 @@ fn get_status(engine: State<Engine>) -> Status {
         left = norm(st.left);
         right = norm(st.right);
     }
+    let (mut raw_pressed, mut raw_left, mut raw_right) = (Vec::new(), [0.0, 0.0], [0.0, 0.0]);
+    if let Some(st) = s.raw {
+        raw_pressed = st.pressed_names();
+        raw_left = norm(st.left);
+        raw_right = norm(st.right);
+    }
     Status {
         hidhide_ok: s.hidhide_ok,
         vigem_ok: s.vigem_ok,
@@ -95,6 +113,10 @@ fn get_status(engine: State<Engine>) -> Status {
         pressed,
         left,
         right,
+        raw_left,
+        raw_right,
+        raw_pressed,
+        calib: s.calib.map(|c| CalibDto { id: c.id, state: c.state, text: c.text }),
         input: s.input.as_ref().map(Device::from),
         devices: s.devices.iter().map(Device::from).collect(),
         output: Output { id: s.output.id(), name: s.output.name(), family: s.output.family().id() },
@@ -124,9 +146,47 @@ fn recalibrate(engine: State<Engine>) {
     engine.recalibrate();
 }
 
+/// Ajustes de botones y sticks: los globales, o los propios de un perfil si se da su id.
 #[tauri::command]
-fn set_tuning(tuning: Tuning, engine: State<Engine>) {
-    engine.update(move |s| s.tuning = tuning);
+fn set_tuning(tuning: Tuning, profile_id: Option<String>, engine: State<Engine>) {
+    engine.update(move |s| match profile_id {
+        None => s.tuning = tuning,
+        Some(id) => if let Some(p) = s.profiles.iter_mut().find(|p| p.id == id) { p.tuning = Some(tuning) },
+    });
+}
+
+/// El perfil vuelve a usar los ajustes globales.
+#[tauri::command]
+fn clear_profile_tuning(id: String, engine: State<Engine>) {
+    engine.update(move |s| if let Some(p) = s.profiles.iter_mut().find(|p| p.id == id) { p.tuning = None });
+}
+
+/// Lo que se comparte entre equipos: ajustes de botones, perfiles y salida (no las preferencias del sistema).
+#[derive(Serialize, serde::Deserialize, Default)]
+#[serde(default)]
+struct Shareable {
+    output: String,
+    tuning: Tuning,
+    profiles: Vec<Profile>,
+}
+
+#[tauri::command]
+fn export_settings(engine: State<Engine>) -> Result<String, String> {
+    let s = engine.snapshot().settings;
+    serde_json::to_string_pretty(&Shareable { output: s.output, tuning: s.tuning, profiles: s.profiles }).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn import_settings(json: String, engine: State<Engine>) -> Result<usize, String> {
+    let bom = char::from_u32(0xFEFF).unwrap_or(' ');
+    let sh: Shareable = serde_json::from_str(json.trim().trim_start_matches(bom)).map_err(|e| format!("JSON no válido: {e}"))?;
+    let n = sh.profiles.len();
+    engine.update(move |s| {
+        if !sh.output.is_empty() { s.output = sh.output; }
+        s.tuning = sh.tuning;
+        s.profiles = sh.profiles; // `sanitized` corrige ids, ejecutables y salidas
+    });
+    Ok(n)
 }
 
 /// Opciones simples de tipo sí/no.
@@ -135,6 +195,7 @@ fn set_option(key: String, on: bool, engine: State<Engine>) {
     engine.update(move |s| match key.as_str() {
         "auto_enable_on_launch" => s.auto_enable_on_launch = on,
         "keep_in_tray_when_active" => s.keep_in_tray_when_active = on,
+        "auto_center" => s.auto_center = on,
         _ => {}
     });
 }
@@ -286,7 +347,8 @@ fn main() {
     tauri::Builder::default()
         .manage(Engine::start())
         .invoke_handler(tauri::generate_handler![
-            get_status, set_enabled, set_output, select_device, recalibrate, set_tuning, set_option,
+            get_status, set_enabled, set_output, select_device, recalibrate, set_tuning, clear_profile_tuning, export_settings,
+            import_settings, set_option,
             add_profile, remove_profile, set_profile_enabled, set_profile_output, list_apps, diagnose, fix,
             get_autostart, set_autostart, close_window
         ])

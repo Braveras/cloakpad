@@ -201,6 +201,68 @@
   .drawer .node .t { font-size: 11.5px; max-width: 80px; overflow: hidden; text-overflow: ellipsis; } .drawer .node .s { font-size: 10.5px; margin-top: -3px; }
   .drawer .link { width: 18px; margin-bottom: 32px; }
   .sysmsg { font-size: 12px; color: var(--warn); min-height: 16px; }
+
+  /* ───── v3 ───── */
+  .stage { justify-content: flex-start; padding-top: 2px; }
+  .routing { position: relative; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 4px 0 0; flex: none; flex-wrap: wrap; }
+  .rcard { display: flex; flex-direction: column; gap: 3px; min-width: 210px; padding: 9px 14px 10px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(10px); transition: border-color .4s, box-shadow .4s; }
+  .rcard .rl { font-size: 10.5px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--dim); display: flex; align-items: center; gap: 8px; }
+  .rcard select { -webkit-appearance: none; appearance: none; background: transparent; border: 0; outline: none; color: var(--ink); font: 600 14.5px "Inter", "Segoe UI", sans-serif; cursor: pointer; padding: 0 18px 0 0; max-width: 260px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: right 5px center, right 0 center; background-size: 5px 5px; background-repeat: no-repeat; }
+  .rcard select:disabled { cursor: default; background-image: none; padding-right: 0; color: var(--muted); }
+  .rcard select option { background: #14161f; color: #eef0f8; }
+  .rcard.on { border-color: rgba(77,225,200,.4); box-shadow: 0 0 26px rgba(77,225,200,.12); }
+  .rcard.out.on { border-color: rgba(139,123,255,.5); box-shadow: 0 0 26px rgba(139,123,255,.18); }
+  .rcard:focus-within { box-shadow: 0 0 0 2px var(--v); }
+  .rarrow { width: 70px; height: 2px; border-radius: 2px; position: relative; color: var(--dim); background: repeating-linear-gradient(90deg, var(--dim) 0 6px, transparent 6px 12px); opacity: .5; transition: opacity .5s; }
+  .rarrow::after { content: ""; position: absolute; right: -2px; top: -3.5px; border-left: 7px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
+  .rarrow.on { opacity: 1; color: var(--c); background: repeating-linear-gradient(90deg, var(--c) 0 6px, transparent 6px 12px); animation: flow .7s linear infinite; }
+  .padbox { padding-bottom: 46px; }
+  .maplegend { opacity: 0; }
+  body:not([data-mode="nopad"]) .maplegend { opacity: 1; }
+  .lbl { transition: none; }
+  .face, .lbl { transform-box: fill-box; transform-origin: center; }
+  #toast { position: absolute; left: 50%; bottom: 96px; transform: translate(-50%, 14px); z-index: 30; max-width: min(560px, 90%); padding: 10px 16px; border-radius: 14px; font-size: 13px;
+    background: rgba(20,22,34,.96); border: 1px solid var(--line); box-shadow: 0 10px 40px rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.warn { border-color: rgba(255,198,92,.5); color: var(--warn); }
+  #toast.error { border-color: rgba(255,107,129,.5); color: var(--bad); }
+  #toast.done { border-color: rgba(77,225,200,.45); }
+  .drawer { width: 500px; }
+  .tabs { display: flex; gap: 4px; padding: 0 16px 10px; flex: none; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .tabs button { border: 0; background: transparent; color: var(--muted); font: 600 12.5px "Inter", "Segoe UI", sans-serif; padding: 7px 12px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
+  .tabs button:hover { color: var(--ink); background: rgba(255,255,255,.05); }
+  .tabs button.sel { color: var(--ink); background: rgba(255,255,255,.1); }
+  .tabs button:focus-visible { box-shadow: 0 0 0 2px var(--v); }
+  .tabpane { display: none; } .tabpane.sel { display: block; }
+  .dbody section:first-child { border-top: 0; }
+  .tbar { display: none; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin: 12px 0 0; border-radius: 12px; background: rgba(139,123,255,.08); border: 1px solid rgba(139,123,255,.25); font-size: 12.5px; }
+  .tbar.show { display: flex; }
+  .tbar .hint { flex-basis: 100%; margin: 0; }
+  .tbar .hint:empty { display: none; }
+  .sticks { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .stickcol h4 { margin: 0 0 6px; font-size: 13px; }
+  canvas.sv { width: 100%; max-width: 210px; aspect-ratio: 1; display: block; border-radius: 12px; background: rgba(0,0,0,.25); border: 1px solid var(--line); }
+  .readout { font: 500 11.5px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); margin: 6px 0 4px; min-height: 16px; white-space: nowrap; }
+  .legend2 { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--dim); margin: 6px 0 2px; }
+  .legend2 i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .drift { padding: 10px 12px; margin-top: 12px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line); font-size: 12.5px; }
+  .drift .bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; margin: 8px 0 0; display: none; }
+  .drift .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #6a4cff, #14c9ad); }
+  .calibmsg { font-size: 12px; color: var(--muted); min-height: 16px; margin-top: 8px; }
+  .calibmsg.done { color: #9fe8da; } .calibmsg.warn { color: var(--warn); } .calibmsg.error { color: var(--bad); }
+  .remap { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+  .remap td { padding: 4px 0; } .remap td:first-child { color: var(--muted); padding-right: 10px; white-space: nowrap; }
+  .remap tr.mod td:first-child { color: var(--ink); font-weight: 600; }
+  .remap select.sel { width: 100%; padding: 4px 8px; font-size: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .chip { padding: 3px 8px; border-radius: 99px; font-size: 11px; border: 1px solid var(--line); color: var(--dim); background: rgba(255,255,255,.02); }
+  .chip.raw { color: var(--ink); border-color: rgba(139,123,255,.6); background: rgba(139,123,255,.18); }
+  .chip.fin { box-shadow: 0 0 0 1px rgba(77,225,200,.8) inset; }
+  .mono { font: 500 12px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); line-height: 1.7; }
+  textarea.tx { width: 100%; min-height: 110px; resize: vertical; background: rgba(0,0,0,.3); border: 1px solid var(--line); color: var(--ink); font: 11.5px ui-monospace, "Cascadia Mono", Consolas, monospace; border-radius: 10px; padding: 8px; outline: none; -webkit-user-select: text; user-select: text; }
+  textarea.tx:focus { box-shadow: 0 0 0 2px var(--v); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 </style>
 </head>
 <body data-mode="nopad">
@@ -223,6 +285,20 @@
 </div>
 
 <div class="stage">
+  <div class="routing">
+    <div class="rcard" id="rc-in">
+      <div class="rl">Tu mando <span class="badge" id="expbadge" hidden>experimental</span></div>
+      <select id="devsel" title="Mando físico de entrada" aria-label="Mando físico de entrada"></select>
+    </div>
+    <div class="rarrow" id="rarrow"></div>
+    <div class="rcard out" id="rc-out">
+      <div class="rl">Los juegos verán</div>
+      <select id="outsel" title="Mando virtual que se emula" aria-label="Mando virtual que se emula">
+        <option value="xbox360">Xbox 360</option>
+        <option value="ds4">DualShock 4</option>
+      </select>
+    </div>
+  </div>
   <div class="padbox">
     <div class="glow"></div>
     <svg id="pad" viewBox="0 0 760 500" preserveAspectRatio="xMidYMid meet">
@@ -239,11 +315,11 @@
       <ellipse class="pulse" cx="380" cy="250" rx="300" ry="200"/>
 
       <g class="parts">
-        <!-- hombros / gatillos (data-b = botón canónico; data-l = etiqueta según la familia) -->
-        <rect class="shoulder key" data-b="LT" x="140" y="44" width="150" height="34" rx="14"/><text class="lbl sm" data-l="LT" x="215" y="62">ZL</text>
-        <rect class="shoulder key" data-b="RT" x="470" y="44" width="150" height="34" rx="14"/><text class="lbl sm" data-l="RT" x="545" y="62">ZR</text>
-        <rect class="shoulder key" data-b="LB" x="118" y="82" width="190" height="28" rx="12"/><text class="lbl sm" data-l="LB" x="213" y="97">L</text>
-        <rect class="shoulder key" data-b="RB" x="452" y="82" width="190" height="28" rx="12"/><text class="lbl sm" data-l="RB" x="547" y="97">R</text>
+        <!-- gatillos (detrás) y hombros (abrazan la carcasa); data-b = botón canónico, data-l = etiqueta según la familia -->
+        <path class="shoulder key" data-b="LT" d="M182 100 C184 58 210 38 246 36 L286 36 Q300 36 300 50 L300 104 Z"/><text class="lbl sm" data-l="LT" x="244" y="64">ZL</text>
+        <path class="shoulder key" data-b="RT" d="M 578 100 C 576 58 550 38 514 36 L 474 36 Q 460 36 460 50 L 460 104 Z"/><text class="lbl sm" data-l="RT" x="516" y="64">ZR</text>
+        <path class="shoulder key" data-b="LB" d="M300 84 L205 84 C156 86 126 118 108 184 L128 192 C144 150 172 124 210 120 L300 124 Q312 104 300 84 Z"/><text class="lbl sm" data-l="LB" x="240" y="101">L</text>
+        <path class="shoulder key" data-b="RB" d="M 460 84 L 555 84 C 604 86 634 118 652 184 L 632 192 C 616 150 588 124 550 120 L 460 124 Q 448 104 460 84 Z"/><text class="lbl sm" data-l="RB" x="520" y="101">R</text>
 
         <!-- carcasa -->
         <path class="shell" d="M205 112C165 112 133 137 115 187L68 341C54 386 68 436 116 443C156 449 184 421 206 383L221 356C231 339 248 331 268 331H492C512 331 529 339 539 356L554 383C576 421 604 449 644 443C692 436 706 386 692 341L645 187C627 137 595 112 555 112Z"/>
@@ -299,85 +375,124 @@
 </div>
 
 <div class="scrim" id="scrim"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <aside class="drawer" id="drawer" aria-label="Configuración avanzada" aria-hidden="true">
   <header><h2>Avanzado</h2><button class="dclose" id="d-close" title="Cerrar (Esc)">✕</button></header>
+  <div class="tabs" id="tabs" role="tablist">
+    <button data-tab="general" class="sel" role="tab">General</button>
+    <button data-tab="sticks" role="tab">Sticks</button>
+    <button data-tab="buttons" role="tab">Botones</button>
+    <button data-tab="profiles" role="tab">Perfiles</button>
+    <button data-tab="expert" role="tab">Experto</button>
+  </div>
   <div class="dbody">
+    <div class="tbar" id="tbar">
+      <span>Ajustes de:</span><select class="sel" id="tsel"></select>
+      <button class="btn sm" id="tclear" hidden>Usar los globales</button>
+      <p class="hint" id="thint"></p>
+    </div>
 
-    <section>
-      <h3>Los juegos verán</h3>
-      <p class="hint">El tipo de mando virtual que emite Cloakpad. Elige el que tu juego entienda mejor.</p>
-      <div class="seg" id="outseg"><button data-o="xbox360">Xbox 360</button><button data-o="ds4">DualShock 4</button></div>
-    </section>
+    <div class="tabpane sel" data-pane="general">
+      <section>
+        <h3>Sistema</h3>
+        <label class="row"><span>Iniciar con Windows<small>Arranca minimizado en la bandeja</small></span><input type="checkbox" class="sw" id="s-autostart"></label>
+        <label class="row"><span>Activar Cloak al abrir<small>Sin pulsar el botón</small></span><input type="checkbox" class="sw" id="s-auto_enable_on_launch"></label>
+        <label class="row"><span>Seguir en la bandeja al cerrar<small>Solo mientras Cloak está activo</small></span><input type="checkbox" class="sw" id="s-keep_in_tray_when_active"></label>
+        <div class="sysmsg" id="sysmsg"></div>
+      </section>
+      <section>
+        <h3>Estado</h3>
+        <div class="states">
+          <div class="pill" id="p-hh"><i class="d"></i>HidHide</div>
+          <div class="pill" id="p-vg"><i class="d"></i>ViGEmBus</div>
+          <div class="pill" id="p-hz"><i class="d"></i><span id="hz">— Hz</span></div>
+        </div>
+        <div class="flow">
+          <div class="node" id="n-pad"><div class="ic"><svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.4l-.9 3.2a2.5 2.5 0 0 1-4.2.9L14.5 15h-5l-2.2 2.5a2.5 2.5 0 0 1-4.2-.9l-.9-3.2A5 5 0 0 1 7 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.5" r=".6"/><circle cx="17.5" cy="12" r=".6"/></svg></div><div class="t" id="t-pad">Tu mando</div><div class="s" id="s-pad">Sin mando</div></div>
+          <div class="link" id="l1"></div>
+          <div class="node v" id="n-cloak"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3 19.5 6v5.5c0 4.4-3 8.1-7.5 9.5-4.5-1.4-7.5-5.1-7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></div><div class="t">Cloak</div><div class="s" id="s-cloak">Visible</div></div>
+          <div class="link" id="l2"></div>
+          <div class="node" id="n-x360"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/></svg></div><div class="t" id="t-out">Virtual</div><div class="s" id="s-x360">Inactivo</div></div>
+          <div class="link" id="l3"></div>
+          <div class="node" id="n-game"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><div class="t">Juegos</div><div class="s" id="s-game">Ven el físico</div></div>
+        </div>
+      </section>
+    </div>
 
-    <section>
-      <h3>Mando de entrada</h3>
-      <p class="hint">Qué mando físico lee Cloakpad. Si tienes varios, elige uno.</p>
-      <div class="inline">
-        <select class="sel" id="devsel" title="Mando de entrada"></select>
-        <span class="badge" id="expbadge" hidden>experimental</span>
-      </div>
-      <div class="inline" style="margin-top:10px">
-        <button class="btn sm" id="recal">Recalibrar sticks</button>
-        <span class="hint" style="margin:0">Suelta los sticks al pulsar.</span>
-      </div>
-    </section>
+    <div class="tabpane" data-pane="sticks">
+      <section>
+        <h3>Posición de los sticks</h3>
+        <p class="hint">Punto sólido = lo que entrega tu mando (sin ajustes). Anillo = lo que ven los juegos. La zona roja es la zona muerta: dentro de ella el juego ve el stick quieto.</p>
+        <div class="sticks" id="stickpanels"></div>
+        <div class="legend2"><span><i style="background:#8b7bff"></i>mando</span><span><i style="background:transparent;border:2px solid #4de1c8"></i>juegos</span><span><i style="background:rgba(255,107,129,.5)"></i>zona muerta</span><span><i style="background:transparent;border:1px dashed #ffc65c"></i>tope</span></div>
+        <div class="drift">
+          <b>Medir el drift</b>
+          <div class="hint" style="margin:3px 0 8px">Suelta los dos sticks y pulsa. Durante 3 s se anota lo que se desvían en reposo y se propone una zona muerta.</div>
+          <div class="inline"><button class="btn sm" id="drift-go">Medir (3 s)</button><span id="drift-res" class="hint" style="margin:0"></span></div>
+          <div class="bar" id="drift-bar"><i></i></div>
+          <div class="inline" style="margin-top:8px"><button class="btn sm" id="drift-apply" hidden>Aplicar zona muerta sugerida</button></div>
+        </div>
+      </section>
+      <section>
+        <h3>Calibración</h3>
+        <p class="hint">Cloakpad mide el centro de cada stick al conectar el mando. Si lo desactivas se usa el centro teórico y todo el drift se ve (y se corrige con la zona muerta).</p>
+        <label class="row"><span>Calibrar el centro automáticamente<small>Al conectar el mando (solo Switch Pro)</small></span><input type="checkbox" class="sw" id="s-auto_center"></label>
+        <div class="inline" style="margin-top:6px"><button class="btn sm" id="recal">Recalibrar sticks ahora</button></div>
+        <div class="calibmsg" id="calibmsg"></div>
+      </section>
+    </div>
 
-    <section>
-      <h3>Perfiles por juego</h3>
-      <p class="hint">Con un perfil, Cloak se activa solo mientras el juego está abierto (y se apaga al cerrarlo). Cada juego puede usar otra salida.</p>
-      <div id="profiles"></div>
-      <button class="btn" id="addgame">+ Añadir juego</button>
-      <div class="picker" id="picker" hidden>
-        <div class="hint" style="margin:0">Abre el juego y elígelo aquí:</div>
-        <div class="apps" id="apps"></div>
-        <div class="inline"><input type="text" id="exein" placeholder="o escribe el .exe (p. ej. eldenring.exe)" spellcheck="false"><button class="btn sm" id="exeadd">Añadir</button></div>
-      </div>
-    </section>
+    <div class="tabpane" data-pane="buttons">
+      <section>
+        <h3>Atajos de intercambio</h3>
+        <label class="row"><span>Intercambiar A ↔ B<small>Los botones inferior y derecho de la cruz</small></span><input type="checkbox" class="sw" id="t-swap_ab"></label>
+        <label class="row"><span>Intercambiar X ↔ Y<small>Los botones izquierdo y superior</small></span><input type="checkbox" class="sw" id="t-swap_xy"></label>
+        <label class="row"><span>Intercambiar los sticks<small>El izquierdo hace de derecho y al revés</small></span><input type="checkbox" class="sw" id="t-swap_sticks"></label>
+        <label class="row"><span>Gatillos ↔ hombros<small>L1/R1 hacen de L2/R2 y al revés</small></span><input type="checkbox" class="sw" id="t-swap_triggers_bumpers"></label>
+      </section>
+      <section>
+        <h3>Remapeo completo</h3>
+        <p class="hint">Para cada botón de tu mando elige qué botón verán los juegos. Se aplica al final, después de los atajos de arriba.</p>
+        <table class="remap" id="remap"></table>
+        <button class="btn sm" id="remap-reset" style="margin-top:10px">Restablecer remapeo</button>
+      </section>
+    </div>
 
-    <section>
-      <h3>Ajustes de botones</h3>
-      <p class="hint">Se aplican antes de enviar el mando a los juegos.</p>
-      <label class="row"><span>Intercambiar A ↔ B<small>Los dos botones inferior y derecho de la cruz</small></span><input type="checkbox" class="sw" id="t-swap_ab"></label>
-      <label class="row"><span>Intercambiar X ↔ Y<small>Los botones izquierdo y superior</small></span><input type="checkbox" class="sw" id="t-swap_xy"></label>
-      <label class="row"><span>Intercambiar los sticks<small>El izquierdo hace de derecho y al revés</small></span><input type="checkbox" class="sw" id="t-swap_sticks"></label>
-      <label class="row"><span>Gatillos ↔ hombros<small>L1/R1 hacen de L2/R2 y al revés</small></span><input type="checkbox" class="sw" id="t-swap_triggers_bumpers"></label>
-      <div class="range"><label for="t-deadzone_left">Zona muerta · stick izquierdo</label><input type="range" id="t-deadzone_left" min="0" max="30" step="1"><output id="o-dzl">0%</output></div>
-      <div class="range"><label for="t-deadzone_right">Zona muerta · stick derecho</label><input type="range" id="t-deadzone_right" min="0" max="30" step="1"><output id="o-dzr">0%</output></div>
-      <button class="btn sm" id="tune-reset" style="margin-top:6px">Restablecer</button>
-    </section>
+    <div class="tabpane" data-pane="profiles">
+      <section>
+        <h3>Perfiles por juego</h3>
+        <p class="hint">Con un perfil, Cloak se activa solo mientras el juego está abierto (y se apaga al cerrarlo). Cada juego puede usar otra salida y sus propios ajustes de sticks y botones (elígelos arriba en «Ajustes de»).</p>
+        <div id="profiles"></div>
+        <button class="btn" id="addgame">+ Añadir juego</button>
+        <div class="picker" id="picker" hidden>
+          <div class="hint" style="margin:0">Abre el juego y elígelo aquí:</div>
+          <div class="apps" id="apps"></div>
+          <div class="inline"><input type="text" id="exein" placeholder="o escribe el .exe (p. ej. eldenring.exe)" spellcheck="false"><button class="btn sm" id="exeadd">Añadir</button></div>
+        </div>
+      </section>
+    </div>
 
-    <section>
-      <h3>Sistema</h3>
-      <label class="row"><span>Iniciar con Windows<small>Arranca minimizado en la bandeja</small></span><input type="checkbox" class="sw" id="s-autostart"></label>
-      <label class="row"><span>Activar Cloak al abrir<small>Sin pulsar el botón</small></span><input type="checkbox" class="sw" id="s-auto_enable_on_launch"></label>
-      <label class="row"><span>Seguir en la bandeja al cerrar<small>Solo mientras Cloak está activo</small></span><input type="checkbox" class="sw" id="s-keep_in_tray_when_active"></label>
-      <div class="sysmsg" id="sysmsg"></div>
-    </section>
-
-    <section>
-      <h3>Diagnóstico</h3>
-      <p class="hint">¿Ves el mando doble en un juego? Esto comprueba drivers, programas en conflicto y que el mando físico quede realmente oculto.</p>
-      <button class="btn" id="diag">Ejecutar diagnóstico</button>
-      <div class="checks" id="checks"></div>
-    </section>
-
-    <section>
-      <h3>Estado</h3>
-      <div class="states">
-        <div class="pill" id="p-hh"><i class="d"></i>HidHide</div>
-        <div class="pill" id="p-vg"><i class="d"></i>ViGEmBus</div>
-        <div class="pill" id="p-hz"><i class="d"></i><span id="hz">— Hz</span></div>
-      </div>
-      <div class="flow">
-        <div class="node" id="n-pad"><div class="ic"><svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.4l-.9 3.2a2.5 2.5 0 0 1-4.2.9L14.5 15h-5l-2.2 2.5a2.5 2.5 0 0 1-4.2-.9l-.9-3.2A5 5 0 0 1 7 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.5" r=".6"/><circle cx="17.5" cy="12" r=".6"/></svg></div><div class="t" id="t-pad">Tu mando</div><div class="s" id="s-pad">Sin mando</div></div>
-        <div class="link" id="l1"></div>
-        <div class="node v" id="n-cloak"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3 19.5 6v5.5c0 4.4-3 8.1-7.5 9.5-4.5-1.4-7.5-5.1-7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></div><div class="t">Cloak</div><div class="s" id="s-cloak">Visible</div></div>
-        <div class="link" id="l2"></div>
-        <div class="node" id="n-x360"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/></svg></div><div class="t" id="t-out">Virtual</div><div class="s" id="s-x360">Inactivo</div></div>
-        <div class="link" id="l3"></div>
-        <div class="node" id="n-game"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><div class="t">Juegos</div><div class="s" id="s-game">Ven el físico</div></div>
-      </div>
-    </section>
+    <div class="tabpane" data-pane="expert">
+      <section>
+        <h3>Monitor en vivo</h3>
+        <p class="hint">Morado = pulsado en tu mando · borde verde = pulsado para los juegos (tras remapeo).</p>
+        <div class="chips" id="chips"></div>
+        <div class="mono" id="mon" style="margin-top:10px"></div>
+      </section>
+      <section>
+        <h3>Diagnóstico</h3>
+        <p class="hint">¿Ves el mando doble en un juego? Comprueba drivers, programas en conflicto y que el mando físico quede realmente oculto.</p>
+        <button class="btn" id="diag">Ejecutar diagnóstico</button>
+        <div class="checks" id="checks"></div>
+      </section>
+      <section>
+        <h3>Compartir configuración</h3>
+        <p class="hint">Exporta salida, ajustes de botones y perfiles como texto para guardarlos o pasárselos a otra persona.</p>
+        <div class="inline"><button class="btn sm" id="exp-go">Exportar</button><button class="btn sm" id="exp-copy">Copiar</button><button class="btn sm danger" id="imp-go">Importar lo pegado</button></div>
+        <textarea class="tx" id="exp-tx" spellcheck="false" placeholder="Aquí aparece la configuración exportada. Para importar, pega aquí un JSON y pulsa «Importar lo pegado»."></textarea>
+        <div class="sysmsg" id="expmsg" style="color:var(--muted)"></div>
+      </section>
+    </div>
   </div>
 </aside>
 
@@ -388,7 +503,9 @@
   const keys = [...document.querySelectorAll('[data-b]')];
   const labels = [...document.querySelectorAll('[data-l]')];
   const go = $('go');
-  let mode = 'nopad', famShown = '', legendKey = '', devKey = '', outSel = '', profKey = '', last = null;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let mode = 'nopad', famShown = '', legendKey = '', devKey = '', profKey = '', targetKey = '', last = null, target = null, local = null;
+  let localTimer = 0, sendTimer = 0, calibSeen = '', tab = 'general', preview = 0;
 
   // elemento DOM con propiedades e hijos (todo el texto va como textContent: nada se interpreta como HTML)
   const h = (tag, props = {}, ...kids) => {
@@ -397,7 +514,14 @@
     for (const k of kids) e.append(k);
     return e;
   };
-  const say = (e) => { const m = String(e && e.message || e); $('sysmsg').textContent = m; };
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  let toastTimer = 0;
+  function toast(text, kind, ms = 5000) {
+    const t = $('toast');
+    t.textContent = text; t.className = 'show ' + (kind || '');
+    clearTimeout(toastTimer); if (ms) toastTimer = setTimeout(() => { t.className = ''; }, ms);
+  }
+  const say = (e) => { const m = String(e && e.message || e); $('sysmsg').textContent = m; toast(m, 'warn'); };
   const call = (cmd, args) => invoke(cmd, args).catch((e) => say(e));
 
   // ventana sin marco
@@ -406,7 +530,7 @@
   $('w-max').onclick = () => win.toggleMaximize();
   $('w-x').onclick = () => invoke('close_window');
 
-  // Nombres de botón por familia y colores de las caras.
+  // ── familias de mando: nombres, colores y posiciones ──
   const FAM = {
     nintendo:    { S: 'B', E: 'A', W: 'Y', N: 'X', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR' },
     xbox:        { S: 'A', E: 'B', W: 'X', N: 'Y', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT' },
@@ -418,16 +542,54 @@
     playstation: { S: '#6ea8ff', E: '#ff6b7a', W: '#f08bd9', N: '#4fe3a8' },
   };
   const FACES = ['S', 'E', 'W', 'N'];
-  const DEF_SETTINGS = { output: 'xbox360', tuning: { swap_ab: false, swap_xy: false, swap_sticks: false, swap_triggers_bumpers: false, deadzone_left: 0, deadzone_right: 0 },
-    auto_enable_on_launch: false, keep_in_tray_when_active: true, profiles: [] };
+  const POS = { S: [538, 228], E: [578, 188], W: [498, 188], N: [538, 148] };
+  const POSNAME = { S: 'abajo', E: 'derecha', W: 'izquierda', N: 'arriba' };
+  const GEN = {
+    nintendo: { BACK: '−', START: '+', GUIDE: 'Home', MISC: 'Captura', TOUCH: 'Panel táctil' },
+    xbox: { BACK: 'View', START: 'Menu', GUIDE: 'Guide', MISC: 'Compartir', TOUCH: 'Panel táctil' },
+    playstation: { BACK: 'Create', START: 'Options', GUIDE: 'PS', MISC: 'Mute', TOUCH: 'Panel táctil' },
+  };
+  const COMMON = { L3: 'Clic stick izq.', R3: 'Clic stick der.', UP: 'Cruceta ↑', DOWN: 'Cruceta ↓', LEFT: 'Cruceta ←', RIGHT: 'Cruceta →' };
+  const ORDER = ['S', 'E', 'W', 'N', 'LB', 'RB', 'LT', 'RT', 'L3', 'R3', 'BACK', 'START', 'GUIDE', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'MISC', 'TOUCH'];
+  const bname = (fam, b) => FAM[fam][b] || COMMON[b] || GEN[fam][b] || b;
+  const fullname = (fam, b) => FACES.includes(b) ? FAM[fam][b] + ' (' + POSNAME[b] + ')' : bname(fam, b);
 
-  function applyFamily(fam) {
-    if (fam === famShown) return;
+  const DT = { swap_ab: false, swap_xy: false, swap_sticks: false, swap_triggers_bumpers: false, deadzone_left: 0, deadzone_right: 0,
+    outer_left: 0, outer_right: 0, curve_left: 'linear', curve_right: 'linear', invert_lx: false, invert_ly: false, invert_rx: false, invert_ry: false, remap: {} };
+  const DEF_SETTINGS = { output: 'xbox360', auto_enable_on_launch: false, keep_in_tray_when_active: true, auto_center: true, tuning: DT, profiles: [] };
+
+  function tuningOf(st) {
+    if (target) { const p = (st.profiles || []).find((x) => x.id === target); if (p && p.tuning) return Object.assign(clone(DT), clone(p.tuning)); }
+    return Object.assign(clone(DT), clone(st.tuning || {}));
+  }
+  // Edita los ajustes de botones/sticks del objetivo actual (globales o de un perfil).
+  function edit(fn) {
+    const t = local || tuningOf(last ? last.settings : DEF_SETTINGS);
+    fn(t); local = t;
+    clearTimeout(localTimer); localTimer = setTimeout(() => { local = null; }, 600);
+    clearTimeout(sendTimer); sendTimer = setTimeout(() => call('set_tuning', { tuning: t, profileId: target }), 40);
+  }
+
+  // ── etiquetas del mando, con animación al cambiar de familia ──
+  function applyFamily(fam, animate) {
+    const old = famShown;
     famShown = fam;
     for (const l of labels) {
       const b = l.dataset.l;
-      l.textContent = FAM[fam][b];
+      const txt = FAM[fam][b];
+      l.textContent = txt;
       l.style.fill = COL[fam][b] || '';
+      if (!animate || !old || old === fam || reduced || !l.animate) continue;
+      const src = FACES.includes(b) ? FACES.find((f) => FAM[old][f] === txt) : null;
+      if (src && src !== b) { // la misma letra viaja de su botón antiguo al nuevo
+        const dx = POS[src][0] - POS[b][0], dy = POS[src][1] - POS[b][1];
+        l.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1.25)' }, { transform: 'translate(0,0) scale(1)' }], { duration: 750, easing: 'cubic-bezier(.3,.9,.2,1)' });
+      } else if (FAM[old][b] !== txt) {
+        l.animate([{ opacity: 0, transform: 'translateY(7px) scale(.7)' }, { opacity: 1, transform: 'none' }], { duration: 480, easing: 'ease-out' });
+      }
+    }
+    if (animate && old && old !== fam && !reduced) {
+      for (const f of FACES) { const el = document.querySelector('.face[data-b="' + f + '"]'); if (el && el.animate) el.animate([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 600, easing: 'ease-out' }); }
     }
   }
 
@@ -438,7 +600,7 @@
     const box = $('legend');
     box.textContent = '';
     if (inFam === outFam) { box.append(h('span', {}, 'Misma disposición de botones: sin traducción')); return; }
-    box.append(h('span', {}, 'Por posición'));
+    box.append(h('span', {}, 'Tu mando → juegos'));
     for (const f of FACES) {
       const out = h('b', {}, FAM[outFam][f]);
       out.style.color = COL[outFam][f] || 'var(--ink)';
@@ -450,12 +612,12 @@
   function setNode(id, on, sub, text) { $(id).classList.toggle('on', on); if (sub) $(sub).textContent = text; }
 
   function renderDevices(s) {
-    const key = JSON.stringify(s.devices.map(d => d.id)) + (s.input ? s.input.id : '');
+    const key = JSON.stringify(s.devices.map((d) => d.id)) + (s.input ? s.input.id : '');
     if (key !== devKey) {
       devKey = key;
       const sel = $('devsel');
       sel.textContent = '';
-      if (!s.devices.length) { sel.append(h('option', {}, 'Sin mando')); sel.disabled = true; }
+      if (!s.devices.length) { sel.append(h('option', {}, 'Sin mando conectado')); sel.disabled = true; }
       else {
         sel.disabled = s.devices.length < 2;
         for (const d of s.devices) { const o = h('option', { value: d.id }, d.name); if (s.input && s.input.id === d.id) o.selected = true; sel.append(o); }
@@ -465,36 +627,109 @@
     $('recal').disabled = !s.pad_connected;
   }
 
-  // ── ajustes (los controles se sincronizan sin pisar lo que el usuario está tocando) ──
+  // ── controles de ajustes ──
+  const setChecked = (id, v) => { const el = $(id); if (document.activeElement !== el) el.checked = !!v; };
   const TUNE_BOOL = ['swap_ab', 'swap_xy', 'swap_sticks', 'swap_triggers_bumpers'];
-  const TUNE_NUM = { deadzone_left: 'o-dzl', deadzone_right: 'o-dzr' };
-  function readTuning() {
-    const t = {};
-    for (const k of TUNE_BOOL) t[k] = $('t-' + k).checked;
-    for (const k of Object.keys(TUNE_NUM)) t[k] = parseInt($('t-' + k).value, 10) || 0;
-    return t;
-  }
-  function syncSettings(st) {
-    for (const k of TUNE_BOOL) { const el = $('t-' + k); if (document.activeElement !== el) el.checked = !!st.tuning[k]; }
-    for (const [k, o] of Object.entries(TUNE_NUM)) {
-      const el = $('t-' + k);
-      if (document.activeElement !== el) el.value = st.tuning[k];
-      $(o).textContent = el.value + '%';
-    }
-    for (const k of ['auto_enable_on_launch', 'keep_in_tray_when_active']) { const el = $('s-' + k); if (document.activeElement !== el) el.checked = !!st[k]; }
-    renderProfiles(st.profiles);
-  }
-  let tuneTimer = 0;
-  function sendTuning() { clearTimeout(tuneTimer); tuneTimer = setTimeout(() => call('set_tuning', { tuning: readTuning() }), 40); }
-  for (const k of TUNE_BOOL) $('t-' + k).onchange = sendTuning;
-  for (const [k, o] of Object.entries(TUNE_NUM)) $('t-' + k).oninput = () => { $(o).textContent = $('t-' + k).value + '%'; sendTuning(); };
-  $('tune-reset').onclick = () => call('set_tuning', { tuning: { swap_ab: false, swap_xy: false, swap_sticks: false, swap_triggers_bumpers: false, deadzone_left: 0, deadzone_right: 0 } });
-  for (const k of ['auto_enable_on_launch', 'keep_in_tray_when_active']) $('s-' + k).onchange = (e) => call('set_option', { key: k, on: e.target.checked });
+  for (const k of TUNE_BOOL) $('t-' + k).onchange = (e) => edit((t) => { t[k] = e.target.checked; });
+  for (const k of ['auto_enable_on_launch', 'keep_in_tray_when_active', 'auto_center']) $('s-' + k).onchange = (e) => call('set_option', { key: k, on: e.target.checked });
   $('s-autostart').onchange = async (e) => {
     const el = e.target;
     $('sysmsg').textContent = '';
     try { el.checked = await invoke('set_autostart', { on: el.checked }); } catch (err) { say(err); el.checked = !el.checked; }
   };
+
+  // Paneles de stick (visor + zonas), construidos una vez.
+  const SIDES = [['l', 'Stick izquierdo'], ['r', 'Stick derecho']];
+  const cv = {}, ro = {}, ctl = {}, trail = { l: [], r: [] };
+  const CURVES = [['linear', 'Lineal'], ['soft', 'Suave (más fino al centro)'], ['sharp', 'Agresiva (reacciona antes)']];
+  function slider(id, min, max, onInput) {
+    const out = h('output', {}, '0%');
+    const el = h('input', { type: 'range', id, min, max, step: 1 });
+    el.oninput = () => { out.textContent = el.value + '%'; onInput(parseInt(el.value, 10)); };
+    return { el, out };
+  }
+  function buildSticks() {
+    const box = $('stickpanels');
+    for (const [k, name] of SIDES) {
+      const side = k === 'l' ? 'left' : 'right';
+      const canvas = h('canvas', { width: 320, height: 320, class: 'sv' });
+      cv[k] = canvas;
+      ro[k] = h('div', { class: 'readout' }, '—');
+      const dz = slider('dz-' + k, 0, 30, (v) => edit((t) => { t['deadzone_' + side] = v; }));
+      const od = slider('od-' + k, 0, 20, (v) => edit((t) => { t['outer_' + side] = v; }));
+      const cu = h('select', { class: 'sel', id: 'cu-' + k, title: 'Curva de respuesta' });
+      for (const [v, n] of CURVES) cu.append(h('option', { value: v }, n));
+      cu.onchange = () => edit((t) => { t['curve_' + side] = cu.value; });
+      const ix = h('input', { type: 'checkbox', class: 'sw', id: 'ix-' + k }); ix.onchange = () => edit((t) => { t['invert_' + k + 'x'] = ix.checked; });
+      const iy = h('input', { type: 'checkbox', class: 'sw', id: 'iy-' + k }); iy.onchange = () => edit((t) => { t['invert_' + k + 'y'] = iy.checked; });
+      ctl[k] = { dz, od };
+      box.append(h('div', { class: 'stickcol' },
+        h('h4', {}, name), canvas, ro[k],
+        h('div', { class: 'range' }, h('label', { for: 'dz-' + k }, 'Zona muerta'), dz.el, dz.out),
+        h('div', { class: 'range' }, h('label', { for: 'od-' + k }, 'Zona exterior (tope)'), od.el, od.out),
+        h('div', { class: 'range', style: 'grid-template-columns:1fr' }, h('label', { for: 'cu-' + k }, 'Curva'), cu),
+        h('label', { class: 'row' }, h('span', {}, 'Invertir horizontal'), ix),
+        h('label', { class: 'row' }, h('span', {}, 'Invertir vertical'), iy)));
+    }
+  }
+  buildSticks();
+
+  function syncTuning(st) {
+    if (local) return; // el usuario está editando: no pisar los controles
+    const t = tuningOf(st);
+    for (const k of TUNE_BOOL) setChecked('t-' + k, t[k]);
+    for (const [k, side] of [['l', 'left'], ['r', 'right']]) {
+      for (const [c, f] of [['dz', 'deadzone_'], ['od', 'outer_']]) {
+        const el = $(c + '-' + k);
+        if (document.activeElement !== el) el.value = t[f + side];
+        ctl[k][c].out.textContent = el.value + '%';
+      }
+      const cu = $('cu-' + k); if (document.activeElement !== cu) cu.value = t['curve_' + side];
+      setChecked('ix-' + k, t['invert_' + k + 'x']); setChecked('iy-' + k, t['invert_' + k + 'y']);
+    }
+    renderRemap(t);
+  }
+
+  // Remapeo: una fila por botón físico.
+  let remapKey = '';
+  function renderRemap(t) {
+    const inFam = last && last.input ? last.input.family : 'nintendo';
+    const outFam = last ? last.output.family : 'xbox';
+    const key = JSON.stringify(t.remap) + inFam + outFam;
+    if (key === remapKey) return;
+    remapKey = key;
+    const tb = $('remap');
+    tb.textContent = '';
+    for (const b of ORDER) {
+      const sel = h('select', { class: 'sel', 'aria-label': 'Botón que verán los juegos para ' + fullname(inFam, b) });
+      for (const d of ORDER) sel.append(h('option', { value: d }, fullname(outFam, d)));
+      sel.append(h('option', { value: 'NONE' }, '— desactivado —'));
+      const cur = t.remap[b] || b;
+      sel.value = cur;
+      sel.onchange = () => edit((x) => { if (sel.value === b) delete x.remap[b]; else x.remap[b] = sel.value; });
+      tb.append(h('tr', { class: cur !== b ? 'mod' : '' }, h('td', {}, fullname(inFam, b)), h('td', {}, sel)));
+    }
+  }
+  $('remap-reset').onclick = () => edit((t) => { t.remap = {}; });
+
+  // Objetivo de edición (globales o un perfil).
+  function renderTarget(st) {
+    const profs = st.profiles || [];
+    if (target && !profs.some((p) => p.id === target)) { target = null; remapKey = ''; }
+    const key = JSON.stringify(profs.map((p) => [p.id, p.name, !!p.tuning])) + '|' + target;
+    if (key === targetKey) return;
+    targetKey = key;
+    const sel = $('tsel');
+    sel.textContent = '';
+    sel.append(h('option', { value: '' }, 'Todos los juegos (globales)'));
+    for (const p of profs) sel.append(h('option', { value: p.id }, 'Perfil: ' + p.name));
+    sel.value = target || '';
+    const p = target ? profs.find((x) => x.id === target) : null;
+    $('tclear').hidden = !(p && p.tuning);
+    $('thint').textContent = !p ? '' : p.tuning ? 'Este perfil tiene sus propios ajustes.' : 'Este perfil usa los ajustes globales; al cambiar algo tendrá los suyos.';
+  }
+  $('tsel').onchange = (e) => { target = e.target.value || null; local = null; remapKey = ''; targetKey = ''; if (last) { const st = last.settings || DEF_SETTINGS; renderTarget(st); syncTuning(st); } };
+  $('tclear').onclick = () => { call('clear_profile_tuning', { id: target }); remapKey = ''; local = null; };
 
   // ── perfiles ──
   function renderProfiles(list) {
@@ -514,7 +749,7 @@
       sw.onchange = () => call('set_profile_enabled', { id: p.id, on: sw.checked });
       const del = h('button', { class: 'x', title: 'Quitar perfil' }, '✕');
       del.onclick = () => call('remove_profile', { id: p.id });
-      box.append(h('div', { class: 'profile' }, h('div', { class: 'nm' }, p.name, h('small', {}, p.exe)), sel, sw, del));
+      box.append(h('div', { class: 'profile' }, h('div', { class: 'nm' }, p.name, h('small', {}, p.exe + (p.tuning ? ' · ajustes propios' : ''))), sel, sw, del));
     }
   }
   async function loadApps() {
@@ -553,17 +788,105 @@
     btn.disabled = false; btn.textContent = 'Ejecutar diagnóstico';
   }
   $('diag').onclick = runDiag;
-  $('recal').onclick = () => call('recalibrate');
 
-  // ── panel ──
+  // ── compartir ──
+  $('exp-go').onclick = async () => { try { $('exp-tx').value = await invoke('export_settings'); $('expmsg').textContent = 'Exportado.'; } catch (e) { $('expmsg').textContent = String(e); } };
+  $('exp-copy').onclick = async () => {
+    const tx = $('exp-tx');
+    if (!tx.value) { $('expmsg').textContent = 'Primero pulsa Exportar.'; return; }
+    try { await navigator.clipboard.writeText(tx.value); $('expmsg').textContent = 'Copiado al portapapeles.'; } catch (e) { tx.select(); $('expmsg').textContent = 'Selecciona y copia con Ctrl+C.'; }
+  };
+  $('imp-go').onclick = async () => {
+    const v = $('exp-tx').value.trim();
+    if (!v) { $('expmsg').textContent = 'Pega primero un JSON exportado.'; return; }
+    if (!confirm('Esto reemplaza tus ajustes de botones y tus perfiles por los del texto. ¿Continuar?')) return;
+    try { const n = await invoke('import_settings', { json: v }); remapKey = ''; $('expmsg').textContent = 'Importado (' + n + ' perfiles).'; } catch (e) { $('expmsg').textContent = String(e); }
+  };
+
+  // ── calibración y medida de drift ──
+  $('recal').onclick = () => { call('recalibrate'); };
+  const drift = { on: false, t0: 0, maxL: 0, maxR: 0, moved: false, sug: null };
+  function driftStart() {
+    Object.assign(drift, { on: true, t0: performance.now(), maxL: 0, maxR: 0, moved: false, sug: null });
+    $('drift-go').disabled = true; $('drift-apply').hidden = true; $('drift-bar').style.display = 'block'; $('drift-res').textContent = 'Midiendo… no toques los sticks.';
+  }
+  function driftTick(s) {
+    if (!drift.on) return;
+    const el = (performance.now() - drift.t0) / 3000;
+    $('drift-bar').firstElementChild.style.width = Math.min(100, el * 100) + '%';
+    const mag = (v) => Math.hypot(v[0], v[1]);
+    drift.maxL = Math.max(drift.maxL, mag(s.raw_left)); drift.maxR = Math.max(drift.maxR, mag(s.raw_right));
+    if (drift.maxL > 0.45 || drift.maxR > 0.45) drift.moved = true;
+    if (el < 1) return;
+    drift.on = false; $('drift-go').disabled = false; $('drift-bar').style.display = 'none';
+    if (!s.pad_connected) { $('drift-res').textContent = 'No hay mando conectado.'; return; }
+    if (drift.moved) { $('drift-res').textContent = 'Moviste un stick (más del 45 %). Repite sin tocarlos.'; return; }
+    const pl = drift.maxL * 100, pr = drift.maxR * 100;
+    const sug = [Math.min(30, Math.ceil(pl) + 1), Math.min(30, Math.ceil(pr) + 1)];
+    drift.sug = sug;
+    $('drift-res').textContent = 'Desvío máximo: izq ' + pl.toFixed(1) + ' % · der ' + pr.toFixed(1) + ' %. Sugerida: ' + sug[0] + ' % / ' + sug[1] + ' %.' + (Math.max(pl, pr) > 25 ? ' Es mucho drift: prueba a recalibrar.' : '');
+    $('drift-apply').hidden = false;
+  }
+  $('drift-go').onclick = driftStart;
+  $('drift-apply').onclick = () => { if (!drift.sug) return; edit((t) => { t.deadzone_left = drift.sug[0]; t.deadzone_right = drift.sug[1]; }); $('drift-apply').hidden = true; toast('Zona muerta aplicada: ' + drift.sug[0] + ' % / ' + drift.sug[1] + ' %.', 'done'); };
+
+  // ── dibujo de los visores de stick y del monitor ──
+  function drawStick(k, raw, fin, t) {
+    const c = cv[k], g = c.getContext('2d'), W = c.width, cx = W / 2, R = W / 2 - 16;
+    const side = k === 'l' ? 'left' : 'right';
+    g.clearRect(0, 0, W, W);
+    g.fillStyle = 'rgba(255,255,255,.03)'; g.beginPath(); g.arc(cx, cx, R, 0, 6.2832); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = 2; g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx - R, cx); g.lineTo(cx + R, cx); g.moveTo(cx, cx - R); g.lineTo(cx, cx + R); g.stroke();
+    const od = t['outer_' + side] / 100, dz = t['deadzone_' + side] / 100;
+    if (od > 0) { g.setLineDash([5, 6]); g.strokeStyle = 'rgba(255,198,92,.8)'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cx, R * (1 - od), 0, 6.2832); g.stroke(); g.setLineDash([]); }
+    if (dz > 0) { g.fillStyle = 'rgba(255,107,129,.2)'; g.strokeStyle = 'rgba(255,107,129,.85)'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cx, R * dz, 0, 6.2832); g.fill(); g.stroke(); }
+    const tr = trail[k];
+    for (let i = 0; i < tr.length; i++) { g.fillStyle = 'rgba(139,123,255,' + (0.05 + 0.4 * i / tr.length) + ')'; g.beginPath(); g.arc(cx + tr[i][0] * R, cx - tr[i][1] * R, 2.5, 0, 6.2832); g.fill(); }
+    g.fillStyle = '#8b7bff'; g.shadowColor = '#8b7bff'; g.shadowBlur = 12; g.beginPath(); g.arc(cx + raw[0] * R, cx - raw[1] * R, 7, 0, 6.2832); g.fill(); g.shadowBlur = 0;
+    g.strokeStyle = '#4de1c8'; g.lineWidth = 2.5; g.beginPath(); g.arc(cx + fin[0] * R, cx - fin[1] * R, 11, 0, 6.2832); g.stroke();
+    const m = Math.hypot(raw[0], raw[1]) * 100;
+    ro[k].textContent = 'x ' + raw[0].toFixed(3) + '  y ' + raw[1].toFixed(3) + '  |' + m.toFixed(1) + '%|';
+  }
+  const chips = {};
+  for (const b of ORDER) { chips[b] = h('span', { class: 'chip' }, b); $('chips').append(chips[b]); }
+  function frame() {
+    requestAnimationFrame(frame);
+    if (!last || !$('drawer').classList.contains('open')) return;
+    const s = last;
+    if (tab === 'sticks') {
+      const t = local || tuningOf(s.settings || DEF_SETTINGS);
+      drawStick('l', s.raw_left, s.left, t);
+      drawStick('r', s.raw_right, s.right, t);
+    } else if (tab === 'expert') {
+      const raw = new Set(s.raw_pressed), fin = new Set(s.pressed);
+      const inFam = s.input ? s.input.family : 'nintendo', outFam = s.output.family;
+      for (const b of ORDER) { chips[b].className = 'chip' + (raw.has(b) ? ' raw' : '') + (fin.has(b) ? ' fin' : ''); chips[b].textContent = bname(inFam, b) + (outFam !== inFam && bname(outFam, b) !== bname(inFam, b) ? ' → ' + bname(outFam, b) : ''); }
+      const f = (v) => (v[0] >= 0 ? '+' : '') + v[0].toFixed(3) + ' ' + (v[1] >= 0 ? '+' : '') + v[1].toFixed(3);
+      $('mon').textContent = 'Stick izq.  mando ' + f(s.raw_left) + '  →  juegos ' + f(s.left) + '\nStick der.  mando ' + f(s.raw_right) + '  →  juegos ' + f(s.right) + '\nSondeo ' + Math.round(s.hz) + ' Hz · ' + (s.hz > 0 ? (1000 / s.hz).toFixed(1) : '—') + ' ms entre lecturas · ' + (s.xinput_slot != null ? 'XInput ' + (s.xinput_slot + 1) : 'sin ranura XInput');
+    }
+  }
+  $('mon').style.whiteSpace = 'pre';
+  requestAnimationFrame(frame);
+
+  // ── panel con pestañas ──
+  function setTab(name) {
+    tab = name;
+    for (const b of document.querySelectorAll('#tabs button')) { const on = b.dataset.tab === name; b.classList.toggle('sel', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
+    for (const p of document.querySelectorAll('.tabpane')) p.classList.toggle('sel', p.dataset.pane === name);
+    $('tbar').classList.toggle('show', name === 'sticks' || name === 'buttons');
+    document.querySelector('.dbody').scrollTop = 0;
+  }
+  for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => setTab(b.dataset.tab);
   function setDrawer(open) {
     $('drawer').classList.toggle('open', open); $('scrim').classList.toggle('open', open);
     $('drawer').setAttribute('aria-hidden', open ? 'false' : 'true'); $('gear').classList.toggle('open', open);
-    if (open) invoke('get_autostart').then((v) => { const el = $('s-autostart'); if (document.activeElement !== el) el.checked = v; }).catch(() => {});
+    if (open) invoke('get_autostart').then((v) => { setChecked('s-autostart', v); }).catch(() => {});
   }
   $('gear').onclick = () => setDrawer(!$('drawer').classList.contains('open'));
   $('d-close').onclick = $('scrim').onclick = () => setDrawer(false);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setDrawer(false); });
+  setTab('general');
 
   function noteFor(s) {
     if (s.crashed) return ['Error interno: reinicia Cloakpad. Tu mando físico vuelve a estar visible.', 'err'];
@@ -573,13 +896,13 @@
     if (s.input && !s.input.verified && !s.hidden) return [s.input.name + ': soporte experimental, aún sin probar con un mando real.', 'warn'];
     if (s.hidden) return [s.auto && s.profile ? 'Perfil «' + s.profile + '»: Cloak se apaga solo al cerrar el juego.' : 'Los juegos ven un único mando: ' + s.output.name + '.', ''];
     if (s.enabled) return [s.message || 'Activando…', ''];
-    return ['Listo. Los juegos verán un ' + s.output.name + '.', ''];
+    return ['Listo. Activa Cloak para que los juegos vean un ' + s.output.name + '.', ''];
   }
 
   function render(s) {
     last = s;
     const st = Object.assign({}, DEF_SETTINGS, s.settings || {});
-    st.tuning = Object.assign({}, DEF_SETTINGS.tuning, st.tuning);
+    s.raw_left = s.raw_left || [0, 0]; s.raw_right = s.raw_right || [0, 0]; s.raw_pressed = s.raw_pressed || [];
     const inFam = s.input ? s.input.family : 'nintendo';
     const outFam = s.output.family;
     const next = !s.pad_connected ? 'nopad' : s.hidden ? 'cloak' : 'idle';
@@ -587,9 +910,10 @@
       if (next === 'cloak') { document.body.classList.remove('shimmer'); void document.body.offsetWidth; document.body.classList.add('shimmer'); }
       mode = next; document.body.dataset.mode = mode;
     }
-    // en reposo se ve el mando físico; con Cloak activo, lo que ven los juegos
-    const showFam = mode === 'cloak' ? outFam : inFam;
-    applyFamily(showFam);
+    // Con Cloak activo (o 2,5 s tras elegir otra salida, como vista previa) el mando dibujado muestra lo que
+    // verán los juegos; si no, la disposición de tu mando. Al cambiar, las etiquetas viajan a su nuevo sitio.
+    const showFam = (s.hidden || performance.now() < preview) ? outFam : inFam;
+    if (showFam !== famShown) applyFamily(showFam, !!famShown);
     renderLegend(inFam, outFam);
 
     const pressed = new Set(s.pressed);
@@ -607,6 +931,8 @@
     mv($('lcap'), $('lnub'), [222, 186], s.left); mv($('rcap'), $('rnub'), [468, 282], s.right);
 
     renderDevices(s);
+    const os = $('outsel'); if (document.activeElement !== os && os.value !== s.output.id) os.value = s.output.id;
+    $('rc-in').classList.toggle('on', s.pad_connected); $('rc-out').classList.toggle('on', s.virtual_connected); $('rarrow').classList.toggle('on', s.virtual_connected);
     pill('p-hh', s.hidhide_ok); pill('p-vg', s.vigem_ok);
     $('p-hz').className = 'pill' + (s.pad_connected ? ' ok' : ''); $('hz').textContent = s.pad_connected ? Math.round(s.hz) + ' Hz' : '— Hz';
 
@@ -618,8 +944,18 @@
     setNode('n-game', s.virtual_connected, 's-game', s.virtual_connected ? 'Ven 1 mando' : 'Ven el físico');
     $('l1').classList.toggle('on', s.pad_connected); $('l2').classList.toggle('on', s.virtual_connected); $('l3').classList.toggle('on', s.virtual_connected);
 
-    if (outSel !== s.output.id) { outSel = s.output.id; for (const b of document.querySelectorAll('#outseg button')) b.classList.toggle('sel', b.dataset.o === outSel); }
-    syncSettings(st);
+    for (const k of ['auto_enable_on_launch', 'keep_in_tray_when_active', 'auto_center']) setChecked('s-' + k, st[k]);
+    renderProfiles(st.profiles);
+    renderTarget(st);
+    syncTuning(st);
+    for (const [k, side] of [['l', 'left'], ['r', 'right']]) { const v = s['raw_' + side]; const tr = trail[k]; tr.push([v[0], v[1]]); if (tr.length > 70) tr.shift(); }
+    driftTick(s);
+
+    if (s.calib) {
+      const key = s.calib.id + s.calib.state;
+      const m = $('calibmsg'); m.textContent = s.calib.text; m.className = 'calibmsg ' + s.calib.state;
+      if (key !== calibSeen) { calibSeen = key; toast(s.calib.text, s.calib.state === 'running' ? '' : s.calib.state, s.calib.state === 'running' ? 0 : 5000); }
+    }
 
     const ready = s.pad_connected && s.hidhide_ok && s.vigem_ok;
     go.disabled = (!ready && !s.enabled) || !!s.crashed;
@@ -632,7 +968,7 @@
   }
 
   go.onclick = () => call('set_enabled', { on: !(go.getAttribute('aria-pressed') === 'true') });
-  for (const b of document.querySelectorAll('#outseg button')) b.onclick = () => call('set_output', { id: b.dataset.o });
+  $('outsel').onchange = (e) => { preview = performance.now() + 2500; call('set_output', { id: e.target.value }); };
   $('devsel').onchange = (e) => call('select_device', { id: e.target.value });
   window.__render = render; // para capturas y demos
 
