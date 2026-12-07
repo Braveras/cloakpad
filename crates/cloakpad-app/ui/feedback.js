@@ -319,5 +319,5 @@ document.addEventListener('DOMContentLoaded', () => {
   $('crashdismiss').onclick = () => { crashDismissed = true; syncBanner(); };
   $('crashreport').onclick = () => openDlg('crash');
   $('recreport').onclick = () => openDlg('crash');
-  inv('feedback_state').then((st) => { crash = !!(st && st.crash); syncBanner(); }).catch(() => {});
+  inv('feedback_state').then((st) => { crash = !!(st && st.crash); syncBanner(); const v = document.getElementById('appver'); if (v && st && st.version) v.textContent = 'v' + st.version; }).catch(() => {});
 });
