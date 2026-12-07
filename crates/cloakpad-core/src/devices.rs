@@ -101,6 +101,15 @@ impl Input {
         match self { Input::Switch(p) => p.battery(), Input::Hid(p) => p.battery(), Input::Generic(_) => None }
     }
 
+    /// Envía un informe de salida (vibración). Los mandos genéricos no admiten escritura.
+    pub fn send_report(&self, data: &[u8]) -> HidResult<()> {
+        match self {
+            Input::Switch(p) => p.write_report(data),
+            Input::Hid(p) => p.write_report(data),
+            Input::Generic(_) => Err(hidapi::HidError::HidApiError { message: "este mando no admite informes de salida".into() }),
+        }
+    }
+
     pub fn poll(&self) -> HidResult<Option<PadState>> {
         match self { Input::Switch(p) => p.poll(), Input::Hid(p) => p.poll(), Input::Generic(p) => p.poll() }
     }

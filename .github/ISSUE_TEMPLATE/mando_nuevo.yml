@@ -1,0 +1,85 @@
+name: Mando nuevo / probado
+description: Cuéntanos cómo va (o no va) un mando. Ayuda a pasarlo de «experimental» a «verificado». / Report how a controller behaves.
+title: "[Mando] "
+labels: ["mando"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias. Cuantos más datos reales, mejor. *(English is fine too.)*
+        El **VID:PID** está en Administrador de dispositivos → tu mando → Propiedades → Detalles → *Id. de hardware*
+        (por ejemplo `VID_057E&PID_2009` es 057E:2009), o en el Monitor en vivo de Cloakpad (Ajustes → Experto).
+  - type: input
+    id: modelo
+    attributes:
+      label: Modelo del mando
+      placeholder: "Ej.: DualSense blanco, 8BitDo Pro 2 en modo Switch…"
+    validations:
+      required: true
+  - type: input
+    id: vidpid
+    attributes:
+      label: VID:PID
+      placeholder: "Ej.: 054C:0CE6"
+    validations:
+      required: true
+  - type: dropdown
+    id: conexion
+    attributes:
+      label: Cómo lo conectas
+      options:
+        - Cable USB directo
+        - Cable USB con hub
+        - Receptor / dongle inalámbrico
+        - Bluetooth
+        - Otro (explícalo abajo)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de Cloakpad y de Windows
+      placeholder: "Cloakpad 0.1.0 · Windows 11 23H2"
+    validations:
+      required: true
+  - type: dropdown
+    id: salida
+    attributes:
+      label: Salida virtual usada
+      options:
+        - Xbox 360
+        - DualShock 4
+        - Probé las dos
+    validations:
+      required: true
+  - type: textarea
+    id: funciona
+    attributes:
+      label: Qué funciona y qué no
+      description: Sticks, gatillos, cruceta, cada botón, batería, calibración, mando visible doble…
+      placeholder: |
+        Funciona: …
+        No funciona o está mal: …
+    validations:
+      required: true
+  - type: textarea
+    id: monitor
+    attributes:
+      label: Captura del Monitor en vivo
+      description: Ajustes → Experto → Monitor en vivo, con algún botón y stick pulsados. Arrastra la imagen aquí.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostico
+    attributes:
+      label: Captura del diagnóstico y/o configuración exportada
+      description: Ajustes → Experto → Ejecutar diagnóstico (captura de la lista). Opcional: «Exportar» en Compartir configuración y pega el texto (no contiene datos personales).
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmacion
+    attributes:
+      label: Confirmaciones
+      options:
+        - label: He probado en Windows con HidHide y ViGEmBus instalados.
+          required: true

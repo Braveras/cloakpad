@@ -32,6 +32,11 @@ impl ProController {
         Ok(c)
     }
 
+    /// Envía un informe de salida tal cual (el primer byte es el id de informe; hidapi rellena hasta el tamaño).
+    pub fn write_report(&self, data: &[u8]) -> HidResult<()> {
+        self.dev.write(data).map(|_| ())
+    }
+
     fn send_usb(&self, cmd: u8) -> HidResult<Vec<u8>> {
         let mut buf = [0u8; 64];
         buf[0] = 0x80;
@@ -262,6 +267,9 @@ impl SwitchPad {
 
     /// Última batería leída (None hasta el primer informe válido).
     pub fn battery(&self) -> Option<crate::pad::Battery> { self.battery.get() }
+
+    /// Informe de salida (vibración, ver `rumble`).
+    pub fn write_report(&self, data: &[u8]) -> HidResult<()> { self.pad.write_report(data) }
 }
 
 #[cfg(test)]

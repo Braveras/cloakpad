@@ -1,13 +1,20 @@
 # Plataformas
 
-| Sistema | Estado | Ocultar el mando físico | Mando virtual |
-|---|---|---|---|
-| Windows 10/11 | Soportado y probado | HidHide (IOCTL) | ViGEmBus |
-| Linux | **Portado, sin probar con hardware** (ver «Qué falta verificar») | evdev `EVIOCGRAB` | uinput (`/dev/uinput`) |
-| macOS | **No soportado** (compila, pero todo devuelve un error claro) | — | — |
+**Decisión del dueño:** solo se distribuye **Windows**. Linux existe como código **experimental, sin binarios ni
+instalador** y macOS **no está soportado ni se distribuye**.
+
+| Sistema | Estado | Distribución | Ocultar el mando físico | Mando virtual |
+|---|---|---|---|---|
+| Windows 10/11 | Soportado y probado (Switch Pro verificado; el resto de mandos, experimental) | Instalador NSIS (ver [RELEASE.md](RELEASE.md)) | HidHide (IOCTL) | ViGEmBus |
+| Linux | **Experimental**: portado y comprobado con `cargo check`, **nunca ejecutado contra el kernel ni con mandos reales** (ver «Qué falta verificar») | **Sin binarios**: solo desde el código fuente, bajo tu responsabilidad | evdev `EVIOCGRAB` | uinput (`/dev/uinput`) |
+| macOS | **No soportado** (el código compila, pero todo devuelve un error claro) | **No se distribuye** | — | — |
 
 macOS: «macOS aún no está soportado: no hay una forma estándar de crear un mando virtual sin un driver
-firmado.» Crear un mando virtual allí exige una extensión de DriverKit firmada con un entitlement de Apple.
+firmado.» Crear un mando virtual allí exige una extensión de DriverKit firmada con un entitlement de Apple;
+no hay planes de hacerlo.
+
+El instalador de Windows (`cargo tauri build`) es el único artefacto que se publica. Los textos de la interfaz
+y el README describen el flujo de Windows (HidHide + ViGEmBus); en Linux algunos avisos no aplican.
 
 ## Arquitectura
 

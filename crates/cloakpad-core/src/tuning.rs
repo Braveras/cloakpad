@@ -1,6 +1,20 @@
 //! Ajustes que se aplican al estado canónico antes de emitir el mando virtual.
+//!
+//! ORDEN DE APLICACIÓN (`apply_at`; cambiarlo cambia lo que ve el usuario, así que se documenta aquí):
+//!
+//! 1. **Intercambios** (A↔B, X↔Y, gatillos↔hombros, sticks). Todo lo posterior habla ya de botones
+//!    «tras el intercambio», que son los que ve el usuario en la tabla de reasignación.
+//! 2. **Forma de los sticks** (inversión, zonas muertas, curva).
+//! 3. **Shift / remapeo.** El estado de la capa se decide con el botón Shift tal como está en este punto
+//!    (antes de remapear: es el botón físico, no su destino). Con Shift pulsado el botón no llega al juego y
+//!    se usa `shift_remap` en vez de `remap`.
+//! 4. **Turbo**, sobre los botones de SALIDA (los que ve el juego tras remapear), para que «turbo en A»
+//!    afecte a lo que el juego recibe como A aunque venga de otro botón.
+//!
+//! El tiempo entra como parámetro (`now_ms`) y el estado mínimo (turbo) vive en [`TuningState`], propiedad
+//! del motor: la lógica no usa relojes y es determinista.
 use crate::pad::{btn, PadState};
-use crate::settings::{Curve, Tuning};
+use crate::settings::{Curve, Tuning, TurboMode};
 use std::collections::BTreeMap;
 
 fn swap_bits(b: u32, a: u32, c: u32) -> u32 {
@@ -69,7 +83,90 @@ fn remap(s: &mut PadState, map: &BTreeMap<String, String>) {
     s.rt = rt;
 }
 
-pub fn apply(mut s: PadState, t: &Tuning) -> PadState {
+fn mask_of(name: &str) -> Option<u32> { btn::NAMES.iter().find(|(n, _)| *n == name).map(|(_, m)| *m) }
+
+/// ¿Está pulsado el botón canónico `name`? Los gatillos cuentan por su valor analógico o su bit digital.
+fn is_pressed(s: &PadState, name: &str) -> bool {
+    match name {
+        "LT" => s.lt > 30 || s.buttons & btn::LT != 0,
+        "RT" => s.rt > 30 || s.buttons & btn::RT != 0,
+        _ => mask_of(name).is_some_and(|m| s.buttons & m != 0),
+    }
+}
+
+/// Suelta un botón (y el analógico, si es un gatillo).
+fn release(s: &mut PadState, name: &str) {
+    if let Some(m) = mask_of(name) { s.buttons &= !m; }
+    match name { "LT" => s.lt = 0, "RT" => s.rt = 0, _ => {} }
+}
+
+/// Fuerza un botón pulsado (los gatillos, a fondo si no traían valor analógico).
+fn press(s: &mut PadState, name: &str) {
+    if let Some(m) = mask_of(name) { s.buttons |= m; }
+    match name { "LT" if s.lt == 0 => s.lt = 255, "RT" if s.rt == 0 => s.rt = 255, _ => {} }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct TurboBtn {
+    /// ¿Estaba pulsado el botón (de entrada al turbo) en la muestra anterior?
+    prev: bool,
+    /// Solo modo toggle: ¿está en turbo?
+    latched: bool,
+    /// Instante (ms) en que empezó el ciclo actual (la pulsación, o el toque que lo activó).
+    start: u64,
+}
+
+/// Estado mínimo que necesita el turbo entre muestras. Lo posee el motor; se reinicia al activar Cloak.
+#[derive(Clone, Debug, Default)]
+pub struct TuningState {
+    turbo: BTreeMap<u32, TurboBtn>,
+    mode: TurboMode,
+}
+
+/// Resultado de aplicar los ajustes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Applied {
+    pub state: PadState,
+    /// ¿Está activa la capa Shift (el botón Shift configurado está pulsado)?
+    pub shift: bool,
+}
+
+/// Turbo sobre `s` (ya remapeado): ciclo de `1000 / hz` ms, mitad pulsado y mitad suelto, empezando pulsado.
+fn turbo(s: &mut PadState, t: &Tuning, now_ms: u64, st: &mut TuningState) {
+    if st.mode != t.turbo_mode { st.turbo.clear(); st.mode = t.turbo_mode; }
+    let masks: Vec<u32> = t.turbo_buttons.iter().filter_map(|n| mask_of(n)).collect();
+    st.turbo.retain(|m, _| masks.contains(m));
+    let period = (1000 / t.turbo_hz.clamp(1, 30) as u64).max(2);
+    let phase_on = |start: u64| now_ms.wrapping_sub(start) % period < period / 2;
+    for name in &t.turbo_buttons {
+        let Some(mask) = mask_of(name) else { continue };
+        let pressed = is_pressed(s, name);
+        let b = st.turbo.entry(mask).or_default();
+        let rising = pressed && !b.prev;
+        b.prev = pressed;
+        let on = match t.turbo_mode {
+            TurboMode::Hold => {
+                if rising { b.start = now_ms; }
+                pressed && phase_on(b.start)
+            }
+            TurboMode::Toggle => {
+                if rising {
+                    b.latched = !b.latched;
+                    if b.latched { b.start = now_ms; }
+                }
+                b.latched && phase_on(b.start)
+            }
+        };
+        if on { press(s, name); } else { release(s, name); }
+    }
+}
+
+/// Aplica todos los ajustes sin estado (turbo en su primer instante). Útil para lógica sin turbo y para pruebas.
+pub fn apply(s: PadState, t: &Tuning) -> PadState {
+    apply_at(s, t, 0, &mut TuningState::default()).state
+}
+
+pub fn apply_at(mut s: PadState, t: &Tuning, now_ms: u64, st: &mut TuningState) -> Applied {
     if t.swap_ab { s.buttons = swap_bits(s.buttons, btn::SOUTH, btn::EAST); }
     if t.swap_xy { s.buttons = swap_bits(s.buttons, btn::WEST, btn::NORTH); }
     if t.swap_triggers_bumpers {
@@ -90,8 +187,15 @@ pub fn apply(mut s: PadState, t: &Tuning) -> PadState {
     }
     s.left = shape_stick(s.left, t.deadzone_left, t.outer_left, t.curve_left, t.invert_lx, t.invert_ly);
     s.right = shape_stick(s.right, t.deadzone_right, t.outer_right, t.curve_right, t.invert_rx, t.invert_ry);
-    remap(&mut s, &t.remap);
-    s
+    let shift = t.shift_button.as_deref().is_some_and(|b| is_pressed(&s, b));
+    if shift {
+        if let Some(b) = t.shift_button.as_deref() { release(&mut s, b); } // el modificador no llega al juego
+        remap(&mut s, &t.shift_remap);
+    } else {
+        remap(&mut s, &t.remap);
+    }
+    turbo(&mut s, t, now_ms, st);
+    Applied { state: s, shift }
 }
 
 #[cfg(test)]
@@ -223,5 +327,177 @@ mod tests {
         let t = map(&[("S", "S"), ("ZZ", "N"), ("S", "ZZ"), ("E", "NONE"), ("NONE", "N")]).sanitized();
         assert_eq!(t.remap.len(), 1);
         assert_eq!(t.remap.get("E").map(String::as_str), Some("NONE"));
+    }
+
+    // ───── shift ─────
+    fn pairs(v: &[(&str, &str)]) -> BTreeMap<String, String> { v.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect() }
+    fn shifted(shift: &str, base: &[(&str, &str)], layer: &[(&str, &str)]) -> Tuning {
+        Tuning { shift_button: Some(shift.into()), remap: pairs(base), shift_remap: pairs(layer), ..none() }
+    }
+    fn run(s: PadState, t: &Tuning) -> Applied { apply_at(s, t, 0, &mut TuningState::default()) }
+
+    #[test]
+    fn shift_cambia_de_mapa_y_no_llega_al_juego() {
+        let t = shifted("LB", &[("S", "E")], &[("S", "N")]);
+        // sin Shift: mapa normal
+        let r = run(PadState { buttons: btn::SOUTH, ..Default::default() }, &t);
+        assert_eq!((r.state.buttons, r.shift), (btn::EAST, false));
+        // con Shift: segundo mapa, y LB no sale
+        let r = run(PadState { buttons: btn::SOUTH | btn::LB, ..Default::default() }, &t);
+        assert_eq!((r.state.buttons, r.shift), (btn::NORTH, true));
+        // Shift solo: nada sale
+        let r = run(PadState { buttons: btn::LB, ..Default::default() }, &t);
+        assert_eq!((r.state.buttons, r.shift), (0, true));
+        // los botones fuera de ambos mapas pasan igual con y sin Shift
+        let r = run(PadState { buttons: btn::START | btn::LB, ..Default::default() }, &t);
+        assert_eq!(r.state.buttons, btn::START);
+    }
+
+    #[test]
+    fn shift_en_gatillo_analogico() {
+        let t = shifted("LT", &[], &[("S", "N")]);
+        let r = run(PadState { buttons: btn::SOUTH, lt: 200, ..Default::default() }, &t);
+        assert!(r.shift);
+        assert_eq!((r.state.lt, r.state.buttons), (0, btn::NORTH)); // ni digital ni analógico
+        // por debajo del umbral no activa la capa y el analógico pasa
+        let r = run(PadState { lt: 10, ..Default::default() }, &t);
+        assert_eq!((r.shift, r.state.lt), (false, 10));
+        // el RT remapeado a otra cosa en la capa, digital
+        let t = shifted("RT", &[], &[("LB", "NONE")]);
+        let r = run(PadState { buttons: btn::RT | btn::LB, rt: 255, ..Default::default() }, &t);
+        assert_eq!((r.state.buttons, r.state.rt), (0, 0));
+    }
+
+    #[test]
+    fn shift_decide_antes_del_remapeo_pero_tras_los_intercambios() {
+        // LB remapeado a otra cosa en el mapa base: Shift sigue siendo LB físico
+        let t = Tuning { shift_button: Some("LB".into()), remap: pairs(&[("LB", "S")]), shift_remap: pairs(&[("E", "W")]), ..none() };
+        let r = run(PadState { buttons: btn::LB | btn::EAST, ..Default::default() }, &t);
+        assert_eq!((r.state.buttons, r.shift), (btn::WEST, true));
+        // con swap_ab, el botón S del usuario es el E físico: Shift = S se activa con él
+        let t = Tuning { swap_ab: true, shift_button: Some("S".into()), shift_remap: pairs(&[("LB", "RB")]), ..none() };
+        let r = run(PadState { buttons: btn::EAST | btn::LB, ..Default::default() }, &t);
+        assert_eq!((r.state.buttons, r.shift), (btn::RB, true));
+        // sin Shift configurado nunca hay capa
+        assert!(!run(PadState { buttons: btn::LB, ..Default::default() }, &none()).shift);
+    }
+
+    // ───── turbo ─────
+    fn turbo_t(btns: &[&str], hz: u8, mode: TurboMode) -> Tuning {
+        Tuning { turbo_buttons: btns.iter().map(|s| s.to_string()).collect(), turbo_hz: hz, turbo_mode: mode, ..none() }
+    }
+    fn at(t: &Tuning, st: &mut TuningState, ms: u64, pressed: bool) -> u32 {
+        let s = PadState { buttons: if pressed { btn::SOUTH } else { 0 }, ..Default::default() };
+        apply_at(s, t, ms, st).state.buttons & btn::SOUTH
+    }
+
+    #[test]
+    fn turbo_hold_a_10_hz_alterna_cada_50_ms() {
+        let t = turbo_t(&["S"], 10, TurboMode::Hold);
+        let mut st = TuningState::default();
+        // pulsa en t=1000: periodo 100 ms → pulsado 0..50, suelto 50..100, …
+        let seq: Vec<bool> = [1000, 1010, 1049, 1050, 1099, 1100, 1149, 1150, 1200].iter().map(|ms| at(&t, &mut st, *ms, true) != 0).collect();
+        assert_eq!(seq, vec![true, true, true, false, false, true, true, false, true]);
+        // soltar corta de inmediato y una nueva pulsación empieza pulsada
+        assert_eq!(at(&t, &mut st, 1210, false), 0);
+        assert!(at(&t, &mut st, 1333, true) != 0);
+    }
+
+    #[test]
+    fn turbo_frecuencias_limite_y_saneadas() {
+        for hz in [1u8, 30] {
+            let t = turbo_t(&["S"], hz, TurboMode::Hold).sanitized();
+            let mut st = TuningState::default();
+            let period = 1000 / hz as u64;
+            assert!(at(&t, &mut st, 0, true) != 0);
+            assert!(at(&t, &mut st, period / 2 - 1, true) != 0);
+            assert_eq!(at(&t, &mut st, period / 2, true), 0);
+            assert!(at(&t, &mut st, period, true) != 0);
+        }
+        // 0 y 99 se sanean; 0 sin sanear no divide por cero
+        assert_eq!(turbo_t(&["S"], 99, TurboMode::Hold).sanitized().turbo_hz, 30);
+        let t = turbo_t(&["S"], 0, TurboMode::Hold);
+        let mut st = TuningState::default();
+        let _ = at(&t, &mut st, 5, true);
+    }
+
+    #[test]
+    fn turbo_solo_en_los_botones_elegidos_y_sin_pulsar_no_hace_nada() {
+        let t = turbo_t(&["S"], 10, TurboMode::Hold);
+        let mut st = TuningState::default();
+        let s = PadState { buttons: btn::EAST | btn::SOUTH, ..Default::default() };
+        // en la fase suelta, S desaparece pero E sigue
+        let _ = apply_at(s, &t, 0, &mut st);
+        let r = apply_at(s, &t, 60, &mut st).state;
+        assert_eq!(r.buttons, btn::EAST);
+        assert_eq!(at(&t, &mut st, 70, false), 0);
+        // sin turbo configurado todo pasa tal cual
+        let r = apply_at(s, &none(), 60, &mut TuningState::default()).state;
+        assert_eq!(r.buttons, btn::EAST | btn::SOUTH);
+    }
+
+    #[test]
+    fn turbo_toggle_un_toque_lo_deja_y_otro_lo_quita() {
+        let t = turbo_t(&["S"], 10, TurboMode::Toggle);
+        let mut st = TuningState::default();
+        // toque 1 (pulsa y suelta)
+        assert!(at(&t, &mut st, 1000, true) != 0);
+        let _ = at(&t, &mut st, 1030, false); // suelta el botón: el turbo sigue
+        // ya soltado, sigue en turbo: 1100 pulsado (1000+100), 1160 suelto
+        assert!(at(&t, &mut st, 1100, false) != 0);
+        assert_eq!(at(&t, &mut st, 1160, false), 0);
+        assert!(at(&t, &mut st, 1200, false) != 0);
+        // toque 2 en la fase suelta: lo quita y no sale nada más
+        assert_eq!(at(&t, &mut st, 1260, true), 0);
+        assert_eq!(at(&t, &mut st, 1300, false), 0);
+        assert_eq!(at(&t, &mut st, 1400, false), 0);
+        // y otro toque lo vuelve a activar
+        assert!(at(&t, &mut st, 2000, true) != 0);
+    }
+
+    #[test]
+    fn turbo_con_gatillo_digital_y_analogico() {
+        let t = turbo_t(&["RT"], 10, TurboMode::Hold);
+        let mut st = TuningState::default();
+        let s = PadState { buttons: btn::RT, rt: 255, ..Default::default() };
+        let on = apply_at(s, &t, 0, &mut st).state;
+        assert_eq!((on.rt, on.buttons & btn::RT != 0), (255, true));
+        let off = apply_at(s, &t, 60, &mut st).state;
+        assert_eq!((off.rt, off.buttons & btn::RT), (0, 0));
+        // toggle: queda en turbo sin tocar el gatillo, a fondo en la fase pulsada
+        let t = turbo_t(&["RT"], 10, TurboMode::Toggle);
+        let mut st = TuningState::default();
+        let _ = apply_at(s, &t, 0, &mut st);
+        let r = apply_at(PadState::default(), &t, 100, &mut st).state;
+        assert_eq!((r.rt, r.buttons & btn::RT != 0), (255, true));
+    }
+
+    #[test]
+    fn turbo_actua_sobre_el_boton_de_salida_tras_el_remapeo() {
+        // E → S y turbo en S: pulsar E hace turbo de S; pulsar S físico (remapeado a otro) no
+        let t = Tuning { remap: pairs(&[("E", "S"), ("S", "N")]), ..turbo_t(&["S"], 10, TurboMode::Hold) };
+        let mut st = TuningState::default();
+        let e = PadState { buttons: btn::EAST, ..Default::default() };
+        assert_eq!(apply_at(e, &t, 0, &mut st).state.buttons, btn::SOUTH);
+        assert_eq!(apply_at(e, &t, 60, &mut st).state.buttons, 0);
+        let s = PadState { buttons: btn::SOUTH, ..Default::default() };
+        let mut st = TuningState::default();
+        assert_eq!(apply_at(s, &t, 60, &mut st).state.buttons, btn::NORTH);
+    }
+
+    #[test]
+    fn turbo_y_shift_juntos_y_estado_se_reinicia_al_cambiar_de_modo() {
+        // el botón Shift no hace turbo aunque esté en la lista; la capa sí se aplica antes
+        let t = Tuning { shift_button: Some("LB".into()), shift_remap: pairs(&[("E", "S")]), ..turbo_t(&["S", "LB"], 10, TurboMode::Hold) };
+        let mut st = TuningState::default();
+        let s = PadState { buttons: btn::LB | btn::EAST, ..Default::default() };
+        assert_eq!(apply_at(s, &t, 0, &mut st).state.buttons, btn::SOUTH);
+        assert_eq!(apply_at(s, &t, 60, &mut st).state.buttons, 0);
+        // toggle activado y se cambia a hold: se descarta el toggle
+        let tt = turbo_t(&["S"], 10, TurboMode::Toggle);
+        let mut st = TuningState::default();
+        let _ = at(&tt, &mut st, 0, true);
+        let th = turbo_t(&["S"], 10, TurboMode::Hold);
+        assert_eq!(at(&th, &mut st, 10, false), 0);
     }
 }

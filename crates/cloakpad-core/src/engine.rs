@@ -13,8 +13,9 @@ use crate::{
     platform::{self, HideGuard, Hider, VirtualGamepad, VirtualPad, HIDER_NAME},
     policy::Policy,
     procs,
+    rumble::{self, RumbleDriver, Vibration},
     settings::Settings,
-    tuning,
+    tuning::{self, TuningState},
 };
 use hidapi::HidApi;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -87,6 +88,10 @@ pub struct Snapshot {
     pub message: String,
     /// El hilo del motor murió por un error interno: hay que reiniciar la aplicación.
     pub crashed: bool,
+    /// La capa Shift está activa (el botón Shift configurado está pulsado).
+    pub shift_active: bool,
+    /// El mando de entrada en uso admite vibración (y se le puede devolver la del juego).
+    pub rumble_supported: bool,
     /// Mando de entrada en uso.
     pub input: Option<DeviceView>,
     /// Todos los mandos detectados (para elegir).
@@ -100,6 +105,7 @@ impl Default for Snapshot {
         Self {
             hidhide_ok: false, vigem_ok: false, pad_connected: false, enabled: false, manual: false, auto: false,
             profile: None, hidden: false, virtual_connected: false, xinput_slot: None, state: None, raw: None, calib: None, battery: None, recovery: None, hz: 0.0,
+            shift_active: false, rumble_supported: false,
             message: String::new(), crashed: false, input: None, devices: vec![], output: OutputKind::Xbox360,
             settings: Settings::default(),
         }
@@ -118,6 +124,8 @@ enum Cmd {
     /// Desactiva Cloak y fuerza la restauración de HidHide desde la copia de seguridad.
     RestoreNow(mpsc::Sender<Result<String, String>>),
     DismissRecovery,
+    /// Vibra 0,4 s el mando físico (verifica que el informe se envía) y responde con el resultado.
+    TestRumble(mpsc::Sender<Result<(), String>>),
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
@@ -190,6 +198,13 @@ impl Engine {
     /// El usuario descarta el aviso de «cierre inesperado».
     pub fn dismiss_recovery(&self) { self.send(Cmd::DismissRecovery); }
 
+    /// «Probar vibración»: vibra 0,4 s el mando físico y se apaga solo. Devuelve el motivo si no se puede.
+    pub fn test_rumble(&self) -> Result<(), String> {
+        let (tx, rx) = mpsc::channel();
+        self.send(Cmd::TestRumble(tx));
+        rx.recv_timeout(Duration::from_secs(5)).unwrap_or_else(|_| Err("El motor no respondió a tiempo.".into()))
+    }
+
     /// «Restaurar mi mando»: apaga Cloak (suelta el mando virtual) y fuerza la restauración de las
     /// listas de HidHide desde la copia. Se ejecuta en el hilo del motor (único dueño de HidHide).
     pub fn restore_now(&self) -> Result<String, String> {
@@ -233,6 +248,8 @@ struct Emulation {
     vpad: VirtualPad,
     kind: OutputKind,
     slot: Option<u32>,
+    /// Vibración que piden los juegos al mando virtual (si el backend/salida la notifica).
+    vib_rx: Option<std::sync::mpsc::Receiver<Vibration>>,
     _guard: HideGuard,
 }
 
@@ -247,7 +264,29 @@ fn start_emulation(dev: &DeviceInfo, kind: OutputKind) -> Result<Emulation, Stri
     let guard = HideGuard::hide(&dev.id).map_err(|e| format!("No se pudo ocultar el mando con {HIDER_NAME}: {e}"))?;
     let mut vpad = VirtualPad::plug(kind)?;
     let slot = vpad.xinput_slot();
-    Ok(Emulation { vpad, kind, slot, _guard: guard })
+    let vib_rx = vpad.vibration();
+    Ok(Emulation { vpad, kind, slot, vib_rx, _guard: guard })
+}
+
+/// Vibración de PlayStation (DualShock 4 / DualSense): sin contrastar con hardware, desactivada.
+const EXPERIMENTAL_PS_RUMBLE: bool = false;
+/// Duración y fuerza (antes de aplicar el ajuste) de «Probar vibración».
+const TEST_RUMBLE_MS: u64 = 400;
+const TEST_RUMBLE: Vibration = Vibration { large: 255, small: 200 };
+
+/// Apaga la vibración del mando físico (siempre, aunque ya constara apagada). Los errores se ignoran:
+/// si el mando ya no está, no hay nada que apagar.
+fn silence(pad: &Option<Input>, drv: &mut Option<RumbleDriver>, now_ms: u64) {
+    if let (Some(p), Some(d)) = (pad, drv) { let _ = p.send_report(&d.off(now_ms)); }
+}
+
+fn test_rumble(pad: &Option<Input>, drv: &mut Option<RumbleDriver>, s: &Settings, now_ms: u64) -> Result<(), String> {
+    let Some(p) = pad else { return Err("No hay ningún mando conectado.".into()) };
+    let Some(d) = drv else { return Err("Este mando no admite vibración todavía.".into()) };
+    if !s.rumble_enabled { return Err("La vibración está desactivada en los ajustes.".into()); }
+    if s.rumble_strength == 0 { return Err("La fuerza de vibración está en 0 %.".into()); }
+    let rep = d.force(now_ms, rumble::scale(TEST_RUMBLE, s.rumble_strength));
+    p.send_report(&rep).map_err(|e| format!("No se pudo enviar la vibración al mando: {e}"))
 }
 
 const SCAN_FAST: Duration = Duration::from_secs(1);
@@ -285,6 +324,11 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
     let (mut want_prev, mut out_prev) = (false, decision.output.clone());
     let mut running_cache = std::collections::HashSet::new();
     let (mut hidhide_ok, mut vigem_ok) = (false, false);
+    let mut rdrv: Option<RumbleDriver> = None;
+    let mut game_vib = Vibration::OFF;
+    let mut test_until: Option<u64> = None;
+    let mut tstate = TuningState::default();
+    let (mut emu_prev, mut shift_now, mut rumble_failed) = (false, false, false);
 
     while !sh.quit.load(Ordering::SeqCst) {
         // 1. Órdenes de la interfaz.
@@ -309,10 +353,18 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     settings.device_model = id.as_ref().and_then(|i| devices.iter().find(|d| &d.id == i)).map(|d| d.model.id().to_string());
                     let _ = settings.save();
                     sel = id;
+                    silence(&pad, &mut rdrv, t0.elapsed().as_millis() as u64);
                     emu = None;
                     pad = None;
+                    rdrv = None;
                     cur = None;
                     last_scan = None;
+                }
+                Cmd::TestRumble(tx) => {
+                    let now = t0.elapsed().as_millis() as u64;
+                    let r = test_rumble(&pad, &mut rdrv, &settings, now);
+                    if r.is_ok() { test_until = Some(now + TEST_RUMBLE_MS); }
+                    let _ = tx.send(r);
                 }
                 Cmd::Recalibrate => {
                     calib_id += 1;
@@ -396,7 +448,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                 let pick = pick_device(&devices, sel.as_deref(), settings.device_model.as_deref()).cloned();
                 if let Some(d) = pick {
                     match Input::open(&api, &d, settings.auto_center) {
-                        Ok(p) => { pad = Some(p); cur = Some(d); }
+                        Ok(p) => { rdrv = RumbleDriver::new(d.model, EXPERIMENTAL_PS_RUMBLE); pad = Some(p); cur = Some(d); }
                         Err(e) => say(format!("No se pudo abrir {}: {e}", d.model.name())),
                     }
                 }
@@ -445,6 +497,9 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
             }
         }
 
+        // El estado del turbo (toggles, fases) empieza limpio cada vez que se activa o desactiva la emulación.
+        if emu.is_some() != emu_prev { emu_prev = emu.is_some(); tstate = TuningState::default(); }
+
         // 5. Leer una muestra, aplicar los ajustes de botones y reenviarla.
         let (mut lost, mut sample) = (false, None);
         if let Some(p) = &pad {
@@ -455,7 +510,9 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     let mut raw = st;
                     if decision.tuning.swap_sticks { std::mem::swap(&mut raw.left, &mut raw.right); }
                     raw_sample = Some(raw);
-                    let st = tuning::apply(st, &decision.tuning);
+                    let ap = tuning::apply_at(st, &decision.tuning, t0.elapsed().as_millis() as u64, &mut tstate);
+                    let st = ap.state;
+                    shift_now = ap.shift;
                     sample = Some(st);
                     win_count += 1;
                     if let Some(e) = emu.as_mut() { e.vpad.update(&st); }
@@ -466,9 +523,33 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
         } else {
             std::thread::sleep(Duration::from_millis(50));
         }
+        // 5b. Vibración: la del juego (o la de la prueba) hacia el mando físico, ≤ 60 informes/s, y siempre apagada
+        // cuando no toca (el juego para, se desactiva Cloak, se pierde el mando o se cierra).
+        let now = t0.elapsed().as_millis() as u64;
+        match emu.as_ref() {
+            None => game_vib = Vibration::OFF,
+            Some(e) => if let Some(rx) = &e.vib_rx { while let Ok(v) = rx.try_recv() { game_vib = v; } },
+        }
+        if test_until.is_some_and(|u| now >= u) { test_until = None; }
+        if !lost {
+            let want_vib = rumble::target(emu.is_some(), settings.rumble_enabled, settings.rumble_strength, game_vib, test_until.map(|_| TEST_RUMBLE));
+            if let (Some(p), Some(d)) = (&pad, &mut rdrv) {
+                if let Some(rep) = d.step(now, want_vib) {
+                    match p.send_report(&rep) {
+                        Ok(()) => rumble_failed = false,
+                        // se avisa una vez por racha de fallos, no en cada informe
+                        Err(e) if !rumble_failed => { rumble_failed = true; say(format!("No se pudo enviar la vibración al mando: {e}")); }
+                        Err(_) => {}
+                    }
+                }
+            }
+        }
         if lost {
+            silence(&pad, &mut rdrv, now);
             emu = None;
             pad = None;
+            rdrv = None;
+            shift_now = false;
             cur = None;
             last_scan = None;
             say("Mando desconectado.".into());
@@ -487,6 +568,8 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
         s.hidden = emu.is_some();
         s.virtual_connected = emu.is_some();
         s.xinput_slot = emu.as_ref().and_then(|e| e.slot);
+        s.shift_active = pad.is_some() && shift_now;
+        s.rumble_supported = rdrv.is_some();
         s.input = cur.as_ref().map(DeviceView::from);
         s.devices = devices.iter().map(DeviceView::from).collect();
         s.settings = settings.clone();
@@ -499,6 +582,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
             win_count = 0;
         }
     }
+    silence(&pad, &mut rdrv, t0.elapsed().as_millis() as u64); // el mando no se queda vibrando al cerrar
     drop(emu); // restaura HidHide al salir
 }
 

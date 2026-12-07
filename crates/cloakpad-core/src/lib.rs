@@ -14,6 +14,7 @@ pub mod output;
 pub mod pad;
 pub mod platform;
 pub mod procs;
+pub mod rumble;
 pub mod policy;
 pub mod switch;
 pub mod tuning;

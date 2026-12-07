@@ -22,7 +22,22 @@ pub fn valid_button(name: &str) -> bool {
     name == "NONE" || crate::pad::btn::NAMES.iter().any(|(n, _)| *n == name)
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+/// Modo del turbo.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum TurboMode {
+    /// Pulsa y suelta mientras mantienes el botón.
+    #[default]
+    Hold,
+    /// Un toque deja el botón en turbo hasta el siguiente toque.
+    Toggle,
+}
+
+pub const TURBO_HZ_DEFAULT: u8 = 10;
+pub const TURBO_HZ_MIN: u8 = 1;
+pub const TURBO_HZ_MAX: u8 = 30;
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Tuning {
     /// Intercambia Sur↔Este (A↔B).
@@ -48,6 +63,36 @@ pub struct Tuning {
     /// Remapeo botón de entrada → botón de salida (nombres canónicos de `pad::btn::NAMES`;
     /// "NONE" desactiva el botón). Lo que no aparece pasa tal cual.
     pub remap: std::collections::BTreeMap<String, String>,
+    /// Botón modificador (nombre canónico; `None` = sin capa Shift). Mientras está pulsado no se envía
+    /// a los juegos y el remapeo pasa a ser `shift_remap`.
+    pub shift_button: Option<String>,
+    /// Segundo mapa de remapeo, activo con el botón Shift pulsado (mismas reglas que `remap`).
+    pub shift_remap: std::collections::BTreeMap<String, String>,
+    /// Botones (de SALIDA, tras el remapeo) con turbo.
+    pub turbo_buttons: std::collections::BTreeSet<String>,
+    /// Pulsaciones por segundo del turbo (1–30).
+    pub turbo_hz: u8,
+    pub turbo_mode: TurboMode,
+}
+
+impl Default for Tuning {
+    fn default() -> Self {
+        Self {
+            swap_ab: false, swap_xy: false, swap_sticks: false, swap_triggers_bumpers: false,
+            deadzone_left: 0, deadzone_right: 0, outer_left: 0, outer_right: 0,
+            curve_left: Curve::Linear, curve_right: Curve::Linear,
+            invert_lx: false, invert_ly: false, invert_rx: false, invert_ry: false,
+            remap: Default::default(), shift_button: None, shift_remap: Default::default(),
+            turbo_buttons: Default::default(), turbo_hz: TURBO_HZ_DEFAULT, turbo_mode: TurboMode::Hold,
+        }
+    }
+}
+
+/// Nombre de botón canónico real (no «NONE»).
+pub fn real_button(name: &str) -> bool { name != "NONE" && valid_button(name) }
+
+fn clean_map(m: &mut std::collections::BTreeMap<String, String>) {
+    m.retain(|k, v| valid_button(k) && k != "NONE" && valid_button(v) && k != v);
 }
 
 impl Tuning {
@@ -56,7 +101,11 @@ impl Tuning {
         self.deadzone_right = self.deadzone_right.min(30);
         self.outer_left = self.outer_left.min(20);
         self.outer_right = self.outer_right.min(20);
-        self.remap.retain(|k, v| valid_button(k) && k != "NONE" && valid_button(v) && k != v);
+        clean_map(&mut self.remap);
+        clean_map(&mut self.shift_remap);
+        if self.shift_button.as_deref().is_some_and(|b| !real_button(b)) { self.shift_button = None; }
+        self.turbo_buttons.retain(|b| real_button(b));
+        self.turbo_hz = self.turbo_hz.clamp(TURBO_HZ_MIN, TURBO_HZ_MAX);
         self
     }
 }
@@ -99,6 +148,10 @@ pub struct Settings {
     /// Ya se mostró (o se cerró) el asistente de primer uso. Los ajustes guardados antes de que
     /// existiera este campo cuentan como «ya vio el asistente» (ver `load_from`).
     pub onboarded: bool,
+    /// Reenviar la vibración del juego al mando físico (si el modelo lo admite).
+    pub rumble_enabled: bool,
+    /// Fuerza de esa vibración, 0..=100 %.
+    pub rumble_strength: u8,
     pub tuning: Tuning,
     pub profiles: Vec<Profile>,
 }
@@ -113,6 +166,8 @@ impl Default for Settings {
             keep_in_tray_when_active: true,
             auto_center: true,
             onboarded: false,
+            rumble_enabled: true,
+            rumble_strength: 100,
             tuning: Tuning::default(),
             profiles: vec![],
         }
@@ -138,6 +193,7 @@ impl Settings {
     pub fn sanitized(mut self) -> Self {
         if crate::output::OutputKind::from_id(&self.output).is_none() { self.output = "xbox360".into(); }
         self.tuning = self.tuning.sanitized();
+        self.rumble_strength = self.rumble_strength.min(100);
         let mut seen = std::collections::HashSet::new();
         self.profiles.retain_mut(|p| {
             let Some(exe) = normalize_exe(&p.exe) else { return false };
@@ -315,6 +371,56 @@ mod tests {
         assert_eq!(s.profiles[0].exe, "game.exe");
         assert!(s.profiles[0].enabled);
         assert!(s.keep_in_tray_when_active); // por defecto
+    }
+
+    #[test]
+    fn vibracion_por_defecto_y_saneada() {
+        let d = Settings::default();
+        assert!(d.rumble_enabled);
+        assert_eq!(d.rumble_strength, 100);
+        // un archivo antiguo sin los campos recibe los valores por defecto (activada, 100 %)
+        let (l, _) = Settings::load_from(&{
+            let p = tmpdir("rumble").join("s.json");
+            fs::write(&p, r#"{"output":"ds4"}"#).unwrap();
+            p
+        });
+        assert!(l.rumble_enabled && l.rumble_strength == 100);
+        let s = Settings { rumble_strength: 250, rumble_enabled: false, ..Default::default() }.sanitized();
+        assert_eq!((s.rumble_enabled, s.rumble_strength), (false, 100));
+    }
+
+    #[test]
+    fn turbo_y_shift_saneados() {
+        let mut t = Tuning::default();
+        assert_eq!((t.turbo_hz, t.turbo_mode, t.shift_button.clone()), (10, TurboMode::Hold, None));
+        t.turbo_hz = 0;
+        t.turbo_buttons = ["S", "ZZ", "NONE", "RT"].iter().map(|s| s.to_string()).collect();
+        t.shift_button = Some("NONE".into());
+        t.shift_remap = [("S", "N"), ("W", "ZZ"), ("E", "E")].iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+        let t = t.sanitized();
+        assert_eq!(t.turbo_hz, 1);
+        assert_eq!(t.turbo_buttons.iter().map(String::as_str).collect::<Vec<_>>(), vec!["RT", "S"]);
+        assert_eq!(t.shift_button, None);
+        assert_eq!(t.shift_remap.get("S").map(String::as_str), Some("N"));
+        assert_eq!(t.shift_remap.len(), 1);
+        let mut u = Tuning::default();
+        u.turbo_hz = 99;
+        u.shift_button = Some("LT".into());
+        let u = u.sanitized();
+        assert_eq!((u.turbo_hz, u.shift_button.as_deref()), (30, Some("LT")));
+    }
+
+    #[test]
+    fn tuning_antiguo_sin_turbo_ni_shift_se_lee() {
+        let t: Tuning = serde_json::from_str(r#"{"swap_ab":true,"remap":{"S":"N"}}"#).unwrap();
+        assert!(t.swap_ab && t.turbo_hz == 10 && t.shift_button.is_none() && t.turbo_buttons.is_empty());
+        // ida y vuelta con turbo y shift
+        let mut t = t;
+        t.turbo_mode = TurboMode::Toggle;
+        t.shift_button = Some("BACK".into());
+        t.turbo_buttons.insert("S".into());
+        let back: Tuning = serde_json::from_str(&serde_json::to_string(&t).unwrap()).unwrap();
+        assert_eq!(back, t);
     }
 
     #[test]

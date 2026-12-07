@@ -1,0 +1,150 @@
+# Cloakpad
+
+**Español** · [English](README.en.md)
+
+Cloakpad es una aplicación para Windows que hace que tu mando funcione bien en cualquier juego, sin que el
+juego lo vea duplicado.
+
+<p align="center">
+  <img src="docs/img/principal-nintendo.png" width="31%" alt="Pantalla principal con un mando de tipo Nintendo">
+  <img src="docs/img/principal-xbox.png" width="31%" alt="Pantalla principal con un mando de tipo Xbox">
+  <img src="docs/img/principal-playstation.png" width="31%" alt="Pantalla principal con un mando de tipo PlayStation">
+</p>
+
+> **Estado: versión 0.1.0, en desarrollo.** Probada de verdad solo con un mando Switch Pro en Windows 11.
+> Mira la [tabla de mandos](#mandos-soportados) antes de esperar que funcione con el tuyo.
+
+## Qué es y para quién
+
+Es para ti si usas un mando que muchos juegos de PC no entienden bien (por ejemplo un Switch Pro) o si ves
+el mando **doble** en un juego (aparece el real y uno emulado por Steam u otro programa y los controles se
+mezclan). También si quieres ajustar zonas muertas, intercambiar botones o tener ajustes distintos por juego
+sin tocar cada juego.
+
+## Cómo funciona, en tres frases
+
+1. Cloakpad **esconde tu mando real** del resto de programas (con HidHide), para que los juegos no puedan verlo.
+2. Cloakpad **crea un mando virtual** (con ViGEmBus), un Xbox 360 o un DualShock 4 a tu elección, que es el único
+   que los juegos ven.
+3. Mientras tanto Cloakpad lee tu mando real y le pasa al virtual lo que haces, aplicando tus ajustes
+   (zonas muertas, botones intercambiados…): tú juegas igual que siempre.
+
+## Capturas
+
+<p align="center">
+  <img src="docs/img/ajustes.png" width="48%" alt="Panel de ajustes">
+  <img src="docs/img/asistente.png" width="48%" alt="Asistente de primer uso">
+</p>
+
+La silueta del mando de la pantalla principal cambia según la familia (Nintendo, Xbox, PlayStation) con una
+animación de transición.
+
+## Requisitos
+
+* **Windows 10 u 11** (64 bits). Es el único sistema para el que se distribuye Cloakpad.
+* **[HidHide](https://github.com/nefarius/HidHide/releases/latest)**: oculta el mando real. Gratuito.
+* **[ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest)**: crea el mando virtual. Gratuito.
+* Un mando conectado **por cable USB** (Bluetooth no está soportado).
+* WebView2 (viene con Windows 11 y con las versiones actuales de Windows 10; el instalador lo descarga si falta).
+
+Al abrirla por primera vez, un asistente te lleva a instalar lo que falte.
+
+### Aviso sobre ViGEmBus
+
+**ViGEmBus está archivado y sin mantenimiento desde noviembre de 2023** (su autor lo retiró). Qué significa:
+
+* Las instalaciones existentes **siguen funcionando** y el driver sigue descargable desde su repositorio.
+* No recibirá correcciones. Si una futura versión de Windows lo rompiera, Cloakpad dejaría de poder crear el
+  mando virtual hasta que exista un sustituto. No hay plan B incluido hoy.
+* Es un driver de kernel firmado por terceros: instálalo solo desde la página oficial enlazada arriba.
+
+## Instalación
+
+No hay todavía una versión publicada: de momento se compila desde el código (ver
+[CONTRIBUTING.md](CONTRIBUTING.md)). Cuando exista, el instalador será un `.exe` que se instala **sin permisos de
+administrador**, solo para tu usuario. Como el instalador no está firmado con un certificado de pago,
+Windows SmartScreen avisará (ver [docs/RELEASE.md](docs/RELEASE.md)); comprueba el SHA256 publicado.
+
+## Mandos soportados
+
+| Mando | Estado | Notas |
+|---|---|---|
+| Nintendo Switch Pro (USB) | **Verificado** con mando real | Calibración automática del centro de los sticks |
+| DualShock 4 (USB) | Experimental, **sin probar con hardware real** | Escrito a partir de documentación del driver de Linux |
+| DualSense y DualSense Edge (USB) | Experimental, **sin probar con hardware real** | Igual |
+| Otros mandos HID genéricos | Experimental, **sin probar con hardware real** | Se interpretan por su descriptor HID; cruceta, sticks y botones 1–11 en el orden DirectInput habitual. Probado solo con informes sintéticos |
+| Joy-Con, adaptador GameCube, Switch 2, DualShock 3, Steam Controller / Steam Deck | **No soportados** | Protocolo propietario; se ignoran a propósito |
+| Mandos Xbox (XInput) | No soportados como entrada | Ya los entienden los juegos; no se detectan |
+
+Salida virtual: Xbox 360 (la entienden casi todos los juegos) o DualShock 4 (iconos de PlayStation).
+Un mando experimental se marca como tal en la propia aplicación. **Si pruebas uno, cuéntanos cómo fue**:
+[plantilla «Mando nuevo»](.github/ISSUE_TEMPLATE/mando_nuevo.yml).
+
+Otros sistemas: Linux tiene código portado pero **experimental y sin binarios** (nunca se ha ejecutado contra el
+kernel real); macOS **no está soportado**. Detalles en [docs/PLATAFORMAS.md](docs/PLATAFORMAS.md).
+
+## Funciones
+
+* Ocultar el mando real y emular un Xbox 360 o un DualShock 4 virtual.
+* Zona muerta, recorte exterior y curva de respuesta por stick; detector de drift; calibración del centro.
+* Intercambio rápido A↔B, X↔Y, sticks, gatillos↔hombros, y **remapeo completo** de botones.
+* **Perfiles por juego**: Cloak se activa solo mientras el juego está abierto, con su salida y ajustes propios.
+* Monitor en vivo de entradas, prueba sin juego (Dispositivos de juego de Windows) y **diagnóstico**
+  (drivers, programas en conflicto, si el mando real queda realmente oculto).
+* Exportar e importar la configuración como texto.
+* Iniciar con Windows, bandeja del sistema, instancia única.
+* Interfaz en 8 idiomas: es, en, pt-BR, fr, de, it, ja, zh-Hans.
+* **Restauración garantizada**: si Cloakpad se cierra mal, la próxima vez devuelve la visibilidad a tu mando.
+
+## Privacidad
+
+* **Sin telemetría, sin cuentas, sin actualizaciones automáticas.** Cloakpad no hace peticiones de red.
+* Verificado leyendo el código (no hay bibliotecas de red ni URL de servicios propios): lo único que existe es
+  abrir en **tu navegador** una de dos páginas de descarga (HidHide y ViGEmBus), con una lista cerrada de
+  direcciones, cuando pulsas «Descargar» en el asistente. Esa conexión la hace el navegador, no Cloakpad.
+* La ventana usa Microsoft WebView2 (componente de Windows); su comportamiento de red propio queda fuera del control de Cloakpad.
+* Los ajustes se guardan en local, en `%APPDATA%\cloakpad`.
+* Lo que sí hace, y es inherente a lo que es: lee tu mando, lista los procesos abiertos (para los perfiles por
+  juego) y modifica la lista de dispositivos ocultos de HidHide. Siempre lo restaura al desactivarse.
+
+## Resolución de problemas
+
+**Veo el mando doble en el juego.** Abre Ajustes → Experto → **Ejecutar diagnóstico**. Causas típicas: Steam
+Input activo (desactívalo para ese juego), otro programa de mandos en marcha (DS4Windows, reWASD, otro HidHide,
+algunos antivirus) o Cloak desactivado. El diagnóstico te dice cuál y a veces ofrece «Arreglar».
+
+**El juego no ve ningún mando.** Comprueba que Cloak está **activado**, que ViGEmBus está instalado y que el
+juego admite mandos XInput (Xbox 360) o PlayStation (según la salida elegida). En Ajustes → Experto,
+«Comprobar en Windows» abre *Dispositivos de juego* y debe mostrar el mando virtual. Algunos juegos solo leen
+el mando al arrancar: ábrelos después de activar Cloak.
+
+**Mi mando real no aparece en ningún sitio, ni siquiera en Windows.** Ajustes → General → **Restaurar mi
+mando ahora**. Si Cloakpad no puede abrirse: `cloakpad-cli hh-restore` (herramienta de línea de comandos del
+repositorio) o, a mano, desmarca tu mando en la pestaña *Devices* de HidHide Configuration Client y desactiva
+*Enable device hiding*.
+
+**Windows SmartScreen avisa al ejecutar el instalador.** Normal con instaladores sin certificado de firma;
+ver [docs/RELEASE.md](docs/RELEASE.md).
+
+## Cómo reportar un mando
+
+Usa la plantilla [«Mando nuevo»](.github/ISSUE_TEMPLATE/mando_nuevo.yml): pide modelo, VID:PID, cómo lo
+conectas, una captura del Monitor en vivo y del diagnóstico, y qué funciona y qué no. Es lo que más ayuda a
+pasar un mando de «experimental» a «verificado».
+
+## Contribuir
+
+[CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [Cómo traducir](crates/cloakpad-app/ui/I18N.md)
+
+## Licencia
+
+<!-- DECISIÓN PENDIENTE DEL DUEÑO: elegir licencia y crear el fichero LICENSE.
+     Opciones con pros y contras en docs/LICENCIA-OPCIONES.md. Mientras no exista LICENSE,
+     legalmente NADIE más puede usar, copiar ni modificar el código. -->
+
+> **[PENDIENTE] Este proyecto todavía no tiene licencia.** El dueño debe elegirla (ver
+> [docs/LICENCIA-OPCIONES.md](docs/LICENCIA-OPCIONES.md)) y añadir el fichero `LICENSE`. Hasta entonces, todos los
+> derechos reservados. La tipografía Inter incluida tiene su propia licencia (SIL OFL, `crates/cloakpad-app/ui/fonts/OFL.txt`).
+
+Cloakpad no está afiliado a Nintendo, Sony, Microsoft, Valve ni a los autores de HidHide y ViGEmBus; los
+nombres son marcas de sus propietarios y se usan solo para indicar compatibilidad.

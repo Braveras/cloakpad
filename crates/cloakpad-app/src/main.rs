@@ -77,6 +77,10 @@ struct Status {
     raw_left: [f32; 2],
     raw_right: [f32; 2],
     raw_pressed: Vec<&'static str>,
+    /// Capa Shift activa (botón Shift pulsado).
+    shift_active: bool,
+    /// El mando en uso admite vibración.
+    rumble_supported: bool,
     calib: Option<CalibDto>,
     /// Batería del mando físico; ausente si el modelo no la informa.
     battery: Option<cloakpad_core::pad::Battery>,
@@ -127,6 +131,8 @@ fn get_status(engine: State<Engine>) -> Status {
         raw_left,
         raw_right,
         raw_pressed,
+        shift_active: s.shift_active,
+        rumble_supported: s.rumble_supported,
         calib: s.calib.map(|c| CalibDto { id: c.id, state: c.state, text: c.text }),
         battery: s.battery,
         recovery: s.recovery.map(|r| RecoveryDto { ok: r.ok, text: r.text }),
@@ -217,8 +223,21 @@ fn set_option(key: String, on: bool, engine: State<Engine>) {
         "auto_enable_on_launch" => s.auto_enable_on_launch = on,
         "keep_in_tray_when_active" => s.keep_in_tray_when_active = on,
         "auto_center" => s.auto_center = on,
+        "rumble_enabled" => s.rumble_enabled = on,
         _ => {}
     });
+}
+
+/// Fuerza de la vibración devuelta al mando físico (0–100 %; el motor lo limita).
+#[tauri::command]
+fn set_rumble_strength(value: u8, engine: State<Engine>) {
+    engine.update(move |s| s.rumble_strength = value);
+}
+
+/// «Probar vibración»: vibra 0,4 s el mando físico. Devuelve el motivo si no se puede.
+#[tauri::command]
+async fn test_rumble(engine: State<'_, Engine>) -> Result<(), String> {
+    engine.test_rumble()
 }
 
 #[tauri::command]
@@ -455,7 +474,7 @@ fn main() {
         .manage(Engine::start())
         .invoke_handler(tauri::generate_handler![
             get_status, set_enabled, set_output, select_device, recalibrate, set_tuning, clear_profile_tuning, export_settings,
-            import_settings, set_option,
+            import_settings, set_option, set_rumble_strength, test_rumble,
             add_profile, remove_profile, set_profile_enabled, set_profile_output, list_apps, diagnose, fix,
             get_autostart, set_autostart, close_window, restore_now, dismiss_recovery, open_url, open_game_controllers, set_onboarded,
             set_language

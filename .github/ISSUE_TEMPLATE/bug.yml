@@ -1,0 +1,45 @@
+name: Error / bug
+description: Algo no funciona como debería. / Something is broken.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué ocurre
+      description: Qué esperabas y qué pasó en realidad. Si tu mando físico quedó oculto, dilo (¿funcionó «Restaurar»?).
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducirlo
+      placeholder: |
+        1. …
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de Cloakpad
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Versión de Windows
+      placeholder: "Windows 11 23H2"
+    validations:
+      required: true
+  - type: input
+    id: mando
+    attributes:
+      label: Mando y salida virtual
+      placeholder: "Switch Pro (057E:2009) → Xbox 360"
+  - type: textarea
+    id: diag
+    attributes:
+      label: Diagnóstico
+      description: Resultado de Ajustes → Experto → Ejecutar diagnóstico (captura o texto). Mensajes de error, capturas…

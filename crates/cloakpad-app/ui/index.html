@@ -261,6 +261,12 @@
   .remap td { padding: 4px 0; } .remap td:first-child { color: var(--muted); padding-right: 10px; white-space: nowrap; }
   .remap tr.mod td:first-child { color: var(--ink); font-weight: 600; }
   .remap select.sel { width: 100%; padding: 4px 8px; font-size: 12px; }
+  .shiftbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 13.5px; }
+  .shiftbar select.sel { min-width: 200px; max-width: 60%; }
+  .turbo { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); column-gap: 18px; margin-top: 6px; }
+  .turbo .row { padding: 5px 0; font-size: 12.5px; } .turbo .row > span { color: var(--muted); }
+  .turbo .row:has(:checked) > span { color: var(--ink); font-weight: 600; }
+  .chip.shift { color: var(--dim); } .chip.shift.on { color: #1b1300; background: #ffc65c; border-color: #ffc65c; font-weight: 600; }
   .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
   .chip { padding: 3px 8px; border-radius: 99px; font-size: 11px; border: 1px solid var(--line); color: var(--dim); background: rgba(255,255,255,.02); }
   .chip.raw { color: var(--ink); border-color: rgba(139,123,255,.6); background: rgba(139,123,255,.18); }
@@ -507,6 +513,14 @@
         <div class="sysmsg" id="sysmsg"></div>
       </section>
       <section>
+        <h3 data-i18n="rb.title">Vibración</h3>
+        <p data-i18n="rb.hint" class="hint">Cuando el juego hace vibrar el mando, Cloakpad se lo envía a tu mando físico. Funciona con la salida Xbox 360 y el Switch Pro.</p>
+        <label class="row"><span><span data-i18n="rb.on">Vibración en el mando</span><small data-i18n="rb.on.s">Reenvía la vibración del juego a tu mando físico</small></span><input type="checkbox" class="sw" id="s-rumble_enabled"></label>
+        <div class="range"><label for="rb-strength" data-i18n="rb.strength">Fuerza</label><input type="range" id="rb-strength" min="0" max="100" step="5"><output id="rb-strength-o">100%</output></div>
+        <div class="inline"><button data-i18n="rb.test" class="btn sm" id="rb-test">Probar vibración</button></div>
+        <div class="sysmsg" id="rbmsg" role="status" style="color:var(--muted)"></div>
+      </section>
+      <section>
         <h3 data-i18n="gen.restore">Restaurar</h3>
         <p data-i18n="gen.restore.hint" class="hint">Desoculta tu mando físico y limpia lo que Cloakpad cambió en HidHide.</p>
         <button data-i18n="gen.restore.btn" class="btn" id="restore">Restaurar mi mando ahora</button>
@@ -567,6 +581,23 @@
         <p data-i18n="bt.remap.hint" class="hint">Para cada botón de tu mando elige qué botón verán los juegos. Se aplica al final, después de los atajos de arriba.</p>
         <table class="remap" id="remap"></table>
         <button data-i18n="bt.remap.reset" class="btn sm" id="remap-reset" style="margin-top:10px">Restablecer remapeo</button>
+      </section>
+      <section>
+        <h3 data-i18n="bt.shift">Capa Shift</h3>
+        <p data-i18n="bt.shift.hint" class="hint">Elige un botón modificador: mientras lo mantengas pulsado no llega al juego y los demás botones usan la tabla «Con Shift pulsado».</p>
+        <div class="shiftbar"><label for="shift-btn" data-i18n="bt.shift.btn">Botón Shift</label><select class="sel" id="shift-btn"></select></div>
+        <div id="shift-box" hidden>
+          <h4 data-i18n="bt.shift.table" style="margin:10px 0 0;font-size:13px">Con Shift pulsado</h4>
+          <table class="remap" id="shift-remap"></table>
+          <button data-i18n="bt.shift.reset" class="btn sm" id="shift-reset" style="margin-top:10px">Restablecer la tabla con Shift</button>
+        </div>
+      </section>
+      <section>
+        <h3 data-i18n="bt.turbo">Turbo</h3>
+        <p data-i18n="bt.turbo.hint" class="hint">Los botones marcados se pulsan y sueltan solos mientras los mantienes (o hasta el siguiente toque, en modo «Alternar»). Actúa sobre el botón que ve el juego, después de reasignar.</p>
+        <div class="range"><label for="turbo-hz" data-i18n="bt.turbo.speed">Velocidad</label><input type="range" id="turbo-hz" min="1" max="30" step="1"><output id="turbo-hz-o">10 Hz</output></div>
+        <div class="shiftbar"><label for="turbo-mode" data-i18n="bt.turbo.mode">Modo</label><select class="sel" id="turbo-mode"></select></div>
+        <div class="turbo" id="turbo-list"></div>
       </section>
     </div>
 
@@ -688,8 +719,9 @@
   const fullname = (fam, b) => FACES.includes(b) ? t('btn.face', { name: FAM[fam][b], pos: t('pos.' + b) }) : bname(fam, b);
 
   const DT = { swap_ab: false, swap_xy: false, swap_sticks: false, swap_triggers_bumpers: false, deadzone_left: 0, deadzone_right: 0,
-    outer_left: 0, outer_right: 0, curve_left: 'linear', curve_right: 'linear', invert_lx: false, invert_ly: false, invert_rx: false, invert_ry: false, remap: {} };
-  const DEF_SETTINGS = { output: 'xbox360', auto_enable_on_launch: false, keep_in_tray_when_active: true, auto_center: true, tuning: DT, profiles: [] };
+    outer_left: 0, outer_right: 0, curve_left: 'linear', curve_right: 'linear', invert_lx: false, invert_ly: false, invert_rx: false, invert_ry: false, remap: {},
+    shift_button: null, shift_remap: {}, turbo_buttons: [], turbo_hz: 10, turbo_mode: 'hold' };
+  const DEF_SETTINGS = { output: 'xbox360', auto_enable_on_launch: false, keep_in_tray_when_active: true, auto_center: true, rumble_enabled: true, rumble_strength: 100, tuning: DT, profiles: [] };
 
   function tuningOf(st) {
     if (target) { const p = (st.profiles || []).find((x) => x.id === target); if (p && p.tuning) return Object.assign(clone(DT), clone(p.tuning)); }
@@ -843,7 +875,7 @@
   const setChecked = (id, v) => { const el = $(id); if (document.activeElement !== el) el.checked = !!v; };
   const TUNE_BOOL = ['swap_ab', 'swap_xy', 'swap_sticks', 'swap_triggers_bumpers'];
   for (const k of TUNE_BOOL) $('t-' + k).onchange = (e) => edit((t) => { t[k] = e.target.checked; });
-  for (const k of ['auto_enable_on_launch', 'keep_in_tray_when_active', 'auto_center']) $('s-' + k).onchange = (e) => call('set_option', { key: k, on: e.target.checked });
+  for (const k of ['auto_enable_on_launch', 'keep_in_tray_when_active', 'auto_center', 'rumble_enabled']) $('s-' + k).onchange = (e) => call('set_option', { key: k, on: e.target.checked });
   $('s-autostart').onchange = async (e) => {
     const el = e.target;
     msg($('sysmsg'), null);
@@ -900,35 +932,103 @@
       const cu = $('cu-' + k); if (document.activeElement !== cu) cu.value = t['curve_' + side];
       setChecked('ix-' + k, t['invert_' + k + 'x']); setChecked('iy-' + k, t['invert_' + k + 'y']);
     }
-    renderRemap(t);
+    renderRemap('remap', 'remap', t);
+    renderShift(t);
+    renderTurbo(t);
   }
 
-  // Remapeo: una fila por botón físico.
-  let remapKey = '';
-  function renderRemap(t) {
+  // Remapeo: una fila por botón físico. Sirve para la tabla normal (`remap`) y para la de Shift (`shift_remap`).
+  let remapKeys = {};
+  function renderRemap(id, field, t) {
     const inFam = last && last.input ? last.input.family : 'nintendo';
     const outFam = last ? last.output.family : 'xbox';
-    const key = JSON.stringify(t.remap) + inFam + outFam + I18N.lang;
-    if (key === remapKey) return;
-    remapKey = key;
-    const tb = $('remap');
+    const key = JSON.stringify(t[field]) + inFam + outFam + I18N.lang + t.shift_button;
+    if (key === remapKeys[id]) return;
+    remapKeys[id] = key;
+    const tb = $(id);
     tb.textContent = '';
     for (const b of ORDER) {
+      if (b === t.shift_button) continue; // el botón Shift nunca llega al juego: su fila no sirve
       const sel = h('select', { class: 'sel', 'aria-label': I18N.t('remap.aria', { name: fullname(inFam, b) }) });
       for (const d of ORDER) sel.append(h('option', { value: d }, fullname(outFam, d)));
       sel.append(h('option', { value: 'NONE' }, I18N.t('remap.none')));
-      const cur = t.remap[b] || b;
+      const cur = t[field][b] || b;
       sel.value = cur;
-      sel.onchange = () => edit((x) => { if (sel.value === b) delete x.remap[b]; else x.remap[b] = sel.value; });
+      sel.onchange = () => edit((x) => { if (sel.value === b) delete x[field][b]; else x[field][b] = sel.value; });
       tb.append(h('tr', { class: cur !== b ? 'mod' : '' }, h('td', {}, fullname(inFam, b)), h('td', {}, sel)));
     }
   }
   $('remap-reset').onclick = () => { if (confirm(t('bt.remap.confirm'))) edit((t) => { t.remap = {}; }); };
+  $('shift-reset').onclick = () => { if (confirm(t('bt.shift.confirm'))) edit((t) => { t.shift_remap = {}; }); };
+
+  // Capa Shift: selector del botón modificador y, si hay uno, la segunda tabla de reasignación.
+  let shiftKey = '';
+  function renderShift(t) {
+    const inFam = last && last.input ? last.input.family : 'nintendo';
+    const sel = $('shift-btn'), key = (t.shift_button || '') + inFam + I18N.lang;
+    if (key !== shiftKey) {
+      shiftKey = key;
+      sel.textContent = '';
+      sel.append(h('option', { value: '' }, I18N.t('bt.shift.none')));
+      for (const b of ORDER) sel.append(h('option', { value: b }, fullname(inFam, b)));
+    }
+    if (document.activeElement !== sel) sel.value = t.shift_button || '';
+    $('shift-box').hidden = !t.shift_button;
+    if (t.shift_button) renderRemap('shift-remap', 'shift_remap', t);
+  }
+  $('shift-btn').onchange = (e) => edit((t) => { t.shift_button = e.target.value || null; });
+
+  // Turbo: un interruptor por botón de SALIDA (el que ve el juego), velocidad y modo comunes.
+  let turboKey = '';
+  function renderTurbo(t) {
+    const outFam = last ? last.output.family : 'xbox';
+    const key = outFam + I18N.lang;
+    if (key !== turboKey) {
+      turboKey = key;
+      const box = $('turbo-list');
+      box.textContent = '';
+      for (const b of ORDER) {
+        const sw = h('input', { type: 'checkbox', class: 'sw', id: 'tb-' + b, 'aria-label': I18N.t('bt.turbo.aria', { name: fullname(outFam, b) }) });
+        sw.onchange = () => edit((x) => { const set = new Set(x.turbo_buttons); if (sw.checked) set.add(b); else set.delete(b); x.turbo_buttons = ORDER.filter((n) => set.has(n)); });
+        box.append(h('label', { class: 'row' }, h('span', {}, fullname(outFam, b)), sw));
+      }
+      const m = $('turbo-mode');
+      m.textContent = '';
+      m.append(h('option', { value: 'hold' }, I18N.t('bt.turbo.hold')), h('option', { value: 'toggle' }, I18N.t('bt.turbo.toggle')));
+    }
+    for (const b of ORDER) setChecked('tb-' + b, t.turbo_buttons.includes(b));
+    const hz = $('turbo-hz');
+    if (document.activeElement !== hz) hz.value = t.turbo_hz;
+    $('turbo-hz-o').textContent = I18N.t('hz.val', { n: hz.value });
+    const m = $('turbo-mode'); if (document.activeElement !== m) m.value = t.turbo_mode;
+  }
+  $('turbo-hz').oninput = (e) => { $('turbo-hz-o').textContent = I18N.t('hz.val', { n: e.target.value }); edit((t) => { t.turbo_hz = parseInt(e.target.value, 10); }); };
+  $('turbo-mode').onchange = (e) => edit((t) => { t.turbo_mode = e.target.value; });
+
+  // ── vibración de vuelta al mando físico ──
+  let rbUntil = 0;
+  const rbSay = (fn, kind) => { msg($('rbmsg'), fn); $('rbmsg').style.color = kind === 'error' ? 'var(--bad)' : 'var(--muted)'; rbUntil = Date.now() + 4000; };
+  function renderRumble(s, st) {
+    const el = $('rb-strength');
+    const v = st.rumble_strength == null ? 100 : st.rumble_strength;
+    if (document.activeElement !== el) el.value = v;
+    $('rb-strength-o').textContent = el.value + '%';
+    $('rb-test').disabled = !s.pad_connected || !s.rumble_supported;
+    if (Date.now() > rbUntil) {
+      const nosup = s.pad_connected && !s.rumble_supported;
+      msg($('rbmsg'), nosup ? () => t('rb.nosupport') : null); $('rbmsg').style.color = 'var(--muted)';
+    }
+  }
+  $('rb-strength').oninput = (e) => { $('rb-strength-o').textContent = e.target.value + '%'; call('set_rumble_strength', { value: parseInt(e.target.value, 10) }); };
+  $('rb-test').onclick = async () => {
+    try { await invoke('test_rumble'); rbSay(() => t('rb.testok')); }
+    catch (e) { const raw = String(e && e.message || e); rbSay(() => tm(raw), 'error'); }
+  };
 
   // Objetivo de edición (globales o un perfil).
   function renderTarget(st) {
     const profs = st.profiles || [];
-    if (target && !profs.some((p) => p.id === target)) { target = null; remapKey = ''; }
+    if (target && !profs.some((p) => p.id === target)) { target = null; remapKeys = {}; }
     const key = JSON.stringify(profs.map((p) => [p.id, p.name, !!p.tuning])) + '|' + target + I18N.lang;
     if (key === targetKey) return;
     targetKey = key;
@@ -941,8 +1041,8 @@
     $('tclear').hidden = !(p && p.tuning);
     $('thint').textContent = !p ? '' : t(p.tuning ? 'tb.own' : 'tb.shared');
   }
-  $('tsel').onchange = (e) => { target = e.target.value || null; local = null; remapKey = ''; targetKey = ''; if (last) { const st = last.settings || DEF_SETTINGS; renderTarget(st); syncTuning(st); } };
-  $('tclear').onclick = () => { call('clear_profile_tuning', { id: target }); remapKey = ''; local = null; };
+  $('tsel').onchange = (e) => { target = e.target.value || null; local = null; remapKeys = {}; targetKey = ''; if (last) { const st = last.settings || DEF_SETTINGS; renderTarget(st); syncTuning(st); } };
+  $('tclear').onclick = () => { call('clear_profile_tuning', { id: target }); remapKeys = {}; local = null; };
 
   // ── perfiles ──
   function renderProfiles(list) {
@@ -1018,7 +1118,7 @@
     const v = $('exp-tx').value.trim();
     if (!v) { msg($('expmsg'), () => t('ex.pastefirst')); return; }
     if (!confirm(t('ex.importconfirm'))) return;
-    try { const n = await invoke('import_settings', { json: v }); remapKey = ''; msg($('expmsg'), () => t('ex.imported', { n })); } catch (e) { msg($('expmsg'), () => tm(String(e))); }
+    try { const n = await invoke('import_settings', { json: v }); remapKeys = {}; msg($('expmsg'), () => t('ex.imported', { n })); } catch (e) { msg($('expmsg'), () => tm(String(e))); }
   };
 
   // ── calibración y medida de drift ──
@@ -1070,6 +1170,7 @@
     ro[k].textContent = 'x ' + raw[0].toFixed(3) + '  y ' + raw[1].toFixed(3) + '  |' + m.toFixed(1) + '%|';
   }
   const chips = {};
+  const shiftChip = h('span', { class: 'chip shift' }, ''); $('chips').append(shiftChip);
   for (const b of ORDER) { chips[b] = h('span', { class: 'chip' }, b); $('chips').append(chips[b]); }
   function frame() {
     requestAnimationFrame(frame);
@@ -1083,6 +1184,7 @@
       const raw = new Set(s.raw_pressed), fin = new Set(s.pressed);
       const inFam = s.input ? s.input.family : 'nintendo', outFam = s.output.family;
       for (const b of ORDER) { chips[b].className = 'chip' + (raw.has(b) ? ' raw' : '') + (fin.has(b) ? ' fin' : ''); chips[b].textContent = bname(inFam, b) + (outFam !== inFam && bname(outFam, b) !== bname(inFam, b) ? ' → ' + bname(outFam, b) : ''); }
+      shiftChip.className = 'chip shift' + (s.shift_active ? ' on' : ''); shiftChip.textContent = t(s.shift_active ? 'mon.shift.on' : 'mon.shift.off');
       const f = (v) => (v[0] >= 0 ? '+' : '') + v[0].toFixed(3) + ' ' + (v[1] >= 0 ? '+' : '') + v[1].toFixed(3);
       $('mon').textContent = t('mon.stick', { side: t('mon.l'), a: f(s.raw_left), b: f(s.left) }) + '\n' + t('mon.stick', { side: t('mon.r'), a: f(s.raw_right), b: f(s.right) }) + '\n' +
         t('mon.poll', { hz: Math.round(s.hz), ms: s.hz > 0 ? I18N.num(1000 / s.hz, 1) : '—', slot: s.xinput_slot != null ? t('node.xinput', { n: s.xinput_slot + 1 }) : t('mon.noslot') });
@@ -1124,7 +1226,7 @@
   function render(s) {
     last = s;
     const st = Object.assign({}, DEF_SETTINGS, s.settings || {});
-    s.raw_left = s.raw_left || [0, 0]; s.raw_right = s.raw_right || [0, 0]; s.raw_pressed = s.raw_pressed || [];
+    s.raw_left = s.raw_left || [0, 0]; s.raw_right = s.raw_right || [0, 0]; s.raw_pressed = s.raw_pressed || []; s.shift_active = !!s.shift_active; s.rumble_supported = !!s.rumble_supported;
     const inFam = window.__fam || (s.input ? s.input.family : 'nintendo'); // __fam: solo para capturas y demos
     const outFam = s.output.family;
     const next = !s.pad_connected ? 'nopad' : s.hidden ? 'cloak' : 'idle';
@@ -1169,7 +1271,8 @@
     setNode('n-game', s.virtual_connected, 's-game', t(s.virtual_connected ? 'node.seevirt' : 'node.seereal'));
     $('l1').classList.toggle('on', s.pad_connected); $('l2').classList.toggle('on', s.virtual_connected); $('l3').classList.toggle('on', s.virtual_connected);
 
-    for (const k of ['auto_enable_on_launch', 'keep_in_tray_when_active', 'auto_center']) setChecked('s-' + k, st[k]);
+    for (const k of ['auto_enable_on_launch', 'keep_in_tray_when_active', 'auto_center', 'rumble_enabled']) setChecked('s-' + k, st[k]);
+    renderRumble(s, st);
     renderProfiles(st.profiles);
     renderTarget(st);
     syncTuning(st);

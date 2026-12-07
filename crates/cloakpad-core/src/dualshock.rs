@@ -115,6 +115,9 @@ impl HidPad {
     /// Última batería leída (None hasta el primer informe que la traiga).
     pub fn battery(&self) -> Option<Battery> { self.battery.get() }
 
+    /// Informe de salida (vibración experimental, ver `rumble`).
+    pub fn write_report(&self, data: &[u8]) -> HidResult<()> { self.dev.write(data).map(|_| ()) }
+
     pub fn poll(&self) -> HidResult<Option<PadState>> {
         let mut r = [0u8; 96];
         let n = self.dev.read_timeout(&mut r, 100)?;

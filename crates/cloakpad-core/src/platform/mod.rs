@@ -13,7 +13,8 @@
 //! Contrato que cumple cada backend (mismas firmas; lo comprueba el compilador):
 //!
 //! * [`Hider`] / [`HideGuard`]: ocultar el mando físico a los demás procesos; al soltar el guard se restaura.
-//! * [`VirtualGamepad`] / [`VirtualPad`]: crear y actualizar el mando virtual (Xbox 360 / DualShock 4).
+//! * [`VirtualGamepad`] / [`VirtualPad`]: crear y actualizar el mando virtual (Xbox 360 / DualShock 4);
+//!   opcionalmente `vibration()` entrega la vibración que piden los juegos.
 //! * [`hider_ready`], [`virtual_check`]/[`virtual_ready`]: ¿están disponibles las dos piezas anteriores?
 //! * [`has_pending_backup`], [`restore`], [`restore_forced`]: recuperar lo que un cierre brusco dejó sin restaurar.
 //! * [`running_exes`], [`visible_apps`]: procesos para los perfiles por juego.
@@ -60,6 +61,11 @@ pub trait VirtualGamepad: Sized {
     /// Slot de XInput (solo Windows + Xbox 360).
     fn xinput_slot(&mut self) -> Option<u32>;
     fn unplug(&mut self);
+    /// Canal por el que llega la vibración que los juegos piden al mando virtual (motores grande y pequeño).
+    /// Se pide una vez tras `plug`; el canal se cierra al desconectar el mando. `None` = este backend o
+    /// esta salida no notifica vibración (Windows solo con la salida Xbox 360: `vigem-client` 0.1.4 no expone
+    /// las notificaciones del DualShock 4; Linux y el backend sin soporte, todavía no).
+    fn vibration(&mut self) -> Option<std::sync::mpsc::Receiver<crate::rumble::Vibration>> { None }
 }
 
 // Comprobación en compilación de que el backend activo cumple el contrato.
