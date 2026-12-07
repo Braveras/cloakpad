@@ -64,7 +64,7 @@ The command-line tool and MCP server (`cloakpad-cli`) ship in the portable zip a
 ## Highlights
 
 - 🎮 **Virtual Xbox 360 or DualShock 4** output, with your real pad hidden from every other program.
-- 🧭 **Per-game profiles** that switch on by themselves while the game runs, plus a **community profile library**.
+- 🧭 **Per-game profiles** that switch on by themselves while the game runs, plus a **community profile library** you can add to: **Share** any profile (preview first, then copy, save or open a prefilled GitHub issue; Cloakpad sends nothing) and import profiles others share.
 - 🎯 **Gyro aiming** (Switch Pro): real-world sensitivity, ratchet, hold-to-activate, flick stick, live preview. The advanced options (flick stick, ratchet, acceleration, units) were tested with synthetic input only, not yet in real games.
 - 🔧 Dead zones and curves, full **remapping**, **turbo**, **Shift layers**, quick swaps, drift detector.
 - 📳 **Rumble sent back** to your controller, battery level, USB and Bluetooth.

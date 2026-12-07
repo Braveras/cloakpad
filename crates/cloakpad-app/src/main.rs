@@ -583,7 +583,7 @@ fn main() {
             add_profile, remove_profile, set_profile_enabled, set_profile_output, set_profile_passthrough, list_apps, diagnose, fix,
             get_autostart, set_autostart, close_window, restore_now, dismiss_recovery, open_url, install_component, open_game_controllers, set_onboarded,
             set_language, feedback::feedback_state, feedback::feedback_prepare, feedback::open_logs_folder,
-            library::library_list, library::library_import, library::library_suggest, library::library_pref, library::share_profile,
+            library::library_list, library::library_import, library::library_suggest, library::library_pref, library::share_profile, library::share_preview, library::share_import,
             control::control_info, control::set_control_enabled
         ])
         .on_window_event(|window, event| {

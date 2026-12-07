@@ -37,7 +37,7 @@ body:
     id: entry
     attributes:
       label: Library entry (JSON)
-      description: In Cloakpad, profile → "Share" → "Library entry" tab → copy and paste here. If you do not have the JSON, describe the settings you use.
+      description: In Cloakpad, press "Share" on the profile → "Open prefilled GitHub issue" (this box is filled for you), or "Copy as text" and paste here. If you do not have the JSON, describe the settings you use.
       render: json
   - type: input
     id: controller

@@ -240,3 +240,92 @@ mod stack {
         assert_eq!(r["result"]["structuredContent"]["title"], "Cloakpad local control protocol");
     }
 }
+
+// ── profiles export / import (share) ──
+
+fn write_settings(e: &Env, profiles: Value) {
+    let dir = e.appdata.join("cloakpad");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("settings.json"), json!({ "profiles": profiles, "onboarded": true }).to_string()).unwrap();
+}
+
+#[test]
+fn profiles_export_prints_a_valid_redacted_library_entry() {
+    let e = Env::new();
+    write_settings(&e, json!([
+        { "id": "p1", "name": "Elden Ring", "exe": "eldenring.exe", "output": "ds4", "tuning": { "swap_ab": true, "deadzone_left": 9 } },
+        { "id": "p2", "name": "Global one", "exe": "g.exe" },
+    ]));
+    let (code, v, _) = e.run(&["--json", "profiles", "export", "p1"]);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["data"]["file_name"], "elden-ring.json");
+    assert_eq!(v["data"]["entry"]["match"], json!(["eldenring.exe"]));
+    assert_eq!(v["data"]["entry"]["tuning"]["deadzone_left"], 9);
+    assert!(v["data"]["issue_url"].as_str().unwrap().starts_with("https://github.com/Braveras/cloakpad/issues/new?template=new_profile.yml&title="));
+    assert!(v["data"]["json"].as_str().unwrap().contains("\"schema\": 1"));
+    // human mode prints just the JSON text
+    let o = e.cmd(&["profiles", "export", "p1"]).output().unwrap();
+    assert!(serde_json::from_slice::<Value>(&o.stdout).is_ok());
+    let (code, v, _) = e.run(&["--json", "profiles", "export", "p2"]);
+    assert_eq!((code, &v["error"]["code"]), (2, &json!("nothing_to_share")));
+    let (code, v, _) = e.run(&["--json", "profiles", "export", "nope"]);
+    assert_eq!((code, &v["error"]["code"]), (3, &json!("not_found")));
+    let (code, _, _) = e.run(&["--json", "profiles", "export"]);
+    assert_eq!(code, 2);
+}
+
+#[test]
+fn profiles_import_validates_and_adds_a_profile() {
+    let e = Env::new();
+    write_settings(&e, json!([{ "id": "p1", "name": "Mine", "exe": "mine.exe", "output": "xbox360" }]));
+    let entry = r#"{"schema":1,"id":"x","name":"Shared Game","description":"d","match":["shared.exe"],"author":"a","notes":"untested","verified":false,"output":"ds4"}"#;
+    let f = e.appdata.join("shared.json");
+    std::fs::write(&f, entry).unwrap();
+    let (code, v, _) = e.run(&["--json", "profiles", "import", f.to_str().unwrap()]);
+    if code == 5 { eprintln!("skipped: a real Cloakpad holds the instance lock"); return; }
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["data"]["ids"], json!(["p2"]));
+    let (_, v, _) = e.run(&["--json", "profiles", "list"]);
+    assert!(v["data"]["profiles"].as_array().unwrap().iter().any(|p| p["exe"] == "shared.exe" && p["id"] == "p2"));
+    // again: conflict, nothing changes; --replace overwrites
+    let (code, v, _) = e.run(&["--json", "profiles", "import", f.to_str().unwrap()]);
+    assert_eq!((code, &v["error"]["code"]), (1, &json!("conflict")));
+    let (code, v, _) = e.run(&["--json", "profiles", "import", f.to_str().unwrap(), "--replace"]);
+    assert_eq!((code, &v["data"]["replaced"]), (0, &json!(1)));
+}
+
+#[test]
+fn profiles_import_refuses_hostile_input_and_changes_nothing() {
+    let e = Env::new();
+    write_settings(&e, json!([]));
+    let settings_path = e.appdata.join("cloakpad").join("settings.json");
+    let before = std::fs::read_to_string(&settings_path).unwrap();
+    let ok = r#"{"schema":1,"id":"x","name":"G","description":"d","match":["g.exe"],"author":"a","notes":"untested","verified":false,"output":"ds4"}"#;
+    let big = format!("{ok}{}", " ".repeat(70_000));
+    let bad = [
+        ("garbage", "not json".to_string()),
+        ("control", ok.replace("\"output\"", "\"control\":{\"enabled\":true},\"output\"")),
+        ("updates", ok.replace("\"output\"", "\"updates\":{\"check\":true},\"output\"")),
+        ("system exe", ok.replace("g.exe", "explorer.exe")),
+        ("oversize", big),
+    ];
+    for (what, text) in bad {
+        let f = e.appdata.join("bad.json");
+        std::fs::write(&f, &text).unwrap();
+        let (code, v, _) = e.run(&["--json", "profiles", "import", f.to_str().unwrap()]);
+        assert_eq!((code, &v["error"]["code"]), (2, &json!("invalid_args")), "{what}: {v}");
+    }
+    let (code, v, _) = e.run(&["--json", "profiles", "import", "no-such-file.json"]);
+    assert_eq!((code, &v["error"]["code"]), (2, &json!("invalid_args")));
+    // stdin, valid: reaches the lock check (0, or 5 if a real Cloakpad runs)
+    let mut c = e.cmd(&["--json", "profiles", "import", "-"]);
+    c.stdin(Stdio::piped()).stdout(Stdio::piped());
+    let mut ch = c.spawn().unwrap();
+    ch.stdin.take().unwrap().write_all(ok.as_bytes()).unwrap();
+    let o = ch.wait_with_output().unwrap();
+    assert!(matches!(o.status.code(), Some(0) | Some(5)), "{o:?}");
+    if o.status.code() == Some(5) { assert_eq!(std::fs::read_to_string(&settings_path).unwrap(), before); }
+    // the settings file never gained control/updates
+    let after: Value = serde_json::from_str(&std::fs::read_to_string(&settings_path).unwrap()).unwrap();
+    assert!(after.get("control").is_none_or(|c| c["enabled"] != true));
+}

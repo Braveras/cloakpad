@@ -274,3 +274,8 @@ I18N.add('en', {
   'ex.direct.hint': 'For games that already use your controller\'s native gyroscope and vibration (Dolphin, Cemu…): while they are open, Cloak pauses and the game talks to your physical controller. Only needed if you keep Cloak always on; otherwise just don\'t enable it for that game.',
   'ex.direct.empty': 'First add the game in the Profiles tab.',
 });
+/* ── Share this profile (Rust messages; the rest of its texts are in share.js) ── */
+I18N.add('en', {
+  'm.shareInvalid': 'That doesn’t look like a valid shared profile: {1}',
+  'm.shareCant': 'That profile can’t be shared: {1}',
+});

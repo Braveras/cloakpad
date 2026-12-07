@@ -142,3 +142,22 @@ fn control_protocol_messages_validate() {
     assert_eq!(in_schema, control::COMMANDS);
     let _ = b.host();
 }
+
+#[test]
+fn shared_profile_export_validates_against_the_library_entry_and_profile_schemas() {
+    use cloakpad_core::{redact::Redactor, share};
+    let v = validator(&schema::library_entry_schema());
+    let mut t = Tuning::default();
+    t.deadzone_left = 10;
+    t.remap.insert("S".into(), "E".into());
+    for p in [
+        Profile { id: "p1".into(), name: "Elden Ring".into(), exe: "eldenring.exe".into(), tuning: Some(t.clone()), output: Some("ds4".into()), ..Default::default() },
+        Profile { id: "p2".into(), name: "Dolphin".into(), exe: "dolphin.exe".into(), passthrough: true, ..Default::default() },
+        Profile { id: "p3".into(), name: "Out only".into(), exe: "x.exe".into(), output: Some("xbox360".into()), ..Default::default() },
+    ] {
+        let shared = share::export(&p, &Redactor::default(), "0.1.0", "Windows 11").unwrap().unwrap();
+        assert_valid(&v, &serde_json::from_str::<Value>(&shared.json).unwrap(), &format!("export of {}", p.name));
+        // what the preview shows is what is parsed back
+        assert_eq!(library::parse_shared(&shared.json).unwrap(), shared.entry);
+    }
+}

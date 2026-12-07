@@ -12,6 +12,7 @@ pub const MAX_URL_LEN: usize = 7000;
 pub const TEMPLATES: &[(&str, &[&str])] = &[
     ("app_report.yml", &["what", "steps", "version", "os", "controller"]),
     ("new_controller.yml", &["model", "vidpid", "connection", "version", "output", "works", "diagnostics"]),
+    ("new_profile.yml", &["game", "process", "type", "entry", "controller", "notes", "version"]),
     ("bug.yml", &["what", "steps", "version", "os", "controller", "diagnostics"]),
 ];
 
@@ -44,6 +45,17 @@ pub fn new_issue_url(template: &str, title: &str, fields: &[(&str, &str)]) -> Op
         if pairs.len() <= 1 { return None; }
         pairs.pop();
     }
+}
+
+/// Like [`new_issue_url`] but nothing is clipped or dropped: values (and so a JSON document) arrive whole, or `None`
+/// if the URL would exceed [`MAX_URL_LEN`]. The caller falls back to a shorter form.
+pub fn new_issue_url_exact(template: &str, title: &str, fields: &[(&str, &str)]) -> Option<String> {
+    let allowed = TEMPLATES.iter().find(|(t, _)| *t == template)?.1;
+    let mut url = format!("{NEW_PREFIX}template={}&title={}", percent_encode(template), percent_encode(&clip(title, 120)));
+    for (k, v) in fields {
+        if allowed.contains(k) && !v.trim().is_empty() { url.push_str(&format!("&{k}={}", percent_encode(v.trim()))); }
+    }
+    (url.len() <= MAX_URL_LEN).then_some(url)
 }
 
 /// Is this a URL the UI may open? (`open_url` consults it in addition to its fixed list.)

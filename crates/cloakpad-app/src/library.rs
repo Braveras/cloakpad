@@ -4,6 +4,8 @@ use cloakpad_core::{
     engine::Engine,
     library::{self, Entry, ImportResult},
     procs,
+    redact::Redactor,
+    report, share,
 };
 use serde::Serialize;
 use tauri::State;
@@ -55,15 +57,19 @@ pub fn library_import(id: String, exes: Option<Vec<String>>, replace: bool, engi
     let entry = library::find(&id).ok_or_else(|| format!("There is no entry \"{id}\" in the library."))?;
     let mut probe = engine.snapshot().settings;
     let r = library::import_into(&mut probe, entry, exes.as_deref(), replace);
+    let dto = import_dto(r);
+    if dto.status == "done" {
+        let (e2, x2) = (entry.clone(), exes.clone());
+        // same operation on the real settings (the engine sanitizes and saves them)
+        engine.update(move |s| { library::import_into(s, &e2, x2.as_deref(), replace); });
+    }
+    Ok(dto)
+}
+
+fn import_dto(r: ImportResult) -> ImportDto {
     let mut dto = ImportDto { status: "done", ids: vec![], replaced: 0, conflicts: vec![], bad: None };
     match r {
-        ImportResult::Done { ids, replaced } => {
-            dto.ids = ids;
-            dto.replaced = replaced;
-            let (e2, x2) = (entry.clone(), exes.clone());
-            // same operation on the real settings (the engine sanitizes and saves them)
-            engine.update(move |s| { library::import_into(s, &e2, x2.as_deref(), replace); });
-        }
+        ImportResult::Done { ids, replaced } => { dto.ids = ids; dto.replaced = replaced; }
         ImportResult::Conflicts(c) => {
             dto.status = "conflicts";
             dto.conflicts = c.into_iter().map(|c| ConflictDto { exe: c.exe, profile_id: c.profile_id, profile_name: c.profile_name }).collect();
@@ -71,7 +77,7 @@ pub fn library_import(id: String, exes: Option<Vec<String>>, replace: bool, engi
         ImportResult::NeedsExe => dto.status = "needs_exe",
         ImportResult::BadExe(b) => { dto.status = "bad_exe"; dto.bad = Some(b); }
     }
-    Ok(dto)
+    dto
 }
 
 #[derive(Serialize)]
@@ -108,22 +114,58 @@ pub fn library_pref(ignore: Option<String>, suggestions: Option<bool>, engine: S
 
 #[derive(Serialize)]
 pub struct ShareDto {
-    /// Text compatible with "Import pasted" (same format as "Export"; note: that importer replaces
-    /// the profile list).
-    text: String,
-    /// Entry in the library format, to save as `profiles/<id>.json` and open a PR.
-    /// `None` if the profile has no settings of its own to share.
-    library_json: Option<String>,
-    file_name: Option<String>,
+    /// Library-format JSON: the exact text of "Copy as text" and "Save as file" and of the preview.
+    json: String,
+    file_name: String,
+    /// Prefilled `new_profile` issue (opened with `open_url`, which re-validates it).
+    issue_url: String,
+    /// `false`: the entry did not fit in the URL, so the UI copies `json` first and opens the form without it.
+    issue_has_entry: bool,
+    /// Form fields the URL carries (besides the JSON), for the preview.
+    issue_fields: Vec<(String, String)>,
 }
 
-/// "Share this profile": a single profile as exportable text and as a library entry.
+/// "Share this profile": one profile as a library entry with everything personal removed. `None` if the profile
+/// uses the global settings (nothing of its own to share). Nothing is sent: the UI previews, copies, saves or opens a URL.
 #[tauri::command]
-pub fn share_profile(id: String, engine: State<Engine>) -> Result<ShareDto, String> {
+pub fn share_profile(id: String, engine: State<Engine>) -> Result<Option<ShareDto>, String> {
     let s = engine.snapshot().settings;
     let p = s.profiles.into_iter().find(|p| p.id == id).ok_or("That profile does not exist.")?;
-    let text = serde_json::to_string_pretty(&super::Shareable { output: None, tuning: None, profiles: Some(vec![p.clone()]) }).map_err(|e| e.to_string())?;
-    let entry = library::entry_from_profile(&p);
-    let library_json = entry.as_ref().map(|e| serde_json::to_string_pretty(e)).transpose().map_err(|e| e.to_string())?;
-    Ok(ShareDto { text, library_json, file_name: entry.map(|e| format!("{}.json", e.id)) })
+    let red = Redactor::from_env();
+    let shared = share::export(&p, &red, env!("CARGO_PKG_VERSION"), &report::os_description())?;
+    Ok(shared.map(|x| ShareDto { json: x.json, file_name: x.file_name, issue_url: x.issue_url, issue_has_entry: x.issue_has_entry, issue_fields: x.issue_fields }))
+}
+
+#[derive(Serialize)]
+pub struct ImportPreview {
+    name: String,
+    description: String,
+    notes: String,
+    exes: Vec<String>,
+    output: Option<String>,
+    passthrough: bool,
+    custom_tuning: bool,
+    template: bool,
+}
+
+/// Validates a pasted or opened shared profile and says what it would add. Changes nothing.
+#[tauri::command]
+pub fn share_preview(text: String) -> Result<ImportPreview, String> {
+    let e = share::parse(&text)?;
+    Ok(ImportPreview {
+        template: e.is_template(), name: e.name, description: e.description, notes: e.notes, exes: e.exes,
+        output: e.output, passthrough: e.passthrough, custom_tuning: e.tuning.is_some(),
+    })
+}
+
+/// Adds a shared profile as a new profile (same statuses as `library_import`).
+#[tauri::command]
+pub fn share_import(text: String, exes: Option<Vec<String>>, replace: bool, engine: State<Engine>) -> Result<ImportDto, String> {
+    let mut probe = engine.snapshot().settings;
+    let r = share::import(&mut probe, &text, exes.as_deref(), replace)?;
+    let dto = import_dto(r);
+    if dto.status == "done" {
+        engine.update(move |s| { let _ = share::import(s, &text, exes.as_deref(), replace); });
+    }
+    Ok(dto)
 }
