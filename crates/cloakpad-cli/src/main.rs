@@ -1,5 +1,6 @@
 use cloakpad_core::{
     cloak, devices, diag,
+    control::backend::device_json,
     engine::Engine,
     lock::InstanceLock,
     output::OutputKind,
@@ -11,40 +12,77 @@ use cloakpad_core::pad::btn;
 #[cfg(windows)]
 use cloakpad_core::{dualshock, output::{self, VirtualPad}, platform::VirtualGamepad, switch};
 use hidapi::HidApi;
+mod client;
+mod cmds;
+mod daemon;
 mod gyro_analyze;
 mod gyro_log;
 mod gyro_wizard;
+mod local;
+mod mcp;
+mod out;
 mod pad_info;
+use out::exit;
+use serde_json::json;
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
 use std::time::{Duration, Instant};
 
-/// Cloakpad y la CLI modifican el estado del mando (HidHide / evdev): nunca a la vez. Devuelve el candado o sale.
+/// Cloakpad y la CLI modifican el estado del mando (HidHide / evdev): nunca a la vez. Devuelve el candado o sale
+/// con el codigo `exit::BUSY`.
 fn exclusive() -> InstanceLock {
     InstanceLock::acquire().unwrap_or_else(|| {
-        eprintln!("Cloakpad (la aplicación u otra CLI) ya está en ejecución. Ciérrala primero.");
-        std::process::exit(3)
+        std::process::exit(out::fail("busy", "Cloakpad (la aplicación u otra CLI) ya está en ejecución. Ciérrala primero.", exit::BUSY))
     })
 }
 
+/// Quita un indicador global (`--json`, `--yes`) de la lista de argumentos y dice si estaba.
+fn take_flag(args: &mut Vec<String>, names: &[&str]) -> bool {
+    let before = args.len();
+    args.retain(|a| !names.contains(&a.as_str()));
+    args.len() != before
+}
+
+const USAGE: &str = "Usage: cloakpad-cli [--json] [--yes] <command>
+  Queries (accept --json):  status | list | pad-info | diag | profiles list | library list | library search <text> [--verified] | library show <id>
+                            schema <settings|profile|library-entry|control> | hh-status | install-check <hidhide|vigem>
+  Actions:                  hh-restore | run [secs] [xbox360|ds4] | daemon [--simulate] [--seconds N] | ctl <command> [json-args] | mcp
+  Tools and tests:          read [secs] | imu [secs] | gyro-test [--auto] | gyro-analyze <data.csv> | selftest
+  Exit codes: 0 ok | 1 error | 2 usage | 3 not found / no controller | 4 access denied | 5 busy | 6 no running instance
+  --json prints one JSON line (ok:true with data, or ok:false with error); --yes (or no TTY) never prompts.";
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
     // Proceso de prueba del diagnóstico (copia del exe lanzada desde %TEMP%).
     if args.first().map(String::as_str) == Some("--probe-visible") {
         std::process::exit(diag::probe_main(args.get(1).map(String::as_str).unwrap_or("")));
     }
+    out::set_json(take_flag(&mut args, &["--json"]));
+    out::set_yes(take_flag(&mut args, &["--yes", "-y"]));
     let num: Option<u64> = args.get(1).and_then(|s| s.parse().ok());
     let kind = args.iter().find_map(|a| OutputKind::from_id(a)).unwrap_or(OutputKind::Xbox360);
     match args.first().map(String::as_str) {
         Some("install-check") => std::process::exit(install_check(args.get(1).map(String::as_str).unwrap_or(""))),
-        Some("hh-status") => hh_status(),
-        Some("hh-restore") => { let _lock = exclusive(); match cloak::restore() {
-            Ok(()) => println!("{} restaurado (o no había nada que restaurar).", platform::HIDER_NAME),
-            Err(e) => { eprintln!("Error: {e}"); std::process::exit(1) }
-        } }
-        Some("list") => list(),
+        Some("hh-status") => std::process::exit(hh_status()),
+        Some("hh-restore") => { let _lock = exclusive(); std::process::exit(match cloak::restore() {
+            Ok(()) => out::ok(json!({ "restored": true, "hider": platform::HIDER_NAME }), || format!("{} restaurado (o no había nada que restaurar).", platform::HIDER_NAME)),
+            Err(e) => out::fail("failed", &e.to_string(), exit::ERROR),
+        }) }
+        Some("list") => std::process::exit(list()),
+        Some("status") => std::process::exit(cmds::status()),
+        Some("diag") | Some("diagnose") => std::process::exit(cmds::diag()),
+        Some("profiles") => std::process::exit(cmds::profiles(&args[1..])),
+        Some("library") => std::process::exit(cmds::library(&args[1..])),
+        Some("schema") => std::process::exit(cmds::schema(&args[1..])),
+        Some("ctl") => std::process::exit(cmds::ctl(&args[1..])),
+        Some("daemon") => std::process::exit(daemon::run(&args[1..])),
+        Some("mcp") => std::process::exit(mcp::main()),
         Some("pad-info") => std::process::exit(pad_info::run(&args[1..])),
         Some("imu") => imu(num.unwrap_or(5)),
-        Some("gyro-test") => { let _lock = exclusive(); std::process::exit(gyro_wizard::run(&args[1..])) }
+        Some("gyro-test") => {
+            let _lock = exclusive();
+            // sin terminal (o con --yes / --json) nadie puede pulsar Intro: se fuerza el modo automático
+            if !out::interactive() && !args.iter().any(|a| a == "--auto") { args.push("--auto".into()); }
+            std::process::exit(gyro_wizard::run(&args[1..]))
+        }
         Some("gyro-analyze") => std::process::exit(gyro_analyze::run(&args[1..])),
         Some("run") => run(num, kind),
         Some("selftest") => {
@@ -52,44 +90,43 @@ fn main() {
             println!("{}", if ok { "SELFTEST OK" } else { "SELFTEST FALLO" });
             std::process::exit(if ok { 0 } else { 1 })
         }
+        Some("help") | Some("--help") | Some("-h") => { println!("{USAGE}"); }
         Some("read") | None => read_pad(num.unwrap_or(15)),
-        Some(other) => {
-            eprintln!("Comando desconocido: {other}\nUso: cloakpad-cli [list | pad-info [--probe] | read [s] | imu [s] | gyro-test [--auto] | gyro-analyze <datos.csv> | run [s] [xbox360|ds4] | selftest | hh-status | hh-restore | install-check <hidhide|vigem>]");
-            std::process::exit(2)
-        }
+        Some(other) => std::process::exit(out::fail("usage", &format!("Unknown command: {other}\n{USAGE}"), exit::USAGE)),
     }
 }
 
 /// Prueba de «Instalar por mí» SIN ejecutar nada: descarga el instalador oficial a una carpeta temporal,
 /// comprueba firma y hash, muestra el resultado y lo borra. (No existe forma de ejecutarlo desde aquí.)
 fn install_check(id: &str) -> i32 {
-    let Some(c) = cloakpad_core::install::Component::from_id(id) else { eprintln!("Uso: cloakpad-cli install-check <hidhide|vigem>"); return 2 };
-    match cloakpad_core::install::install(c, true, &|s| eprintln!("[{s}]")) {
-        Ok(o) => { println!("OK (simulación): {} {} firmado por «{}», SHA-256 {}; ya instalado y listo: {}", c.repo(), o.tag, o.signer, o.sha256, o.ready); 0 }
-        Err(e) => { eprintln!("ERROR {}: {}", e.code(), e.detail()); 1 }
+    let Some(c) = cloakpad_core::install::Component::from_id(id) else { return out::fail("usage", "Usage: cloakpad-cli install-check <hidhide|vigem>", exit::USAGE) };
+    match cloakpad_core::install::install(c, true, &|s| if !out::json_mode() { eprintln!("[{s}]") }) {
+        Ok(o) => out::ok(
+            json!({ "dry_run": true, "component": c.id(), "repo": c.repo(), "tag": o.tag, "signer": o.signer, "sha256": o.sha256, "already_installed_and_ready": o.ready }),
+            || format!("OK (simulación): {} {} firmado por «{}», SHA-256 {}; ya instalado y listo: {}", c.repo(), o.tag, o.signer, o.sha256, o.ready)),
+        Err(e) => out::fail(e.code(), &e.detail(), exit::ERROR),
     }
 }
 
-fn hh_status() {
+fn hh_status() -> i32 {
     match platform::status_report() {
-        Ok(t) => println!("{t}"),
-        Err(e) => { eprintln!("{e}"); std::process::exit(1) }
+        Ok(t) => out::ok(json!({ "report": t }), || t.clone()),
+        Err(e) => out::fail("failed", &e, exit::ERROR),
     }
 }
 
-fn list() {
-    let api = HidApi::new().expect("no se pudo iniciar hidapi");
-    let devs = devices::list(&api);
-    if devs.is_empty() { println!("Ningún mando reconocido."); }
-    for d in devs {
-        println!("{} ({:04X}:{:04X}, {}){}\n    id: {}", d.name, d.vid, d.pid, d.bus.id(), if d.model.verified() { "" } else { "  [experimental: sin verificar con hardware]" }, d.id);
-    }
+fn list() -> i32 {
+    let pads = match local::controllers() { Ok(p) => p, Err(e) => return out::fail("failed", &e, exit::ERROR) };
+    out::ok(json!({ "count": pads.len(), "controllers": pads.iter().map(device_json).collect::<Vec<_>>() }), || {
+        if pads.is_empty() { return "Ningún mando reconocido.".to_string(); }
+        pads.iter().map(|d| format!("{} ({:04X}:{:04X}, {}){}\n    id: {}", d.name, d.vid, d.pid, d.bus, if d.verified { "" } else { "  [experimental: sin verificar con hardware]" }, d.id)).collect::<Vec<_>>().join("\n")
+    })
 }
 
 fn read_pad(secs: u64) {
     let api = HidApi::new().expect("no se pudo iniciar hidapi");
     let devs = devices::list(&api);
-    let Some(info) = devs.first() else { eprintln!("Ningún mando reconocido."); std::process::exit(1) };
+    let Some(info) = devs.first() else { std::process::exit(out::fail("not_found", "Ningún mando reconocido.", exit::NOT_FOUND)) };
     let pad = devices::Input::open(&api, info, true).unwrap_or_else(|e| { eprintln!("Error abriendo el mando: {e}"); std::process::exit(1) });
     println!("Leyendo {} durante {secs}s...", info.name);
     let end = Instant::now() + Duration::from_secs(secs);
@@ -109,7 +146,7 @@ fn read_pad(secs: u64) {
 fn imu(secs: u64) {
     let api = HidApi::new().expect("no se pudo iniciar hidapi");
     let devs = devices::list(&api);
-    let Some(info) = devs.iter().find(|d| d.model.has_motion()) else { eprintln!("Ningún mando con IMU."); std::process::exit(1) };
+    let Some(info) = devs.iter().find(|d| d.model.has_motion()) else { std::process::exit(out::fail("not_found", "Ningún mando con IMU.", exit::NOT_FOUND)) };
     let devices::Input::Switch(mut pad) = devices::Input::open(&api, info, true).unwrap_or_else(|e| { eprintln!("Error abriendo el mando: {e}"); std::process::exit(1) }) else { std::process::exit(1) };
     let (cal, src) = pad.imu_cal();
     println!("Calibración IMU ({src:?}): {cal:?}");

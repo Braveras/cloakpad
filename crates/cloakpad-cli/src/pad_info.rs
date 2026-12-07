@@ -13,8 +13,38 @@ fn bus_label(b: Bus) -> &'static str {
     match b { Bus::Usb => "USB", Bus::Bluetooth => "Bluetooth", Bus::Unknown => "desconocido" }
 }
 
+/// `pad-info --json`: the same listing as machine-readable data (no probing).
+fn run_json(api: &HidApi) -> i32 {
+    use crate::out::{self, exit};
+    let mut list = Vec::new();
+    for d in api.device_list() {
+        let (vid, pid) = (d.vendor_id(), d.product_id());
+        let path = d.path().to_string_lossy().to_string();
+        let id = platform::instance_id_from_hid_path(&path);
+        let game = d.usage_page() == 0x01 && matches!(d.usage(), 0x04 | 0x05);
+        if !game && devices::model_for(vid, pid).is_none() && !devices::not_yet(vid, pid) { continue; }
+        let bus = devices::bus_of(d, id.as_deref().unwrap_or(""));
+        let model = match devices::model_for(vid, pid) {
+            Some(m) => serde_json::json!(m.id()),
+            None if devices::not_yet(vid, pid) => serde_json::json!("unsupported"),
+            None => serde_json::json!("generic"),
+        };
+        list.push(serde_json::json!({
+            "vid_pid": format!("{vid:04X}:{pid:04X}"), "product": d.product_string(), "bus": bus.id(), "usage_page": d.usage_page(), "usage": d.usage(),
+            "game_pad": game, "interface": d.interface_number(), "path": path, "instance_id": id,
+            "virtual": id.as_deref().is_some_and(platform::is_virtual), "model": model,
+        }));
+    }
+    out::ok(serde_json::json!({ "count": list.len(), "devices": list }), String::new);
+    exit::OK
+}
+
 pub fn run(args: &[String]) -> i32 {
     let probe = args.iter().any(|a| a == "--probe");
+    if crate::out::json_mode() {
+        if probe { return crate::out::fail("usage", "--probe is interactive diagnostics output and has no --json form", crate::out::exit::USAGE); }
+        return match HidApi::new() { Ok(a) => run_json(&a), Err(e) => crate::out::fail("failed", &format!("cannot start HID access: {e}"), crate::out::exit::ERROR) };
+    }
     let api = match HidApi::new() { Ok(a) => a, Err(e) => { eprintln!("No se pudo iniciar hidapi: {e}"); return 1 } };
     let mut shown = 0;
     for d in api.device_list() {

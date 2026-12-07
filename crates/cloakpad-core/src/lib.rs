@@ -3,6 +3,7 @@
 pub mod applog;
 pub mod autostart;
 pub mod cloak;
+pub mod control;
 pub mod devices;
 pub mod diag;
 pub mod dualshock;

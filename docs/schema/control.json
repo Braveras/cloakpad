@@ -1,0 +1,392 @@
+{
+  "$defs": {
+    "id": {
+      "description": "Echoed back in the response.",
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "request": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Current state of Cloak, controller and components.",
+          "properties": {
+            "args": {
+              "additionalProperties": false,
+              "maxProperties": 0,
+              "type": "object"
+            },
+            "cmd": {
+              "const": "status"
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "cmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Detected physical controllers.",
+          "properties": {
+            "args": {
+              "additionalProperties": false,
+              "maxProperties": 0,
+              "type": "object"
+            },
+            "cmd": {
+              "const": "list_pads"
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "cmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Turn Cloak on or off (same as the main button; restores the physical controller when turned off or when the process ends).",
+          "properties": {
+            "args": {
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            },
+            "cmd": {
+              "const": "set_enabled"
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "cmd",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Choose the virtual controller type.",
+          "properties": {
+            "args": {
+              "additionalProperties": false,
+              "properties": {
+                "output": {
+                  "enum": [
+                    "xbox360",
+                    "ds4"
+                  ]
+                }
+              },
+              "required": [
+                "output"
+              ],
+              "type": "object"
+            },
+            "cmd": {
+              "const": "set_output"
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "cmd",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Choose the input controller by id (from list_pads); null = automatic.",
+          "properties": {
+            "args": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "maxLength": 512,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "cmd": {
+              "const": "select_device"
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "cmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Per-game profiles configured by the user.",
+          "properties": {
+            "args": {
+              "additionalProperties": false,
+              "maxProperties": 0,
+              "type": "object"
+            },
+            "cmd": {
+              "const": "list_profiles"
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "cmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Search the built-in profile library.",
+          "properties": {
+            "args": {
+              "additionalProperties": false,
+              "properties": {
+                "limit": {
+                  "maximum": 50,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "query": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "verified_only": {
+                  "type": "boolean"
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "cmd": {
+              "const": "library_search"
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "cmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Add a library entry as a profile. Conflicts are reported, not overwritten, unless replace=true.",
+          "properties": {
+            "args": {
+              "additionalProperties": false,
+              "properties": {
+                "exes": {
+                  "items": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 12,
+                  "type": "array"
+                },
+                "id": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "replace": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "cmd": {
+              "const": "library_import"
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "cmd",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Run the diagnostics.",
+          "properties": {
+            "args": {
+              "additionalProperties": false,
+              "maxProperties": 0,
+              "type": "object"
+            },
+            "cmd": {
+              "const": "diagnose"
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "cmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Turn Cloak off and force the restoration of the hider settings so the physical controller is visible again.",
+          "properties": {
+            "args": {
+              "additionalProperties": false,
+              "maxProperties": 0,
+              "type": "object"
+            },
+            "cmd": {
+              "const": "restore_controller"
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "cmd"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Redacted support report as text (nothing is sent anywhere).",
+          "properties": {
+            "args": {
+              "additionalProperties": false,
+              "properties": {
+                "include_processes": {
+                  "type": "boolean"
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "cmd": {
+              "const": "create_report"
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "cmd"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "response": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "ok": {
+              "const": true
+            },
+            "result": {}
+          },
+          "required": [
+            "id",
+            "ok",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "error": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "enum": [
+                    "bad_request",
+                    "unknown_command",
+                    "invalid_args",
+                    "not_found",
+                    "failed",
+                    "too_large",
+                    "busy",
+                    "engine_crashed"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "type": "object"
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "ok": {
+              "const": false
+            }
+          },
+          "required": [
+            "id",
+            "ok",
+            "error"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "https://github.com/Braveras/cloakpad/schema/control.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "JSON Lines over the named pipe \\\\.\\pipe\\cloakpad-control-<user>: one JSON object per line, request in, response out. Messages are limited to 65536 bytes. Validate a request against #/$defs/request and a response against #/$defs/response.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/response"
+    }
+  ],
+  "title": "Cloakpad local control protocol"
+}

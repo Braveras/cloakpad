@@ -19,6 +19,7 @@ mod embedded {
     include!(concat!(env!("OUT_DIR"), "/library_files.rs"));
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
@@ -182,6 +183,27 @@ pub fn embedded_files() -> &'static [(&'static str, &'static str)] { embedded::F
 pub fn builtin() -> &'static [Entry] {
     static LIB: OnceLock<Vec<Entry>> = OnceLock::new();
     LIB.get_or_init(|| load_files(embedded_files()).0)
+}
+
+/// Case-insensitive search: every whitespace-separated token of `query` must appear in the entry's id, name,
+/// description, process names or tags. An empty query matches everything. At most `limit` results.
+pub fn search<'a>(entries: &'a [Entry], query: &str, verified_only: bool, limit: usize) -> Vec<&'a Entry> {
+    let tokens: Vec<String> = query.split_whitespace().map(|t| t.to_lowercase()).collect();
+    entries.iter()
+        .filter(|e| !verified_only || e.verified)
+        .filter(|e| {
+            let hay = format!("{} {} {} {} {}", e.id, e.name, e.description, e.exes.join(" "), e.tags.join(" ")).to_lowercase();
+            tokens.iter().all(|t| hay.contains(t.as_str()))
+        })
+        .take(limit)
+        .collect()
+}
+
+/// JSON view of an entry for machine consumers (the entry itself plus `template`).
+pub fn entry_json(e: &Entry) -> serde_json::Value {
+    let mut v = serde_json::to_value(e).unwrap_or(serde_json::Value::Null);
+    if let Some(o) = v.as_object_mut() { o.insert("template".into(), e.is_template().into()); }
+    v
 }
 
 pub fn find(id: &str) -> Option<&'static Entry> { builtin().iter().find(|e| e.id == id) }
