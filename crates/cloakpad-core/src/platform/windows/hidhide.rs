@@ -1,5 +1,5 @@
-//! Control del driver HidHide (Nefarius, MIT) vía IOCTL sobre \.\HidHide.
-//! Códigos según HidHide/Shared/HidHideIoctlContract.h.
+//! Control of the HidHide driver (Nefarius, MIT) via IOCTL on \.\HidHide.
+//! Codes per HidHide/Shared/HidHideIoctlContract.h.
 use std::io;
 use std::ptr::null_mut;
 use windows_sys::Win32::Foundation::{CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE};
@@ -53,13 +53,13 @@ impl HidHide {
         Ok(self.ioctl(code, &[], 1)?.first().copied().unwrap_or(0) != 0)
     }
 
-    /// Lee una lista MULTI_SZ: primero se pregunta el tamaño (salida vacía → tamaño requerido).
+    /// Reads a MULTI_SZ list: the size is queried first (empty output → required size).
     fn get_list(&self, code: u32) -> io::Result<Vec<String>> {
         let mut ret = 0u32;
         let ok = unsafe { DeviceIoControl(self.0, code, null_mut(), 0, null_mut(), 0, &mut ret, null_mut()) };
         if ret == 0 {
-            // Lista vacía (la consulta de tamaño acaba bien) o error real: no hay que confundirlos,
-            // porque una lectura fallida guardada como "vacía" borraría las listas del usuario al restaurar.
+            // Empty list (the size query succeeds) or a real error: they must not be mixed up,
+            // because a failed read saved as "empty" would wipe the user's lists on restore.
             if ok != 0 { return Ok(vec![]); }
             let e = io::Error::last_os_error();
             return match e.raw_os_error() { Some(122) | Some(234) => Ok(vec![]), _ => Err(e) };
@@ -74,7 +74,7 @@ impl HidHide {
     pub fn whitelist(&self) -> io::Result<Vec<String>> { self.get_list(GET_WHITELIST) }
     pub fn blacklist(&self) -> io::Result<Vec<String>> { self.get_list(GET_BLACKLIST) }
 
-    /// Oculta dispositivos solo mientras viva este proceso (no toca la configuración persistente).
+    /// Hides devices only while this process lives (does not touch the persistent configuration).
     pub fn add_session_blacklist(&self, instance_ids: &[String]) -> io::Result<()> {
         let mut buf: Vec<u8> = Vec::new();
         for id in instance_ids {
@@ -106,7 +106,7 @@ impl Drop for HidHide {
     fn drop(&mut self) { unsafe { CloseHandle(self.0) }; }
 }
 
-/// Convierte una ruta DOS (C:/...) en la ruta de dispositivo NT que usa la whitelist de HidHide.
+/// Converts a DOS path (C:/...) into the NT device path used by the HidHide whitelist.
 pub fn to_nt_path(dos_path: &str) -> Option<String> {
     use windows_sys::Win32::Storage::FileSystem::QueryDosDeviceW;
     let bs = '\u{5c}';

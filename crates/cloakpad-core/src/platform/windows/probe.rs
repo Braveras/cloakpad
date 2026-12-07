@@ -1,4 +1,4 @@
-//! Backend Windows: textos del diagnóstico, prueba de visibilidad y volcado de estado de HidHide.
+//! Windows backend: diagnostic texts, visibility test and HidHide state dump.
 use super::hidhide::HidHide;
 use crate::diag::{Check, Facts, Level, EXIT_HIDDEN, EXIT_VISIBLE};
 
@@ -6,7 +6,7 @@ fn c(level: Level, title: &str, detail: impl Into<String>) -> Check {
     Check { level, title: title.into(), detail: detail.into(), fix: None }
 }
 
-/// Estado de HidHide y ViGEmBus.
+/// State of HidHide and ViGEmBus.
 pub fn backend_checks(f: &Facts) -> Vec<Check> {
     let mut out = Vec::new();
     match f.hider_ok {
@@ -22,7 +22,7 @@ pub fn backend_checks(f: &Facts) -> Vec<Check> {
     out
 }
 
-/// Resultado de la prueba «¿ve un programa ajeno el mando físico?» ya traducido a comprobaciones.
+/// Result of the "does a foreign program see the physical controller?" test, already translated into checks.
 pub fn visibility_checks(vid: u16, pid: u16) -> Vec<Check> {
     vec![match probe_visible(vid, pid) {
         Ok(false) => c(Level::Ok, "Mando oculto", "Un programa cualquiera no ve el mando físico; solo el virtual."),
@@ -36,8 +36,8 @@ pub fn visibility_checks(vid: u16, pid: u16) -> Vec<Check> {
     }]
 }
 
-/// Lanza una copia de este ejecutable desde %TEMP% (su ruta NO está en la lista blanca de HidHide,
-/// así que se comporta como cualquier juego) y pregunta si ve el mando físico.
+/// Launches a copy of this executable from %TEMP% (its path is NOT in the HidHide whitelist,
+/// so it behaves like any game) and asks whether it sees the physical controller.
 pub fn probe_visible(vid: u16, pid: u16) -> Result<bool, String> {
     use std::os::windows::process::CommandExt;
     use std::time::{Duration, Instant};
@@ -72,15 +72,15 @@ pub fn probe_visible(vid: u16, pid: u16) -> Result<bool, String> {
             }
         }
     })();
-    let _ = std::fs::remove_file(&copy); // si el antivirus la retiene, se limpia en la siguiente
+    let _ = std::fs::remove_file(&copy); // if the antivirus holds it, it is cleaned up next time
     result
 }
 
-/// Volcado de las listas de HidHide (comando `hh-status` de la CLI).
+/// Dump of the HidHide lists (CLI `hh-status` command).
 pub fn status_report() -> Result<String, String> {
-    let hh = HidHide::open().map_err(|e| format!("No se pudo abrir HidHide: {e}"))?;
+    let hh = HidHide::open().map_err(|e| format!("Could not open HidHide: {e}"))?;
     Ok(format!(
-        "Cloak activo:      {:?}\nWhitelist inversa: {:?}\nWhitelist (apps con acceso): {:#?}\nBlacklist (dispositivos ocultos): {:#?}",
+        "Cloak active:      {:?}\nInverse whitelist: {:?}\nWhitelist (apps with access): {:#?}\nBlacklist (hidden devices): {:#?}",
         hh.is_active(), hh.is_whitelist_inverse(), hh.whitelist(), hh.blacklist()
     ))
 }

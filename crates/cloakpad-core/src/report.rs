@@ -1,11 +1,11 @@
-//! «Paquete de informe»: un texto que el usuario revisa en pantalla y, si quiere, copia y pega en una incidencia.
-//! Cloakpad NO lo envía a ningún sitio. Contiene: versión, Windows, mandos (VID:PID, conexión, modelo), un resumen de
-//! ajustes (sin nombres de proceso salvo que el usuario lo marque), el diagnóstico y las últimas líneas del registro.
-//! Todo el texto pasa por [`crate::redact::Redactor`] (usuario, equipo, rutas de usuario, correos).
+//! "Report bundle": a text the user reviews on screen and, if they want, copies and pastes into an issue.
+//! Cloakpad does NOT send it anywhere. It contains: version, Windows, controllers (VID:PID, connection, model), a
+//! settings summary (no process names unless the user ticks the box), the diagnostics and the last log lines.
+//! All the text goes through [`crate::redact::Redactor`] (user, computer, user paths, emails).
 use crate::{applog, diag::Check, redact::Redactor, settings::Settings};
 use std::fmt::Write;
 
-/// Un mando físico tal como se describe en el informe.
+/// A physical controller as described in the report.
 #[derive(Clone, Debug)]
 pub struct DeviceLine {
     pub name: String,
@@ -13,7 +13,7 @@ pub struct DeviceLine {
     pub pid: u16,
     /// "usb" | "bluetooth" | "unknown"
     pub bus: String,
-    /// Familia reconocida ("switch", "playstation", "generic"…), tal como la ve la interfaz.
+    /// Recognised family ("switch", "playstation", "generic"…), as the UI sees it.
     pub family: String,
     pub verified: bool,
     pub has_motion: bool,
@@ -23,7 +23,7 @@ pub struct ReportInput<'a> {
     pub version: &'a str,
     pub os: &'a str,
     pub devices: &'a [DeviceLine],
-    /// Mando en uso (VID:PID), si hay uno.
+    /// Controller in use (VID:PID), if any.
     pub in_use: Option<(u16, u16)>,
     pub settings: &'a Settings,
     pub cloak_on: bool,
@@ -33,143 +33,143 @@ pub struct ReportInput<'a> {
     pub diag: &'a [Check],
     pub log_tail: &'a [String],
     pub prev_crash: Option<&'a applog::PrevSession>,
-    /// El usuario marcó la casilla de incluir nombres de proceso/perfil.
+    /// The user ticked the box to include process/profile names.
     pub include_processes: bool,
 }
 
 pub fn bus_label(bus: &str) -> &'static str {
-    match bus { "usb" => "USB", "bluetooth" => "Bluetooth", _ => "desconocida" }
+    match bus { "usb" => "USB", "bluetooth" => "Bluetooth", _ => "unknown" }
 }
 
-fn yn(b: bool) -> &'static str { if b { "sí" } else { "no" } }
+fn yn(b: bool) -> &'static str { if b { "yes" } else { "no" } }
 
-/// Resumen de ajustes en líneas de texto. Sin nombres de proceso ni de perfil salvo `include_processes`.
+/// Settings summary as lines of text. No process or profile names unless `include_processes`.
 pub fn settings_summary(s: &Settings, include_processes: bool) -> String {
     let t = &s.tuning;
     let mut o = String::new();
-    let _ = writeln!(o, "Salida: {} · iniciar activo: {} · mantener en bandeja: {} · centrado automático: {}", s.output, yn(s.auto_enable_on_launch), yn(s.keep_in_tray_when_active), yn(s.auto_center));
-    let _ = writeln!(o, "Vibración: {} ({} %)", yn(s.rumble_enabled), s.rumble_strength);
+    let _ = writeln!(o, "Output: {} · start active: {} · keep in tray: {} · auto-centre: {}", s.output, yn(s.auto_enable_on_launch), yn(s.keep_in_tray_when_active), yn(s.auto_center));
+    let _ = writeln!(o, "Rumble: {} ({} %)", yn(s.rumble_enabled), s.rumble_strength);
     let _ = writeln!(
-        o, "Sticks: zona muerta {}/{} %, exterior {}/{} %, curvas {:?}/{:?}, cambiar sticks: {}",
+        o, "Sticks: deadzone {}/{} %, outer {}/{} %, curves {:?}/{:?}, swap sticks: {}",
         t.deadzone_left, t.deadzone_right, t.outer_left, t.outer_right, t.curve_left, t.curve_right, yn(t.swap_sticks)
     );
     let _ = writeln!(
-        o, "Botones: {} remapeos, {} en capa Shift, {} con turbo ({} Hz, {:?})",
+        o, "Buttons: {} remaps, {} on the Shift layer, {} with turbo ({} Hz, {:?})",
         t.remap.len(), t.shift_remap.len(), t.turbo_buttons.len(), t.turbo_hz, t.turbo_mode
     );
     let g = &t.gyro;
-    let _ = writeln!(o, "Giroscopio: {:?}, ejes {:?}, sensibilidad {}, zona muerta {}, suavizado {} %", g.mode, g.axes, g.sensitivity, g.deadzone, g.smoothing);
+    let _ = writeln!(o, "Gyroscope: {:?}, axes {:?}, sensitivity {}, deadzone {}, smoothing {} %", g.mode, g.axes, g.sensitivity, g.deadzone, g.smoothing);
     let passthrough = s.profiles.iter().filter(|p| p.passthrough).count();
     let enabled = s.profiles.iter().filter(|p| p.enabled).count();
-    let _ = writeln!(o, "Perfiles por juego: {} ({} activos, {} «mando directo»)", s.profiles.len(), enabled, passthrough);
+    let _ = writeln!(o, "Per-game profiles: {} ({} enabled, {} \"passthrough\")", s.profiles.len(), enabled, passthrough);
     if include_processes {
         for p in &s.profiles {
-            let _ = writeln!(o, "  - {} ({}) salida={} activo={} mando-directo={} ajustes-propios={}", p.name, p.exe, p.output.as_deref().unwrap_or("global"), yn(p.enabled), yn(p.passthrough), yn(p.tuning.is_some()));
+            let _ = writeln!(o, "  - {} ({}) output={} enabled={} passthrough={} own-tuning={}", p.name, p.exe, p.output.as_deref().unwrap_or("global"), yn(p.enabled), yn(p.passthrough), yn(p.tuning.is_some()));
         }
     } else if !s.profiles.is_empty() {
-        let _ = writeln!(o, "  (nombres de perfiles y procesos omitidos)");
+        let _ = writeln!(o, "  (profile and process names omitted)");
     }
     o
 }
 
 fn level_label(l: crate::diag::Level) -> &'static str {
     use crate::diag::Level::*;
-    match l { Ok => "OK", Info => "INFO", Warn => "AVISO", Error => "ERROR" }
+    match l { Ok => "OK", Info => "INFO", Warn => "WARN", Error => "ERROR" }
 }
 
-/// Descripción corta de lo que detecta la app sobre un mando (para la plantilla de compatibilidad).
+/// Short description of what the app detects about a controller (for the compatibility template).
 pub fn detection_summary(d: &DeviceLine) -> String {
     format!(
-        "Cloakpad lo reconoce como «{}» (familia {}), {}{}.",
-        d.name, d.family, if d.verified { "modelo verificado" } else { "modelo experimental o genérico" },
-        if d.has_motion { ", con giroscopio" } else { "" }
+        "Cloakpad recognises it as \"{}\" (family {}), {}{}.",
+        d.name, d.family, if d.verified { "verified model" } else { "experimental or generic model" },
+        if d.has_motion { ", with gyroscope" } else { "" }
     )
 }
 
-/// Informe de compatibilidad de un mando: texto de vista previa y campos para la plantilla `new_controller.yml`.
+/// Compatibility report for a controller: preview text and fields for the `new_controller.yml` template.
 pub struct Compat {
     pub preview: String,
     pub title: String,
-    /// (id de campo de la plantilla, valor), ya redactados.
+    /// (template field id, value), already redacted.
     pub fields: Vec<(&'static str, String)>,
 }
 
 pub fn compat(d: &DeviceLine, out_name: &str, version: &str, os: &str, red: &Redactor) -> Compat {
     let vidpid = format!("{:04X}:{:04X}", d.vid, d.pid);
-    // valores EXACTOS de las opciones del desplegable de la plantilla
+    // EXACT values of the template's dropdown options
     let conexion = match d.bus.as_str() { "usb" => Some("Direct USB cable"), "bluetooth" => Some("Bluetooth"), _ => None };
     let detect = detection_summary(d);
     let ver = format!("Cloakpad {version} · {os}");
     let mut preview = String::new();
-    let _ = writeln!(preview, "=== Informe de compatibilidad de mando ===");
-    let _ = writeln!(preview, "(Generado en tu equipo y NO enviado a ningún sitio. Se usará para rellenar la plantilla «New / tested controller» de GitHub.)
+    let _ = writeln!(preview, "=== Controller compatibility report ===");
+    let _ = writeln!(preview, "(Generated on your computer and NOT sent anywhere. It will be used to fill in the GitHub \"New / tested controller\" template.)
 ");
-    let _ = writeln!(preview, "Modelo del mando: {}
+    let _ = writeln!(preview, "Controller model: {}
 VID:PID: {vidpid}
-Conexión: {}
-Salida virtual: {out_name}
-Versión de Cloakpad y de Windows: {ver}
-Qué detecta Cloakpad: {detect}", d.name, conexion.unwrap_or("desconocida (indícala tú)"));
+Connection: {}
+Virtual output: {out_name}
+Cloakpad and Windows version: {ver}
+What Cloakpad detects: {detect}", d.name, conexion.unwrap_or("unknown (please state it)"));
     let _ = writeln!(preview, "
-En GitHub tendrás que completar: qué funciona y qué no, la captura del Monitor en vivo y la del diagnóstico.");
+On GitHub you will need to fill in: what works and what does not, the Live monitor screenshot and the diagnostics one.");
     let mut fields: Vec<(&'static str, String)> = vec![
         ("model", d.name.clone()),
         ("vidpid", vidpid),
         ("version", ver),
         ("output", out_name.to_string()),
-        ("works", format!("Lo que detecta Cloakpad: {detect}
+        ("works", format!("What Cloakpad detects: {detect}
 
-Funciona: …
-No funciona o está mal: …")),
+Works: …
+Does not work or is wrong: …")),
     ];
     if let Some(c) = conexion { fields.push(("connection", c.to_string())); }
-    Compat { preview: red.apply(&preview), title: red.apply(&format!("[Mando] {}", d.name)), fields: fields.into_iter().map(|(k, v)| (k, red.apply(&v))).collect() }
+    Compat { preview: red.apply(&preview), title: red.apply(&format!("[Controller] {}", d.name)), fields: fields.into_iter().map(|(k, v)| (k, red.apply(&v))).collect() }
 }
 
 pub fn build(i: &ReportInput, red: &Redactor) -> String {
     let mut o = String::new();
-    let _ = writeln!(o, "=== Informe de Cloakpad ===");
-    let _ = writeln!(o, "(Generado en tu equipo y NO enviado a ningún sitio. Revisa el texto antes de compartirlo.)\n");
-    let _ = writeln!(o, "Versión de Cloakpad: {}", i.version);
-    let _ = writeln!(o, "Sistema: {}", i.os);
-    let _ = writeln!(o, "Cloak activo: {} · {}: {} · mando virtual: {}", yn(i.cloak_on), crate::platform::HIDER_NAME, yn(i.hider_ok), yn(i.virtual_ok));
-    if !i.status_message.trim().is_empty() { let _ = writeln!(o, "Último mensaje de estado: {}", i.status_message.trim()); }
+    let _ = writeln!(o, "=== Cloakpad report ===");
+    let _ = writeln!(o, "(Generated on your computer and NOT sent anywhere. Review the text before sharing it.)\n");
+    let _ = writeln!(o, "Cloakpad version: {}", i.version);
+    let _ = writeln!(o, "System: {}", i.os);
+    let _ = writeln!(o, "Cloak active: {} · {}: {} · virtual controller: {}", yn(i.cloak_on), crate::platform::HIDER_NAME, yn(i.hider_ok), yn(i.virtual_ok));
+    if !i.status_message.trim().is_empty() { let _ = writeln!(o, "Last status message: {}", i.status_message.trim()); }
 
-    let _ = writeln!(o, "\n--- Mandos detectados ({}) ---", i.devices.len());
-    if i.devices.is_empty() { let _ = writeln!(o, "(ninguno)"); }
+    let _ = writeln!(o, "\n--- Detected controllers ({}) ---", i.devices.len());
+    if i.devices.is_empty() { let _ = writeln!(o, "(none)"); }
     for d in i.devices {
-        let use_ = if i.in_use == Some((d.vid, d.pid)) { " [en uso]" } else { "" };
-        let _ = writeln!(o, "- {:04X}:{:04X} · {} · conexión {} · {}{}", d.vid, d.pid, d.name, bus_label(&d.bus), if d.verified { "verificado" } else { "experimental" }, use_);
+        let use_ = if i.in_use == Some((d.vid, d.pid)) { " [in use]" } else { "" };
+        let _ = writeln!(o, "- {:04X}:{:04X} · {} · connection {} · {}{}", d.vid, d.pid, d.name, bus_label(&d.bus), if d.verified { "verified" } else { "experimental" }, use_);
     }
 
-    let _ = writeln!(o, "\n--- Ajustes (resumen) ---\n{}", settings_summary(i.settings, i.include_processes).trim_end());
+    let _ = writeln!(o, "\n--- Settings (summary) ---\n{}", settings_summary(i.settings, i.include_processes).trim_end());
 
-    let _ = writeln!(o, "\n--- Diagnóstico ---");
-    if i.diag.is_empty() { let _ = writeln!(o, "(no ejecutado)"); }
+    let _ = writeln!(o, "\n--- Diagnostics ---");
+    if i.diag.is_empty() { let _ = writeln!(o, "(not run)"); }
     for c in i.diag { let _ = writeln!(o, "[{}] {}: {}", level_label(c.level), c.title, c.detail); }
 
     if let Some(p) = i.prev_crash {
-        let _ = writeln!(o, "\n--- Cierre inesperado de la sesión anterior ---");
+        let _ = writeln!(o, "\n--- Unexpected close of the previous session ---");
         match (&p.crash_file, &p.crash_text) {
-            (Some(f), Some(t)) => { let _ = writeln!(o, "Informe {f}:\n{}", t.trim_end()); }
-            _ => { let _ = writeln!(o, "La sesión anterior terminó sin cerrarse con normalidad (sin informe de pánico)."); }
+            (Some(f), Some(t)) => { let _ = writeln!(o, "Report {f}:\n{}", t.trim_end()); }
+            _ => { let _ = writeln!(o, "The previous session did not end normally (no panic report)."); }
         }
     }
 
-    let _ = writeln!(o, "\n--- Registro (últimas {} líneas) ---", i.log_tail.len());
-    if i.log_tail.is_empty() { let _ = writeln!(o, "(vacío)"); }
+    let _ = writeln!(o, "\n--- Log (last {} lines) ---", i.log_tail.len());
+    if i.log_tail.is_empty() { let _ = writeln!(o, "(empty)"); }
     for l in i.log_tail { let _ = writeln!(o, "{l}"); }
 
-    // Orden importante: primero las marcas de proceso (según la casilla), luego la redacción de datos personales.
+    // Order matters: first the process tags (according to the checkbox), then the redaction of personal data.
     red.apply(&applog::strip_proc_tags(&o, i.include_processes))
 }
 
-// ───────────────────────── sistema operativo ─────────────────────────
+// ───────────────────────── operating system ─────────────────────────
 
-/// Descripción del sistema operativo («Windows 11 Pro N 24H2 (build 26100.1234)»).
+/// Operating system description ("Windows 11 Pro N 24H2 (build 26100.1234)").
 pub fn os_description() -> String {
     #[cfg(windows)]
-    { windows_os().unwrap_or_else(|| "Windows (versión desconocida)".into()) }
+    { windows_os().unwrap_or_else(|| "Windows (unknown version)".into()) }
     #[cfg(not(windows))]
     {
         let pretty = std::fs::read_to_string("/etc/os-release").ok().and_then(|t| {
@@ -203,7 +203,7 @@ fn windows_os() -> Option<String> {
         let (product, display, build) = (s("ProductName"), s("DisplayVersion"), s("CurrentBuild"));
         RegCloseKey(h);
         let build_n: u32 = build.as_deref().and_then(|b| b.parse().ok()).unwrap_or(0);
-        // ProductName sigue diciendo «Windows 10» en Windows 11: se corrige por el número de compilación
+        // ProductName still says "Windows 10" on Windows 11: corrected using the build number
         let mut name = product.unwrap_or_else(|| "Windows".into());
         if build_n >= 22000 { name = name.replacen("Windows 10", "Windows 11", 1); }
         let mut out = name;
@@ -231,43 +231,43 @@ mod tests {
         }
     }
 
-    fn settings_con_perfil() -> Settings {
+    fn settings_with_profile() -> Settings {
         let mut s = Settings::default();
-        s.profiles.push(crate::settings::Profile { id: "p1".into(), name: "Mi juego secreto".into(), exe: "secreto.exe".into(), ..Default::default() });
+        s.profiles.push(crate::settings::Profile { id: "p1".into(), name: "My secret game".into(), exe: "secret.exe".into(), ..Default::default() });
         s
     }
 
     #[test]
-    fn el_informe_no_trae_procesos_salvo_casilla() {
-        let s = settings_con_perfil();
-        let log = vec![format!("2026-12-07 10:00:00.000Z INFO  Perfil {} activo", applog::proc_tag("secreto.exe"))];
+    fn report_has_no_processes_unless_ticked() {
+        let s = settings_with_profile();
+        let log = vec![format!("2026-12-07 10:00:00.000Z INFO  Profile {} active", applog::proc_tag("secret.exe"))];
         let red = Redactor::default();
         let sin = build(&input(&s, &[dev()], &[], &log, false), &red);
-        assert!(!sin.contains("secreto") && !sin.contains("Mi juego"), "{sin}");
-        assert!(sin.contains("<proceso omitido>") && sin.contains("omitidos"));
+        assert!(!sin.contains("secret") && !sin.contains("My game"), "{sin}");
+        assert!(sin.contains("<process omitted>") && sin.contains("omitted"));
         let con = build(&input(&s, &[dev()], &[], &log, true), &red);
-        assert!(con.contains("secreto.exe") && con.contains("Mi juego secreto"));
+        assert!(con.contains("secret.exe") && con.contains("My secret game"));
         assert!(!con.contains("[[proc:"));
     }
 
     #[test]
-    fn el_informe_trae_lo_pedido_y_redacta() {
+    fn report_has_what_was_asked_and_redacts() {
         let s = Settings::default();
-        let diag = vec![Check { level: Level::Warn, title: "Steam abierto".into(), detail: r"mira C:\Users\Ana\x o ana@correo.es en MIPC".into(), fix: None }];
-        let log = vec!["linea 1".to_string()];
+        let diag = vec![Check { level: Level::Warn, title: "Steam open".into(), detail: r"look at C:\Users\Ana\x or ana@correo.es on MIPC".into(), fix: None }];
+        let log = vec!["line 1".to_string()];
         let red = Redactor { user: Some("Ana".into()), computer: Some("MIPC".into()), home_dirs: vec![r"C:\Users\Ana".into()] };
         let r = build(&input(&s, &[dev()], &diag, &log, false), &red);
-        for want in ["0.1.0", "Windows 11 Pro", "054C:0CE6", "USB", "DualSense", "[en uso]", "[AVISO] Steam abierto", "linea 1", "Salida: xbox360"] {
-            assert!(r.contains(want), "falta «{want}»\n{r}");
+        for want in ["0.1.0", "Windows 11 Pro", "054C:0CE6", "USB", "DualSense", "[in use]", "[WARN] Steam open", "line 1", "Output: xbox360"] {
+            assert!(r.contains(want), "missing \"{want}\"\n{r}");
         }
-        for bad in ["Ana", "MIPC", "correo.es"] { assert!(!r.contains(bad), "quedó «{bad}»\n{r}"); }
-        assert!(r.contains("%USERPROFILE%") && r.contains("<correo>") && r.contains("<equipo>"));
+        for bad in ["Ana", "MIPC", "correo.es"] { assert!(!r.contains(bad), "left over \"{bad}\"\n{r}"); }
+        assert!(r.contains("%USERPROFILE%") && r.contains("<email>") && r.contains("<computer>"));
     }
 
     #[test]
-    fn cierre_inesperado_en_el_informe() {
+    fn unexpected_close_in_the_report() {
         let s = Settings::default();
-        let p = applog::PrevSession { kind: applog::PrevKind::Panic, crash_file: Some("crash-1.txt".into()), crash_text: Some("Mensaje: boom en C:\\Users\\Zed\\a.rs".into()) };
+        let p = applog::PrevSession { kind: applog::PrevKind::Panic, crash_file: Some("crash-1.txt".into()), crash_text: Some("Message: boom at C:\\Users\\Zed\\a.rs".into()) };
         let mut i = input(&s, &[], &[], &[], false);
         i.prev_crash = Some(&p);
         let r = build(&i, &Redactor { home_dirs: vec![r"C:\Users\Zed".into()], ..Default::default() });
@@ -275,20 +275,20 @@ mod tests {
     }
 
     #[test]
-    fn deteccion_para_la_plantilla_de_mando() {
+    fn detection_for_the_controller_template() {
         let t = detection_summary(&dev());
-        assert!(t.contains("DualSense") && t.contains("verificado"));
+        assert!(t.contains("DualSense") && t.contains("verified"));
         let mut g = dev(); g.verified = false; g.has_motion = true;
-        assert!(detection_summary(&g).contains("experimental") && detection_summary(&g).contains("giroscopio"));
+        assert!(detection_summary(&g).contains("experimental") && detection_summary(&g).contains("gyroscope"));
     }
 
     #[test]
-    fn plantilla_de_compatibilidad() {
+    fn compatibility_template() {
         let c = compat(&dev(), "Xbox 360", "0.1.0", "Windows 11 Pro", &Redactor::default());
         let f: Vec<(&str, &str)> = c.fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
         let get = |k: &str| f.iter().find(|(n, _)| *n == k).map(|(_, v)| *v);
         assert_eq!(get("vidpid"), Some("054C:0CE6"));
-        assert_eq!(get("connection"), Some("Direct USB cable")); // texto exacto de la opción de new_controller.yml
+        assert_eq!(get("connection"), Some("Direct USB cable")); // exact text of the new_controller.yml option
         assert_eq!(get("output"), Some("Xbox 360"));
         assert_eq!(get("model"), Some("DualSense"));
         assert!(get("version").unwrap().contains("Windows 11 Pro") && get("works").unwrap().contains("DualSense"));
@@ -302,7 +302,7 @@ mod tests {
     }
 
     #[test]
-    fn descripcion_del_sistema() {
+    fn system_description() {
         assert!(!os_description().trim().is_empty());
     }
 }

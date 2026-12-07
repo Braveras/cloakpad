@@ -1,93 +1,93 @@
-//! Giroscopio como entrada de apuntado: lógica pura (sin relojes ni E/S) que convierte el movimiento del
-//! mando (`pad::Motion`) en un empujón al stick derecho o en movimiento de ratón.
+//! Gyroscope as an aiming input: pure logic (no clocks or I/O) that turns the controller's motion
+//! (`pad::Motion`) into a push on the right stick or into mouse movement.
 //!
-//! El tiempo entra como parámetro (`now_ms`) y el estado mínimo (filtros, resto de píxeles, flick stick) vive en
-//! [`GyroState`], propiedad de `tuning::TuningState`, así que es determinista y se prueba con muestras sintéticas.
+//! Time comes in as a parameter (`now_ms`) and the minimal state (filters, pixel remainder, flick stick) lives in
+//! [`GyroState`], owned by `tuning::TuningState`, so it is deterministic and tested with synthetic samples.
 //!
-//! Convención de ejes de mirada (se reduce todo a dos velocidades en °/s):
-//! * `h` > 0 = mirar a la derecha, `v` > 0 = mirar arriba.
-//! * «Girar el mando» (`GyroAxes::Turn`): `h = -gz` (girar el mando a la izquierda, giro antihorario visto
-//!   desde arriba, es +z) y `v = +gx` (subir el morro es +x).
-//! * «Inclinar» (`GyroAxes::Tilt`): `h = +gy` (inclinar a la derecha, hundir el lado derecho, es +y) y `v = +gx`.
-//!   Ejes del mando: x derecha, y delante, z arriba (ver `pad::Motion`); verificado con un Switch Pro real.
+//! Look-axis convention (everything is reduced to two speeds in deg/s):
+//! * `h` > 0 = look right, `v` > 0 = look up.
+//! * "Turn the controller" (`GyroAxes::Turn`): `h = -gz` (turning the controller left, counter-clockwise seen
+//!   from above, is +z) and `v = +gx` (raising the nose is +x).
+//! * "Tilt" (`GyroAxes::Tilt`): `h = +gy` (tilting right, sinking the right side, is +y) and `v = +gx`.
+//!   Controller axes: x right, y forward, z up (see `pad::Motion`); verified with a real Switch Pro.
 //!
-//! # Unidades (`GyroUnits`)
-//! Todo se reduce a tres números ([`Scale`]): `ratio` (grados del juego por grado de muñeca), `stick_dps` (°/s de
-//! cámara con el stick al tope) y `px_per_deg` (píxeles de ratón por grado de cámara).
-//! * `Legacy`: `ratio = sensitivity`, 100 °/s y 4 px/° (idéntico a las versiones anteriores).
-//! * `Turn`: `ratio = 360 / turn_deg` («vuelta completa del juego = `turn_deg` grados de muñeca»); `stick_dps` y
-//!   `px_per_deg = mouse_px_360 / 360` los da el usuario porque dependen del juego.
-//! * `Real`: `ratio = real_world · sensitivity` (calibración «real world» + múltiplos).
+//! # Units (`GyroUnits`)
+//! Everything is reduced to three numbers ([`Scale`]): `ratio` (game degrees per wrist degree), `stick_dps` (camera deg/s with
+//! the stick fully deflected) and `px_per_deg` (mouse pixels per camera degree).
+//! * `Legacy`: `ratio = sensitivity`, 100 deg/s and 4 px/deg (identical to earlier versions).
+//! * `Turn`: `ratio = 360 / turn_deg` ("full game turn = `turn_deg` degrees of wrist"); `stick_dps` and
+//!   `px_per_deg = mouse_px_360 / 360` are supplied by the user because they depend on the game.
+//! * `Real`: `ratio = real_world · sensitivity` ("real world" calibration + multiples).
 //!
-//! # Pipeline del giro
-//! ejes + inversiones → zona muerta radial (°/s) → suavizado exponencial (antiguo) → suavizado por ventana corta
-//! con anulación por velocidad → aceleración → `ratio` → salida (stick con tope radial, o píxeles).
-//! Se pausa (y se reinician los filtros) con la puerta del botón cerrada o con el ratchet pulsado.
+//! # Gyro pipeline
+//! axes + inversions → radial dead zone (deg/s) → exponential smoothing (legacy) → short-window smoothing
+//! with speed override → acceleration → `ratio` → output (stick with radial cap, or pixels).
+//! It pauses (and the filters reset) when the button gate is closed or the ratchet is pressed.
 //!
-//! # Flick stick (diseño)
-//! Con `flick` activo el stick derecho FÍSICO deja de ser un stick de cámara (se consume) y pasa a fijar una dirección:
-//! 1. Al cruzar `flick_threshold` se mide el ángulo `θ = atan2(x, y)` (0 = delante, + = derecha, −180..180°) y se
-//!    programa un giro horizontal de `θ` grados de cámara con la curva suave `smoothstep` durante `flick_time_ms`.
-//! 2. Mientras se mantiene, los cambios de ángulo del stick giran la vista (con suavizado `flick_smooth_ms`), y el
-//!    giroscopio sigue actuando con normalidad (la muñeca rota la vista, también en vertical).
-//! 3. Al soltar (por debajo de 0,9·umbral, histéresis) todo vuelve a la normalidad; un giro en curso termina.
+//! # Flick stick (design)
+//! With `flick` active the PHYSICAL right stick stops being a camera stick (it is consumed) and instead sets a direction:
+//! 1. On crossing `flick_threshold` the angle `θ = atan2(x, y)` is measured (0 = forward, + = right, −180..180°) and a
+//!    horizontal turn of `θ` camera degrees is scheduled with the smooth `smoothstep` curve over `flick_time_ms`.
+//! 2. While held, changes in the stick angle turn the view (smoothed by `flick_smooth_ms`), and the
+//!    gyroscope keeps working as usual (the wrist rotates the view, vertically too).
+//! 3. On release (below 0.9·threshold, hysteresis) everything returns to normal; a turn in progress finishes.
 //!
-//! Salida **ratón**: exacta, `θ` grados = `θ · mouse_px_360 / 360` píxeles (hay que dar los píxeles por vuelta del juego).
-//! Salida **stick**: es una APROXIMACIÓN. Un stick no manda ángulos sino una velocidad de cámara (`stick_turn_dps`
-//! con el stick al tope), así que el giro se emula con una rampa de esa velocidad. Como la velocidad máxima está
-//! limitada, la rampa se alarga hasta `1,5·|θ| / stick_turn_dps` si el giro no cabe en `flick_time_ms` (p. ej. 180°
-//! con 180 °/s tarda ≈ 1,5 s). La precisión depende de que `stick_turn_dps` coincida con el juego (con aceleración de
-//! cámara o zonas muertas propias del juego el ángulo no será exacto). Por eso el ratón es la salida recomendada.
+//! **Mouse** output: exact, `θ` degrees = `θ · mouse_px_360 / 360` pixels (the pixels per game turn must be given).
+//! **Stick** output: it is an APPROXIMATION. A stick does not send angles but a camera speed (`stick_turn_dps`
+//! with the stick fully deflected), so the turn is emulated with a ramp of that speed. Since the maximum speed is
+//! limited, the ramp is stretched to `1.5·|θ| / stick_turn_dps` if the turn does not fit in `flick_time_ms` (e.g. 180°
+//! at 180 deg/s takes ≈ 1.5 s). Accuracy depends on `stick_turn_dps` matching the game (with the game's own camera
+//! acceleration or dead zones the angle will not be exact). That is why the mouse is the recommended output.
 use crate::pad::Motion;
 use crate::settings::{GyroAxes, GyroGate, GyroMode, GyroTuning, GyroUnits};
 use std::collections::VecDeque;
 
-/// Constante de tiempo del suavizado exponencial al 100 %.
+/// Time constant of the exponential smoothing at 100%.
 const SMOOTH_MAX_TAU_MS: f32 = 150.0;
-/// Velocidad (°/s) que lleva el stick al tope con sensibilidad 1,0 en unidades `Legacy`.
+/// Speed (deg/s) that takes the stick fully deflected at sensitivity 1.0 in `Legacy` units.
 const STICK_FULL_DPS: f32 = 100.0;
-/// Píxeles por grado con sensibilidad 1,0 (modo ratón, unidades `Legacy`).
+/// Pixels per degree at sensitivity 1.0 (mouse mode, `Legacy` units).
 pub const MOUSE_PX_PER_DEG: f32 = 4.0;
-/// El intervalo entre muestras se limita a este rango (ms): evita saltos tras una pausa o ráfagas de informes.
+/// The interval between samples is clamped to this range (ms): avoids jumps after a pause or bursts of reports.
 const DT_MIN_MS: u64 = 1;
 const DT_MAX_MS: u64 = 40;
-/// Constante de tiempo (ms) de la media móvil que alimenta el indicador de ratón de la vista previa.
+/// Time constant (ms) of the moving average that feeds the preview's mouse indicator.
 const VIEW_TAU_MS: f32 = 80.0;
 
-/// Estado del flick stick entre muestras.
+/// Flick stick state between samples.
 #[derive(Clone, Debug, Default)]
 struct Flick {
-    /// ¿Está el stick por encima del umbral (mantenido)?
+    /// Is the stick above the threshold (held)?
     down: bool,
-    /// Último ángulo medido (°), también tras soltar (para la vista previa).
+    /// Last measured angle (deg), also after release (for the preview).
     angle: Option<f32>,
-    /// Ángulo del stick en la muestra anterior (para el giro por barrido).
+    /// Stick angle in the previous sample (for the sweep turn).
     prev_angle: f32,
-    /// Giro inicial en curso: total (°), duración (ms), tiempo transcurrido y progreso ya emitido (0..1).
+    /// Initial turn in progress: total (deg), duration (ms), elapsed time and progress already emitted (0..1).
     active: bool,
     total: f32,
     dur_ms: f32,
     t_ms: f32,
     emitted: f32,
-    /// Barrido pendiente de emitir (°).
+    /// Sweep pending to emit (deg).
     pend: f32,
     last_ms: Option<u64>,
-    /// Intervalo (ms) de la última llamada.
+    /// Interval (ms) of the last call.
     dt_ms: f32,
-    /// Fracción de píxel pendiente (ratón).
+    /// Pending pixel fraction (mouse).
     carry: f32,
-    /// Salida a stick: grados que no cupieron en la velocidad máxima del stick y se emiten en las muestras siguientes.
+    /// Stick output: degrees that did not fit in the stick's maximum speed and are emitted in the following samples.
     backlog: f32,
 }
 
-/// Estado entre muestras.
+/// State between samples.
 #[derive(Clone, Debug, Default)]
 pub struct GyroState {
     smooth: [f32; 2],
     last_ms: Option<u64>,
-    /// Fracción de píxel pendiente (modo ratón).
+    /// Pending pixel fraction (mouse mode).
     carry: [f32; 2],
-    /// Muestras recientes (t, h, v) para el suavizado por ventana.
+    /// Recent samples (t, h, v) for window smoothing.
     win: VecDeque<(u64, f32, f32)>,
     flick: Flick,
     view: [f32; 2],
@@ -96,9 +96,9 @@ pub struct GyroState {
 }
 
 impl GyroState {
-    /// Último estado calculado, para la vista previa de la interfaz.
+    /// Last computed state, for the interface preview.
     pub fn info(&self) -> GyroInfo { self.info }
-    /// Reinicia solo la parte del giro (filtros), no el flick stick.
+    /// Resets only the gyro part (filters), not the flick stick.
     fn reset_gyro(&mut self) {
         self.smooth = [0.0; 2];
         self.last_ms = None;
@@ -107,46 +107,46 @@ impl GyroState {
     }
 }
 
-/// Lo que el giro aporta en esta muestra.
+/// What the gyro contributes in this sample.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GyroOut {
-    /// Se SUMA al stick derecho (canónico: Y positivo = arriba).
+    /// ADDED to the right stick (canonical: positive Y = up).
     pub stick: (i16, i16),
-    /// Movimiento relativo de ratón en píxeles (x a la derecha, y hacia abajo).
+    /// Relative mouse movement in pixels (x right, y down).
     pub mouse: (i32, i32),
-    /// El stick derecho físico lo consume el flick stick: hay que ponerlo a cero antes de sumar `stick`.
+    /// The physical right stick is consumed by the flick stick: it must be zeroed before adding `stick`.
     pub consume_right: bool,
 }
 
-/// Estado para la vista previa en vivo (no interviene en el cálculo).
+/// State for the live preview (does not take part in the computation).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct GyroInfo {
-    /// ¿Está el giroscopio actuando ahora (modo usable, puerta abierta y sin ratchet)?
+    /// Is the gyroscope acting now (usable mode, gate open and no ratchet)?
     pub active: bool,
-    /// Puerta del botón de activación abierta.
+    /// Activation button gate open.
     pub gate_open: bool,
-    /// Ratchet pulsado.
+    /// Ratchet pressed.
     pub ratchet: bool,
-    /// Aportación total (giro + flick) al stick derecho.
+    /// Total contribution (gyro + flick) to the right stick.
     pub stick: (i16, i16),
-    /// Velocidad de ratón resultante en píxeles/s (media móvil de ~80 ms).
+    /// Resulting mouse speed in pixels/s (moving average of ~80 ms).
     pub mouse_rate: (f32, f32),
-    /// Flick stick: stick mantenido por encima del umbral.
+    /// Flick stick: stick held above the threshold.
     pub flick_down: bool,
-    /// Flick stick: giro inicial en curso.
+    /// Flick stick: initial turn in progress.
     pub flick_active: bool,
-    /// Flick stick: último ángulo detectado (°, 0 = delante, + = derecha).
+    /// Flick stick: last detected angle (deg, 0 = forward, + = right).
     pub flick_angle: Option<f32>,
 }
 
-/// Entradas de botones y stick de una muestra.
+/// Button and stick inputs of one sample.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Controls {
-    /// Puerta del botón de activación abierta (ver [`gate_open`]).
+    /// Activation button gate open (see [`gate_open`]).
     pub gate: bool,
-    /// Botón de ratchet pulsado: pausa el giro.
+    /// Ratchet button pressed: pauses the gyro.
     pub ratchet: bool,
-    /// Stick derecho físico (ya con su forma, tras los intercambios): lo usa el flick stick.
+    /// Physical right stick (already shaped, after swaps): used by the flick stick.
     pub right: (i16, i16),
 }
 
@@ -154,14 +154,14 @@ impl Default for Controls {
     fn default() -> Self { Self { gate: true, ratchet: false, right: (0, 0) } }
 }
 
-/// Factores de conversión de unidades (ver la cabecera del módulo).
+/// Unit conversion factors (see the module header).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Scale {
-    /// Grados de cámara por grado de muñeca.
+    /// Camera degrees per wrist degree.
     pub ratio: f32,
-    /// °/s de cámara con el stick al tope.
+    /// Camera deg/s with the stick fully deflected.
     pub stick_dps: f32,
-    /// Píxeles de ratón por grado de cámara.
+    /// Mouse pixels per camera degree.
     pub px_per_deg: f32,
 }
 
@@ -173,22 +173,22 @@ pub fn scale(g: &GyroTuning) -> Scale {
     }
 }
 
-/// Ganancia de la aceleración por velocidad (≥ 1) para una velocidad de muñeca `speed` (°/s): sube con una curva
-/// suave (`smoothstep`) de 1 a `1 + accel` al llegar a `accel_speed`.
+/// Gain of the speed-based acceleration (≥ 1) for a wrist speed `speed` (deg/s): rises along a smooth curve
+/// (`smoothstep`) from 1 to `1 + accel` on reaching `accel_speed`.
 pub fn accel_gain(g: &GyroTuning, speed: f32) -> f32 {
     if g.accel <= 0.0 { return 1.0; }
     let u = (speed / g.accel_speed.max(1.0)).clamp(0.0, 1.0);
     1.0 + g.accel * u * u * (3.0 - 2.0 * u)
 }
 
-/// ¿Está abierta la puerta del botón de activación? `pressed` = el botón configurado está pulsado
-/// (sin botón configurado, siempre abierta).
+/// Is the activation button gate open? `pressed` = the configured button is pressed
+/// (with no button configured, always open).
 pub fn gate_open(g: &GyroTuning, pressed: bool) -> bool {
     if g.button.is_none() { return true; }
     match g.gate { GyroGate::Hold => pressed, GyroGate::Disable => !pressed }
 }
 
-/// Velocidades de mirada `(h, v)` en °/s a partir del giro del mando, con las inversiones aplicadas.
+/// Look speeds `(h, v)` in deg/s from the controller's rotation, with inversions applied.
 pub fn look_rates(m: &Motion, axes: GyroAxes, invert_x: bool, invert_y: bool) -> (f32, f32) {
     let [gx, gy, gz] = m.gyro;
     let (mut h, mut v) = match axes { GyroAxes::Turn => (-gz, gx), GyroAxes::Tilt => (gy, gx) };
@@ -197,7 +197,7 @@ pub fn look_rates(m: &Motion, axes: GyroAxes, invert_x: bool, invert_y: bool) ->
     (h, v)
 }
 
-/// Zona muerta radial con reescalado (sin salto en el borde).
+/// Radial dead zone with rescaling (no jump at the edge).
 fn dead(h: f32, v: f32, dz: f32) -> (f32, f32) {
     let mag = h.hypot(v);
     if mag <= dz || mag == 0.0 { return (0.0, 0.0); }
@@ -205,33 +205,33 @@ fn dead(h: f32, v: f32, dz: f32) -> (f32, f32) {
     (h * k, v * k)
 }
 
-/// Suma saturada de dos vectores de stick.
+/// Saturating sum of two stick vectors.
 pub fn add_stick(a: (i16, i16), b: (i16, i16)) -> (i16, i16) {
     (a.0.saturating_add(b.0), a.1.saturating_add(b.1))
 }
 
 fn quant(c: f32) -> i16 { (c * 32767.0).round().clamp(-32767.0, 32767.0) as i16 }
 
-/// Ángulo `(−180, 180]` equivalente.
+/// Equivalent angle in `(−180, 180]`.
 fn wrap180(d: f32) -> f32 {
     let r = (d + 180.0).rem_euclid(360.0) - 180.0;
     if r == -180.0 { 180.0 } else { r }
 }
 
-/// Curva suave 0..1 del giro inicial del flick stick.
+/// Smooth 0..1 curve of the flick stick's initial turn.
 fn smoothstep(u: f32) -> f32 { let u = u.clamp(0.0, 1.0); u * u * (3.0 - 2.0 * u) }
 
-/// Procesa una muestra de movimiento (sin ratchet ni flick stick: equivale a [`process_ex`] con un stick en reposo).
+/// Processes one motion sample (no ratchet or flick stick: equivalent to [`process_ex`] with a resting stick).
 ///
-/// * `m`: movimiento nuevo (None = no hay muestra; no cambia nada y devuelve cero).
-/// * `active`: ¿está abierta la puerta del botón de activación?
-/// * `mouse_ok`: ¿puede esta plataforma (y este momento) mover el ratón?
+/// * `m`: new motion (None = no sample; changes nothing and returns zero).
+/// * `active`: is the activation button gate open?
+/// * `mouse_ok`: can this platform (and this moment) move the mouse?
 pub fn process(m: Option<&Motion>, g: &GyroTuning, active: bool, mouse_ok: bool, now_ms: u64, st: &mut GyroState) -> GyroOut {
     process_ex(m, g, &Controls { gate: active, ..Controls::default() }, mouse_ok, now_ms, st)
 }
 
-/// Procesa una muestra con todas las entradas (puerta, ratchet y stick físico para el flick stick).
-/// Con el giro desactivado o sin soporte (ratón en una plataforma sin ratón) todo el estado se reinicia.
+/// Processes a sample with all inputs (gate, ratchet and physical stick for the flick stick).
+/// With the gyro disabled or unsupported (mouse on a platform without a mouse) all state is reset.
 pub fn process_ex(m: Option<&Motion>, g: &GyroTuning, c: &Controls, mouse_ok: bool, now_ms: u64, st: &mut GyroState) -> GyroOut {
     let usable = match g.mode { GyroMode::Off => false, GyroMode::Stick => true, GyroMode::Mouse => mouse_ok };
     if !usable {
@@ -247,7 +247,7 @@ pub fn process_ex(m: Option<&Motion>, g: &GyroTuning, c: &Controls, mouse_ok: bo
     } else {
         st.reset_gyro();
     }
-    // flick stick (independiente de la puerta y del ratchet: depende del stick, no de la muñeca)
+    // flick stick (independent of the gate and the ratchet: it depends on the stick, not the wrist)
     let mut consume = false;
     let mut fpx = 0.0;
     if g.flick {
@@ -256,8 +256,8 @@ pub fn process_ex(m: Option<&Motion>, g: &GyroTuning, c: &Controls, mouse_ok: bo
         match g.mode {
             GyroMode::Mouse => { st.flick.carry += deg * sc.px_per_deg; fpx = st.flick.carry.trunc(); st.flick.carry -= fpx; }
             _ => {
-                // stick: la rampa de velocidad (°/s de cámara) como desviación horizontal; lo que no cabe en el
-                // stick al tope pasa a las muestras siguientes (con un tope, para que no se acumule sin fin)
+                // stick: the speed ramp (camera deg/s) as horizontal deflection; what does not fit in the
+                // stick at full deflection goes to the following samples (with a cap, so it does not accumulate endlessly)
                 let dt = st.flick.dt_ms.max(1.0);
                 let want = deg + st.flick.backlog;
                 let max = sc.stick_dps * dt / 1000.0;
@@ -280,7 +280,7 @@ pub fn process_ex(m: Option<&Motion>, g: &GyroTuning, c: &Controls, mouse_ok: bo
             GyroOut { stick: (0, 0), mouse: (dx as i32 + fpx as i32, dy as i32), consume_right: consume }
         }
     };
-    // vista previa
+    // preview
     let vdt = st.view_last.map_or(DT_MIN_MS, |l| now_ms.saturating_sub(l).clamp(DT_MIN_MS, 100)) as f32;
     st.view_last = Some(now_ms);
     let a = 1.0 - (-vdt / VIEW_TAU_MS).exp();
@@ -292,7 +292,7 @@ pub fn process_ex(m: Option<&Motion>, g: &GyroTuning, c: &Controls, mouse_ok: bo
     out
 }
 
-/// Giro de la muñeca → (stick normalizado, píxeles sin truncar).
+/// Wrist rotation → (normalized stick, untruncated pixels).
 fn gyro_step(m: &Motion, g: &GyroTuning, sc: &Scale, now_ms: u64, st: &mut GyroState) -> ((f32, f32), (f32, f32)) {
     let first = st.last_ms.is_none();
     let dt_ms = st.last_ms.map_or(DT_MIN_MS, |l| now_ms.saturating_sub(l).clamp(DT_MIN_MS, DT_MAX_MS));
@@ -308,8 +308,8 @@ fn gyro_step(m: &Motion, g: &GyroTuning, sc: &Scale, now_ms: u64, st: &mut GyroS
     st.smooth[1] += alpha * (v - st.smooth[1]);
     let (mut h, mut v) = (st.smooth[0], st.smooth[1]);
 
-    // suavizado por ventana corta: media de los últimos `smooth_window_ms`, que se desvanece a partir de
-    // `smooth_threshold`/2 y desaparece por encima de `smooth_threshold` (los giros rápidos no sufren retardo)
+    // short-window smoothing: average of the last `smooth_window_ms`, fading in from
+    // `smooth_threshold`/2 and gone above `smooth_threshold` (fast turns suffer no delay)
     let w = g.smooth_window_ms as u64;
     if w == 0 {
         st.win.clear();
@@ -334,15 +334,15 @@ fn gyro_step(m: &Motion, g: &GyroTuning, sc: &Scale, now_ms: u64, st: &mut GyroS
             ((x, y), (0.0, 0.0))
         }
         GyroMode::Mouse => {
-            if first { return ((0.0, 0.0), (0.0, 0.0)); } // sin intervalo conocido no se integra
+            if first { return ((0.0, 0.0), (0.0, 0.0)); } // no known interval, so nothing is integrated
             let kp = k * sc.px_per_deg * dt;
-            ((0.0, 0.0), (h * kp, -v * kp)) // pantalla: y hacia abajo
+            ((0.0, 0.0), (h * kp, -v * kp)) // screen: y down
         }
         GyroMode::Off => ((0.0, 0.0), (0.0, 0.0)),
     }
 }
 
-/// Un paso del flick stick: devuelve los grados de cámara (horizontales, + = derecha) a emitir en este intervalo.
+/// One flick stick step: returns the camera degrees (horizontal, + = right) to emit in this interval.
 fn flick_step(g: &GyroTuning, sc: &Scale, right: (i16, i16), now_ms: u64, f: &mut Flick) -> f32 {
     let dt_ms = f.last_ms.map_or(1, |l| now_ms.saturating_sub(l).clamp(1, 100)) as f32;
     f.last_ms = Some(now_ms);
@@ -359,8 +359,8 @@ fn flick_step(g: &GyroTuning, sc: &Scale, right: (i16, i16), now_ms: u64, f: &mu
         f.angle = Some(angle);
         f.prev_angle = angle;
         f.pend = 0.0;
-        // duración: la configurada; con salida a stick, nunca más corta de lo que permite el stick al tope
-        // (el pico de la curva smoothstep es 1,5 veces la velocidad media)
+        // duration: the configured one; with stick output, never shorter than the stick at full deflection allows
+        // (the peak of the smoothstep curve is 1.5 times the average speed)
         let mut dur = g.flick_time_ms.clamp(20, 500) as f32;
         if g.mode == GyroMode::Stick { dur = dur.max(1.5 * angle.abs() / sc.stick_dps * 1000.0); }
         f.total = angle;
@@ -373,7 +373,7 @@ fn flick_step(g: &GyroTuning, sc: &Scale, right: (i16, i16), now_ms: u64, f: &mu
         f.pend = 0.0;
     }
     if f.down && !engaged_now {
-        // barrido: el cambio de ángulo del stick gira la vista, suavizado con una constante de tiempo
+        // sweep: the stick angle change turns the view, smoothed with a time constant
         f.pend += wrap180(angle - f.prev_angle);
         f.prev_angle = angle;
         f.angle = Some(angle);
@@ -405,39 +405,39 @@ mod tests {
     fn run(m: &Motion, g: &GyroTuning) -> GyroOut { process(Some(m), g, true, true, 100, &mut GyroState::default()) }
 
     #[test]
-    fn desactivado_no_aporta_nada() {
+    fn disabled_contributes_nothing() {
         assert_eq!(run(&mv(500.0, 500.0, 500.0), &gt(GyroMode::Off)), GyroOut::default());
     }
 
     #[test]
-    fn reposo_da_neutro_exacto() {
+    fn rest_gives_exact_neutral() {
         let g = GyroTuning { deadzone: 2.0, ..gt(GyroMode::Stick) };
         assert_eq!(run(&mv(0.4, -0.7, 1.1), &g), GyroOut::default());
     }
 
     #[test]
-    fn stick_escala_y_sentidos() {
+    fn stick_scale_and_directions() {
         let g = gt(GyroMode::Stick);
-        // 50 °/s a la izquierda (z+) con sensibilidad 1 = media inclinación a la izquierda
+        // 50 deg/s to the left (z+) at sensitivity 1 = half tilt to the left
         let o = run(&mv(0.0, 0.0, 50.0), &g);
         assert!((o.stick.0 as i32 + 16384).abs() <= 1 && o.stick.1 == 0, "{o:?}");
-        // subir el morro (x+) = stick arriba
+        // raise the nose (x+) = stick up
         let o = run(&mv(25.0, 0.0, 0.0), &g);
         assert!((o.stick.1 as i32 - 8192).abs() <= 1 && o.stick.0 == 0, "{o:?}");
-        // doble sensibilidad, doble salida
+        // double sensitivity, double output
         let o = run(&mv(25.0, 0.0, 0.0), &GyroTuning { sensitivity: 2.0, ..g });
         assert!((o.stick.1 as i32 - 16384).abs() <= 1);
     }
 
     #[test]
-    fn inclinar_usa_alabeo() {
+    fn tilt_uses_roll() {
         let g = GyroTuning { axes: GyroAxes::Tilt, ..gt(GyroMode::Stick) };
-        let o = run(&mv(0.0, 40.0, 90.0), &g); // el giro en z se ignora
+        let o = run(&mv(0.0, 40.0, 90.0), &g); // the z rotation is ignored
         assert!(o.stick.0 > 0 && o.stick.1 == 0, "{o:?}");
     }
 
     #[test]
-    fn inversiones() {
+    fn inversions() {
         let m = mv(30.0, 0.0, 30.0);
         let base = run(&m, &gt(GyroMode::Stick)).stick;
         let ix = run(&m, &GyroTuning { invert_x: true, ..gt(GyroMode::Stick) }).stick;
@@ -447,19 +447,19 @@ mod tests {
     }
 
     #[test]
-    fn zona_muerta_reescala_sin_salto() {
+    fn dead_zone_rescales_without_jump() {
         let g = GyroTuning { deadzone: 5.0, ..gt(GyroMode::Stick) };
         assert_eq!(run(&mv(4.9, 0.0, 0.0), &g).stick, (0, 0));
-        let o = run(&mv(5.5, 0.0, 0.0), &g).stick; // justo por encima: casi cero, no un salto de 5 °/s
+        let o = run(&mv(5.5, 0.0, 0.0), &g).stick; // just above: almost zero, not a jump of 5 deg/s
         assert!(o.1 > 0 && o.1 < 400, "{o:?}");
-        let o = run(&mv(105.0, 0.0, 0.0), &g).stick; // 100 °/s netos = tope
+        let o = run(&mv(105.0, 0.0, 0.0), &g).stick; // 100 deg/s net = cap
         assert_eq!(o.1, 32767);
     }
 
     #[test]
-    fn saturacion_y_tope_radial() {
+    fn saturation_and_radial_cap() {
         let o = run(&mv(1000.0, 0.0, -1000.0), &gt(GyroMode::Stick)).stick;
-        assert!(o.0 > 0 && o.1 > 0); // satura sin desbordar
+        assert!(o.0 > 0 && o.1 > 0); // saturates without overflowing
         let mag = ((o.0 as f32).powi(2) + (o.1 as f32).powi(2)).sqrt();
         assert!(mag <= 32768.0, "{mag}");
         let g = GyroTuning { limit: 50, ..gt(GyroMode::Stick) };
@@ -468,41 +468,41 @@ mod tests {
     }
 
     #[test]
-    fn suma_saturada_al_stick() {
+    fn saturating_sum_to_stick() {
         assert_eq!(add_stick((30000, -30000), (5000, -5000)), (32767, -32768));
         assert_eq!(add_stick((100, 200), (-50, 25)), (50, 225));
     }
 
     #[test]
-    fn suavizado_depende_del_tiempo_real() {
+    fn smoothing_depends_on_real_time() {
         let g = GyroTuning { smoothing: 100, ..gt(GyroMode::Stick) };
         let mut st = GyroState::default();
         let m = mv(0.0, 0.0, 0.0);
         let fast = mv(100.0, 0.0, 0.0);
-        process(Some(&m), &g, true, true, 0, &mut st); // primera muestra: sin filtrar, parte de 0
+        process(Some(&m), &g, true, true, 0, &mut st); // first sample: unfiltered, starts from 0
         let a = process(Some(&fast), &g, true, true, 15, &mut st).stick.1;
         let b = process(Some(&fast), &g, true, true, 30, &mut st).stick.1;
-        let c = process(Some(&fast), &g, true, true, 70, &mut st).stick.1; // dt = 40 ms: sube más
+        let c = process(Some(&fast), &g, true, true, 70, &mut st).stick.1; // dt = 40 ms: rises more
         assert!(0 < a && a < b && b < c && c < 32767, "{a} {b} {c}");
-        // determinista: misma secuencia, mismo resultado
+        // deterministic: same sequence, same result
         let mut st2 = GyroState::default();
         process(Some(&m), &g, true, true, 0, &mut st2);
         assert_eq!(process(Some(&fast), &g, true, true, 15, &mut st2).stick.1, a);
-        // sin suavizado, respuesta inmediata
+        // no smoothing, immediate response
         let g0 = gt(GyroMode::Stick);
         assert_eq!(process(Some(&fast), &g0, true, true, 15, &mut GyroState::default()).stick.1, 32767);
     }
 
     #[test]
-    fn boton_de_activacion() {
+    fn activation_button() {
         let mut g = gt(GyroMode::Stick);
-        assert!(gate_open(&g, false) && gate_open(&g, true)); // sin botón: siempre
+        assert!(gate_open(&g, false) && gate_open(&g, true)); // no button: always
         g.button = Some("LB".into());
         g.gate = GyroGate::Hold;
         assert!(!gate_open(&g, false) && gate_open(&g, true));
         g.gate = GyroGate::Disable;
         assert!(gate_open(&g, false) && !gate_open(&g, true));
-        // puerta cerrada: salida cero y el filtro se reinicia
+        // gate closed: zero output and the filter resets
         let mut st = GyroState::default();
         let fast = mv(100.0, 0.0, 0.0);
         let g = GyroTuning { smoothing: 100, ..gt(GyroMode::Stick) };
@@ -513,22 +513,22 @@ mod tests {
     }
 
     #[test]
-    fn raton_integra_con_resto_de_pixel() {
+    fn mouse_integrates_with_pixel_remainder() {
         let g = GyroTuning { sensitivity: 1.0, ..gt(GyroMode::Mouse) };
         let mut st = GyroState::default();
-        let m = mv(0.0, 0.0, -50.0); // girar a la derecha 50 °/s
-        assert_eq!(process(Some(&m), &g, true, true, 0, &mut st), GyroOut::default()); // primera: sin intervalo
-        // 50 °/s · 4 px/° · 10 ms = 2 px por muestra
+        let m = mv(0.0, 0.0, -50.0); // turn right 50 deg/s
+        assert_eq!(process(Some(&m), &g, true, true, 0, &mut st), GyroOut::default()); // first: no interval
+        // 50 deg/s · 4 px/deg · 10 ms = 2 px per sample
         let mut tot = 0;
         for i in 1..=10 { let o = process(Some(&m), &g, true, true, i * 10, &mut st); assert_eq!(o.stick, (0, 0)); tot += o.mouse.0; assert_eq!(o.mouse.1, 0); }
-        assert!((19..=20).contains(&tot), "{tot}"); // 20 px (±1 por redondeo de f32 en el resto)
-        // 7 ms · 50 · 4 = 1,4 px: se acumula el resto
+        assert!((19..=20).contains(&tot), "{tot}"); // 20 px (±1 from f32 rounding in the remainder)
+        // 7 ms · 50 · 4 = 1.4 px: the remainder accumulates
         let mut st = GyroState::default();
         process(Some(&m), &g, true, true, 0, &mut st);
         let xs: Vec<i32> = (1..=5).map(|i| process(Some(&m), &g, true, true, i * 7, &mut st).mouse.0).collect();
         let sum = xs.iter().sum::<i32>();
-        assert!((6..=7).contains(&sum), "{xs:?}"); // 5·1,4 = 7 px, sin perder el resto
-        // subir el morro = ratón hacia arriba (y negativa)
+        assert!((6..=7).contains(&sum), "{xs:?}"); // 5·1.4 = 7 px, without losing the remainder
+        // raise the nose = mouse up (negative y)
         let mut st = GyroState::default();
         process(Some(&mv(50.0, 0.0, 0.0)), &g, true, true, 0, &mut st);
         let o = process(Some(&mv(50.0, 0.0, 0.0)), &g, true, true, 10, &mut st).mouse;
@@ -536,40 +536,40 @@ mod tests {
     }
 
     #[test]
-    fn raton_sin_soporte_no_hace_nada() {
+    fn mouse_without_support_does_nothing() {
         let o = process(Some(&mv(0.0, 0.0, 90.0)), &gt(GyroMode::Mouse), true, false, 10, &mut GyroState::default());
         assert_eq!(o, GyroOut::default());
     }
 
     #[test]
-    fn intervalo_acotado_tras_una_pausa() {
+    fn interval_clamped_after_a_pause() {
         let g = gt(GyroMode::Mouse);
         let mut st = GyroState::default();
         let m = mv(0.0, 0.0, -100.0);
         process(Some(&m), &g, true, true, 0, &mut st);
-        // 5 s de pausa cuentan como 40 ms: 100 °/s · 4 px/° · 0,04 s = 16 px, no 2000
+        // 5 s of pause count as 40 ms: 100 deg/s · 4 px/deg · 0.04 s = 16 px, not 2000
         assert!((15..=16).contains(&process(Some(&m), &g, true, true, 5000, &mut st).mouse.0));
     }
 
     #[test]
-    fn sin_muestra_no_aporta() {
+    fn no_sample_contributes_nothing() {
         let mut st = GyroState::default();
         assert_eq!(process(None, &gt(GyroMode::Stick), true, true, 10, &mut st), GyroOut::default());
     }
 
-    // ───── giroscopio avanzado: unidades reales, ratchet, ventana, aceleración, flick stick ─────
+    // ───── advanced gyro: real units, ratchet, window, acceleration, flick stick ─────
 
-    fn adv(mode: GyroMode) -> GyroTuning { GyroTuning { mode, deadzone: 0.0, ..Default::default() } } // unidades Turn (por defecto)
+    fn adv(mode: GyroMode) -> GyroTuning { GyroTuning { mode, deadzone: 0.0, ..Default::default() } } // Turn units (default)
     fn ctl(right: (i16, i16)) -> Controls { Controls { right, ..Controls::default() } }
 
-    /// Gira la muñeca `deg` grados a la derecha a `dps` °/s (muestras cada 10 ms) y suma lo que sale.
-    /// Devuelve (suma de píxeles, suma de grados de stick = Σ stick·stick_dps·dt, tiempo final).
+    /// Turns the wrist `deg` degrees to the right at `dps` deg/s (samples every 10 ms) and sums the output.
+    /// Returns (sum of pixels, sum of stick degrees = Σ stick·stick_dps·dt, final time).
     fn wrist_turn(g: &GyroTuning, deg: f32, dps: f32) -> (f32, f32, u64) {
         let mut st = GyroState::default();
         let m = mv(0.0, 0.0, -dps);
         let (mut px, mut sdeg, mut t) = (0.0f32, 0.0f32, 0u64);
         let sc = scale(g);
-        process(Some(&m), g, true, true, t, &mut st); // la primera muestra no integra
+        process(Some(&m), g, true, true, t, &mut st); // the first sample does not integrate
         let n = (deg / dps / 0.010).round() as u64;
         for _ in 0..n {
             t += 10;
@@ -581,38 +581,38 @@ mod tests {
     }
 
     #[test]
-    fn sensibilidad_real_n_grados_de_muneca_son_una_vuelta_con_raton() {
+    fn real_sensitivity_n_wrist_degrees_are_one_turn_with_mouse() {
         for (n, px360) in [(180.0f32, 8000.0f32), (90.0, 8000.0), (360.0, 12000.0), (45.0, 3000.0)] {
             let g = GyroTuning { turn_deg: n, mouse_px_360: px360, ..adv(GyroMode::Mouse) };
             let (px, _, _) = wrist_turn(&g, n, 90.0);
-            assert!((px - px360).abs() <= px360 * 0.01 + 2.0, "N={n}: {px} px de {px360}");
-            // la mitad de grados de muñeca = media vuelta del juego
+            assert!((px - px360).abs() <= px360 * 0.01 + 2.0, "N={n}: {px} px of {px360}");
+            // half the wrist degrees = half a game turn
             let (px, _, _) = wrist_turn(&g, n / 2.0, 90.0);
             assert!((px - px360 / 2.0).abs() <= px360 * 0.01 + 2.0, "N/2={n}: {px}");
         }
     }
 
     #[test]
-    fn sensibilidad_real_n_grados_de_muneca_son_una_vuelta_con_stick() {
-        // 180° de muñeca = 360° de cámara; con el stick a 180 °/s al tope, Σ stick·180·dt debe dar 360°
+    fn real_sensitivity_n_wrist_degrees_are_one_turn_with_stick() {
+        // 180° of wrist = 360° of camera; with the stick at 180 deg/s fully deflected, Σ stick·180·dt must give 360°
         let g = GyroTuning { turn_deg: 180.0, stick_turn_dps: 180.0, ..adv(GyroMode::Stick) };
-        let (_, d, _) = wrist_turn(&g, 180.0, 45.0); // 45 °/s de muñeca = 90 °/s de cámara = medio stick
+        let (_, d, _) = wrist_turn(&g, 180.0, 45.0); // 45 deg/s of wrist = 90 deg/s of camera = half stick
         assert!((d - 360.0).abs() < 4.0, "{d}");
         let g = GyroTuning { turn_deg: 90.0, stick_turn_dps: 360.0, ..adv(GyroMode::Stick) };
         let (_, d, _) = wrist_turn(&g, 90.0, 60.0);
         assert!((d - 360.0).abs() < 4.0, "{d}");
-        // la dirección: girar el mando a la izquierda (+z) = stick a la izquierda
+        // direction: turning the controller left (+z) = stick left
         let o = run(&mv(0.0, 0.0, 30.0), &g);
         assert!(o.stick.0 < 0 && o.stick.1 == 0);
     }
 
     #[test]
-    fn calibracion_real_world_multiplica_por_la_sensibilidad() {
-        // 1,0 = 1:1: girar 360° de muñeca = 360° de juego = px_360 píxeles
+    fn real_world_calibration_multiplies_by_sensitivity() {
+        // 1.0 = 1:1: turning the wrist 360° = 360° of game = px_360 pixels
         let g = GyroTuning { units: GyroUnits::Real, real_world: 1.0, sensitivity: 1.0, mouse_px_360: 10000.0, ..adv(GyroMode::Mouse) };
         let (px, _, _) = wrist_turn(&g, 360.0, 180.0);
         assert!((px - 10000.0).abs() < 110.0, "{px}");
-        // sensibilidad ×2 y calibración ×1,5 = ×3
+        // sensitivity ×2 and calibration ×1.5 = ×3
         let g = GyroTuning { real_world: 1.5, sensitivity: 2.0, ..g };
         let (px, _, _) = wrist_turn(&g, 120.0, 120.0);
         assert!((px - 10000.0).abs() < 110.0, "{px}"); // 120°·3 = 360°
@@ -620,7 +620,7 @@ mod tests {
     }
 
     #[test]
-    fn unidades_antiguas_equivalen_a_su_conversion_a_turn() {
+    fn legacy_units_equal_their_conversion_to_turn() {
         for s in [0.5f32, 1.0, 2.5, 8.0] {
             let old = scale(&GyroTuning { units: GyroUnits::Legacy, sensitivity: s, ..Default::default() });
             let new = scale(&GyroTuning { units: GyroUnits::Turn, turn_deg: 360.0 / s, stick_turn_dps: 100.0, mouse_px_360: 1440.0, ..Default::default() });
@@ -629,7 +629,7 @@ mod tests {
     }
 
     #[test]
-    fn ratchet_pausa_el_giro_y_al_soltar_no_hay_arrastre() {
+    fn ratchet_pauses_the_gyro_and_no_carryover_on_release() {
         let g = GyroTuning { smoothing: 100, ..adv(GyroMode::Stick) };
         let m = mv(0.0, 0.0, -60.0);
         let mut st = GyroState::default();
@@ -640,29 +640,29 @@ mod tests {
         for _ in 0..20 { t += 10; last = process_ex(Some(&m), &g, &go, true, t, &mut st); }
         assert!(last.stick.0 > 0);
         assert!(st.info().active && !st.info().ratchet);
-        // con el ratchet pulsado el giro vale cero aunque se siga moviendo
+        // with the ratchet pressed the gyro is zero even if it keeps moving
         for _ in 0..10 { t += 10; assert_eq!(process_ex(Some(&m), &g, &rat, true, t, &mut st).stick, (0, 0)); }
         assert!(st.info().ratchet && !st.info().active);
-        // al soltarlo, el filtro parte de cero y de la primera muestra (sin recuperar el valor anterior de golpe)
+        // on release, the filter starts from zero and from the first sample (without recovering the previous value at once)
         t += 10;
         let after = process_ex(Some(&m), &g, &go, true, t, &mut st).stick.0;
         assert!(after > 0);
-        // modo ratón: nada de píxeles ni resto pendiente durante el ratchet
+        // mouse mode: no pixels or pending remainder during the ratchet
         let gm = adv(GyroMode::Mouse);
         let mut st = GyroState::default();
         process_ex(Some(&m), &gm, &go, true, 0, &mut st);
         let mut tot = 0;
         for i in 1..=10 { tot += process_ex(Some(&m), &gm, &rat, true, i * 10, &mut st).mouse.0; }
         assert_eq!(tot, 0);
-        // el ratchet manda sobre la puerta: con la puerta cerrada y ratchet tampoco hay salida
+        // the ratchet takes precedence over the gate: with the gate closed and the ratchet there is no output either
         assert_eq!(process_ex(Some(&m), &gm, &Controls { gate: false, ratchet: true, right: (0, 0) }, true, 200, &mut st).mouse, (0, 0));
     }
 
     #[test]
-    fn suavizado_por_ventana_sin_latencia_en_giros_rapidos() {
+    fn window_smoothing_without_latency_on_fast_turns() {
         let mk = |thr: f32| GyroTuning { smooth_window_ms: 40, smooth_threshold: thr, ..adv(GyroMode::Stick) };
         let full_of = |g: &GyroTuning, dps: f32| quant(dps * scale(g).ratio / scale(g).stick_dps);
-        // giro lento (10 °/s, por debajo de umbral/2): sube gradualmente
+        // slow turn (10 deg/s, below threshold/2): rises gradually
         let g = mk(60.0);
         let mut st = GyroState::default();
         let slow = mv(10.0, 0.0, 0.0);
@@ -671,15 +671,15 @@ mod tests {
         let full = full_of(&g, 10.0);
         assert!(outs[0] <= full / 2 && outs.windows(2).all(|w| w[0] <= w[1]), "{outs:?} (completo {full})");
         assert!((outs[5] as i32 - full as i32).abs() <= full as i32 / 4, "{outs:?}");
-        // giro rápido (200 °/s, por encima del umbral): respuesta inmediata
+        // fast turn (200 deg/s, above the threshold): immediate response
         let mut st = GyroState::default();
         let fast = mv(200.0, 0.0, 0.0);
         process(Some(&mv(0.0, 0.0, 0.0)), &g, true, true, 0, &mut st);
         assert_eq!(process(Some(&fast), &g, true, true, 10, &mut st).stick.1, full_of(&g, 200.0));
-        // sin ventana, respuesta inmediata
+        // no window, immediate response
         let g0 = GyroTuning { smooth_window_ms: 0, ..g.clone() };
         assert_eq!(process(Some(&slow), &g0, true, true, 10, &mut GyroState::default()).stick.1, full);
-        // umbral 0 = siempre suaviza, hasta con giros rápidos
+        // threshold 0 = always smooths, even with fast turns
         let g1 = mk(0.0);
         let mut st = GyroState::default();
         process(Some(&mv(0.0, 0.0, 0.0)), &g1, true, true, 0, &mut st);
@@ -688,24 +688,24 @@ mod tests {
     }
 
     #[test]
-    fn aceleracion_por_velocidad() {
+    fn speed_acceleration() {
         let g = GyroTuning { accel: 1.0, accel_speed: 40.0, ..adv(GyroMode::Stick) };
         assert_eq!(accel_gain(&GyroTuning { accel: 0.0, ..g.clone() }, 500.0), 1.0);
         assert_eq!(accel_gain(&g, 0.0), 1.0);
-        assert!((accel_gain(&g, 20.0) - 1.5).abs() < 1e-5); // smoothstep(0,5) = 0,5
+        assert!((accel_gain(&g, 20.0) - 1.5).abs() < 1e-5); // smoothstep(0.5) = 0.5
         assert!((accel_gain(&g, 40.0) - 2.0).abs() < 1e-5 && (accel_gain(&g, 900.0) - 2.0).abs() < 1e-5);
-        // monótona
+        // monotonic
         let v: Vec<f32> = (0..=20).map(|i| accel_gain(&g, i as f32 * 3.0)).collect();
         assert!(v.windows(2).all(|w| w[0] <= w[1]));
-        // rápido = el doble que sin aceleración
+        // fast = double that without acceleration
         let base = GyroTuning { accel: 0.0, ..g.clone() };
         let (a, b) = (run(&mv(40.0, 0.0, 0.0), &g).stick.1, run(&mv(40.0, 0.0, 0.0), &base).stick.1);
         assert!((a as i32 - 2 * b as i32).abs() <= 2, "{a} {b}");
         assert_eq!(run(&mv(0.0, 0.0, 0.0), &g), GyroOut::default());
     }
 
-    /// Ejecuta `steps` muestras de 10 ms con el stick físico `right` y movimiento `m`; devuelve la suma de píxeles,
-    /// la de grados de stick y la última salida.
+    /// Runs `steps` 10 ms samples with physical stick `right` and motion `m`; returns the sum of pixels,
+    /// the sum of stick degrees and the last output.
     fn feed(g: &GyroTuning, st: &mut GyroState, t: &mut u64, steps: u32, right: (i16, i16), m: &Motion) -> (i32, f32, GyroOut) {
         let sc = scale(g);
         let (mut px, mut deg, mut last) = (0, 0.0f32, GyroOut::default());
@@ -720,7 +720,7 @@ mod tests {
     const EDGE_R: (i16, i16) = (32767, 0);
     const EDGE_UP: (i16, i16) = (0, 32767);
     fn still() -> Motion { mv(0.0, 0.0, 0.0) }
-    /// Barrido del stick desde delante hasta `deg` grados a la derecha, a radio máximo, en pasos de 10°.
+    /// Stick sweep from forward to `deg` degrees right, at full radius, in 10° steps.
     fn sweep_to(g: &GyroTuning, st: &mut GyroState, t: &mut u64, deg: u32) -> i32 {
         let mut px = 0;
         for i in 1..=deg / 10 {
@@ -731,30 +731,30 @@ mod tests {
     }
 
     #[test]
-    fn flick_stick_raton_gira_el_angulo_con_curva_suave() {
-        let g = GyroTuning { flick: true, flick_time_ms: 100, mouse_px_360: 3600.0, ..adv(GyroMode::Mouse) }; // 10 px por grado
+    fn flick_stick_mouse_turns_the_angle_with_smooth_curve() {
+        let g = GyroTuning { flick: true, flick_time_ms: 100, mouse_px_360: 3600.0, ..adv(GyroMode::Mouse) }; // 10 px per degree
         let (mut st, mut t) = (GyroState::default(), 0u64);
         feed(&g, &mut st, &mut t, 3, (0, 0), &still());
-        // stick a la derecha: giro de 90° = 900 px, repartidos en 100 ms
+        // stick to the right: 90° turn = 900 px, spread over 100 ms
         let (px5, _, o) = feed(&g, &mut st, &mut t, 5, EDGE_R, &still());
         assert!(o.consume_right);
         let (px_rest, _, _) = feed(&g, &mut st, &mut t, 10, EDGE_R, &still());
         let total = px5 + px_rest;
         assert!((total - 900).abs() <= 2, "{total}");
-        // curva suave: a mitad de tiempo ~mitad del giro
+        // smooth curve: at half time ~half the turn
         assert!((px5 as f32 - 450.0).abs() < 150.0, "{px5}");
-        // arranca despacio: menos del 20 % en el primer 30 %
+        // starts slowly: less than 20% in the first 30%
         let (mut st, mut t) = (GyroState::default(), 0u64);
         feed(&g, &mut st, &mut t, 1, (0, 0), &still());
         let (early, _, _) = feed(&g, &mut st, &mut t, 3, EDGE_R, &still());
         assert!(early > 0 && (early as f32) < 0.2 * 900.0, "{early}");
-        // acabado el giro, mantenido y sin girar la muñeca: no sigue girando
+        // turn finished, held and without turning the wrist: it does not keep turning
         feed(&g, &mut st, &mut t, 20, EDGE_R, &still());
         assert_eq!(feed(&g, &mut st, &mut t, 20, EDGE_R, &still()).0, 0);
     }
 
     #[test]
-    fn flick_stick_angulos_y_sentidos() {
+    fn flick_stick_angles_and_directions() {
         let g = GyroTuning { flick: true, flick_time_ms: 50, mouse_px_360: 3600.0, ..adv(GyroMode::Mouse) };
         let total = |right: (i16, i16)| {
             let (mut st, mut t) = (GyroState::default(), 0u64);
@@ -764,60 +764,60 @@ mod tests {
         };
         let (p, ang) = total(EDGE_R); assert!((p - 900).abs() <= 2 && (ang.unwrap() - 90.0).abs() < 0.1, "{p}");
         let (p, ang) = total((-32767, 0)); assert!((p + 900).abs() <= 2 && (ang.unwrap() + 90.0).abs() < 0.1, "{p}");
-        let (p, _) = total(EDGE_UP); assert!(p.abs() <= 1, "{p}"); // hacia delante = sin giro
-        let (p, ang) = total((0, -32767)); assert!((p.abs() - 1800).abs() <= 2 && (ang.unwrap().abs() - 180.0).abs() < 0.1, "{p}"); // atrás = media vuelta
+        let (p, _) = total(EDGE_UP); assert!(p.abs() <= 1, "{p}"); // forward = no turn
+        let (p, ang) = total((0, -32767)); assert!((p.abs() - 1800).abs() <= 2 && (ang.unwrap().abs() - 180.0).abs() < 0.1, "{p}"); // back = half a turn
         let (p, ang) = total((23170, 23170)); assert!((p - 450).abs() <= 2 && (ang.unwrap() - 45.0).abs() < 0.1, "{p}");
-        // por debajo del umbral no hay flick
+        // below the threshold there is no flick
         let (p, ang) = total((20000, 0)); assert_eq!((p, ang), (0, None));
     }
 
     #[test]
-    fn flick_stick_umbral_y_soltar_con_histeresis() {
+    fn flick_stick_threshold_and_release_with_hysteresis() {
         let g = GyroTuning { flick: true, flick_threshold: 80, flick_time_ms: 20, ..adv(GyroMode::Mouse) };
         let (mut st, mut t) = (GyroState::default(), 0u64);
         feed(&g, &mut st, &mut t, 2, (0, 0), &still());
-        feed(&g, &mut st, &mut t, 3, (26000, 0), &still()); // 79,3 %: no llega
+        feed(&g, &mut st, &mut t, 3, (26000, 0), &still()); // 79.3%: not reached
         assert!(!st.info().flick_down);
-        feed(&g, &mut st, &mut t, 3, (26500, 0), &still()); // 80,9 %: sí
+        feed(&g, &mut st, &mut t, 3, (26500, 0), &still()); // 80.9%: yes
         assert!(st.info().flick_down && st.info().flick_angle.is_some());
-        feed(&g, &mut st, &mut t, 3, (25000, 0), &still()); // 76 %: aún dentro (histéresis 0,9·umbral = 72 %)
+        feed(&g, &mut st, &mut t, 3, (25000, 0), &still()); // 76%: still inside (hysteresis 0.9·threshold = 72%)
         assert!(st.info().flick_down);
-        feed(&g, &mut st, &mut t, 3, (20000, 0), &still()); // 61 %: soltado
+        feed(&g, &mut st, &mut t, 3, (20000, 0), &still()); // 61%: released
         assert!(!st.info().flick_down);
-        // un segundo flick, en otra dirección, empieza de nuevo
+        // a second flick, in another direction, starts anew
         feed(&g, &mut st, &mut t, 3, (0, 0), &still());
         let (px, _, _) = feed(&g, &mut st, &mut t, 10, (-32767, 0), &still());
         assert!(px < 0);
     }
 
     #[test]
-    fn flick_stick_la_muneca_sigue_rotando_la_vista_mientras_se_mantiene() {
+    fn flick_stick_wrist_keeps_rotating_the_view_while_held() {
         let g = GyroTuning { flick: true, flick_time_ms: 40, mouse_px_360: 3600.0, ..adv(GyroMode::Mouse) };
         let (mut st, mut t) = (GyroState::default(), 0u64);
         feed(&g, &mut st, &mut t, 2, (0, 0), &still());
-        feed(&g, &mut st, &mut t, 15, EDGE_UP, &still()); // adelante: sin giro inicial, queda mantenido
+        feed(&g, &mut st, &mut t, 15, EDGE_UP, &still()); // forward: no initial turn, stays held
         assert!(st.info().flick_down);
-        // girar la muñeca 36° a la derecha (turn_deg 180 → ratio 2 → 72°) = 720 px, con el stick mantenido
+        // turn the wrist 36° to the right (turn_deg 180 → ratio 2 → 72°) = 720 px, with the stick held
         let m = mv(0.0, 0.0, -60.0);
-        let (px, _, _) = feed(&g, &mut st, &mut t, 60, EDGE_UP, &m); // 0,6 s · 60 °/s = 36°
+        let (px, _, _) = feed(&g, &mut st, &mut t, 60, EDGE_UP, &m); // 0.6 s · 60 deg/s = 36°
         assert!((px - 720).abs() <= 12, "{px}");
-        // soltar el stick: el giro sigue funcionando igual
+        // release the stick: the gyro keeps working the same
         feed(&g, &mut st, &mut t, 5, (0, 0), &still());
         assert!(!st.info().flick_down);
         let (px, _, o) = feed(&g, &mut st, &mut t, 60, (0, 0), &m);
         assert!((px - 720).abs() <= 12, "{px}");
-        assert!(o.consume_right); // el flick sigue activado: el stick físico no se envía
+        assert!(o.consume_right); // the flick is still enabled: the physical stick is not sent
     }
 
     #[test]
-    fn flick_stick_barrido_gira_con_el_cambio_de_angulo() {
+    fn flick_stick_sweep_turns_with_the_angle_change() {
         let g = GyroTuning { flick: true, flick_time_ms: 20, flick_smooth_ms: 0, mouse_px_360: 3600.0, ..adv(GyroMode::Mouse) };
         let (mut st, mut t) = (GyroState::default(), 0u64);
         feed(&g, &mut st, &mut t, 2, (0, 0), &still());
         feed(&g, &mut st, &mut t, 10, EDGE_UP, &still());
         let px = sweep_to(&g, &mut st, &mut t, 90);
         assert!((px - 900).abs() <= 12, "{px}"); // 90° · 10 px/°
-        // con suavizado el total acaba igual, pero repartido en el tiempo
+        // with smoothing the total ends the same, but spread over time
         let g = GyroTuning { flick_smooth_ms: 60, ..g };
         let (mut st, mut t) = (GyroState::default(), 0u64);
         feed(&g, &mut st, &mut t, 2, (0, 0), &still());
@@ -829,8 +829,8 @@ mod tests {
     }
 
     #[test]
-    fn flick_stick_con_salida_a_stick_es_una_rampa_acotada() {
-        // 90° con el stick al tope a 180 °/s: necesita ≥ 1,5·90/180 = 0,75 s aunque se pidan 100 ms
+    fn flick_stick_with_stick_output_is_a_bounded_ramp() {
+        // 90° with the stick fully deflected at 180 deg/s: needs ≥ 1.5·90/180 = 0.75 s even if 100 ms are requested
         let g = GyroTuning { flick: true, flick_time_ms: 100, stick_turn_dps: 180.0, ..adv(GyroMode::Stick) };
         let (mut st, mut t) = (GyroState::default(), 0u64);
         feed(&g, &mut st, &mut t, 2, (0, 0), &still());
@@ -842,8 +842,8 @@ mod tests {
             assert!(o.consume_right);
         }
         assert!((deg - 90.0).abs() < 2.0, "{deg}");
-        assert!(peak > 20000, "{peak}"); // el pico llega casi al tope (justo lo que permite la rampa)
-        // con una velocidad de cámara mayor, cabe en el tiempo pedido
+        assert!(peak > 20000, "{peak}"); // the peak almost reaches the cap (exactly what the ramp allows)
+        // with a higher camera speed, it fits in the requested time
         let g = GyroTuning { stick_turn_dps: 1800.0, ..g };
         let (mut st, mut t) = (GyroState::default(), 0u64);
         feed(&g, &mut st, &mut t, 2, (0, 0), &still());
@@ -852,18 +852,18 @@ mod tests {
     }
 
     #[test]
-    fn flick_desactivado_no_consume_el_stick() {
+    fn flick_disabled_does_not_consume_the_stick() {
         let g = adv(GyroMode::Mouse);
         let (mut st, mut t) = (GyroState::default(), 0u64);
         let (px, _, o) = feed(&g, &mut st, &mut t, 10, EDGE_R, &still());
         assert!(!o.consume_right && px == 0 && st.info().flick_angle.is_none());
-        // modo del giro apagado: tampoco, aunque flick esté marcado
+        // gyro mode off: neither, even if flick is set
         let off = GyroTuning { flick: true, ..adv(GyroMode::Off) };
         assert!(!process_ex(Some(&still()), &off, &ctl(EDGE_R), true, 10, &mut GyroState::default()).consume_right);
     }
 
     #[test]
-    fn vista_previa_refleja_puerta_ratchet_y_raton() {
+    fn preview_reflects_gate_ratchet_and_mouse() {
         let g = adv(GyroMode::Mouse);
         let mut st = GyroState::default();
         let m = mv(0.0, 0.0, -90.0);

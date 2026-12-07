@@ -1,37 +1,37 @@
-//! Política de activación: decide, según el botón del usuario y los perfiles por juego,
-//! si Cloak debe estar activo y con qué salida/ajustes. Es una máquina de estados pura
-//! (sin Windows ni reloj propio) para poder probarla.
+//! Activation policy: decides, based on the user's button and the per-game profiles,
+//! whether Cloak should be active and with which output/settings. It is a pure state machine
+//! (no Windows or clock of its own) so that it can be tested.
 use crate::settings::{Profile, Settings, Tuning};
 use std::collections::HashSet;
 
-/// Tiempo que se mantiene activo tras cerrarse el juego (evita parpadeos al reiniciar el juego
-/// o con launchers que relanzan el proceso).
+/// Time it stays active after the game closes (avoids flicker when restarting the game
+/// or with launchers that relaunch the process).
 pub const GRACE_MS: u64 = 3000;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Decision {
     pub active: bool,
-    /// Perfil que está mandando ahora (por nombre), si lo hay.
+    /// Profile currently in control (by name), if any.
     pub profile: Option<String>,
-    /// Activo gracias a un perfil y no por el botón manual.
+    /// Active thanks to a profile and not the manual button.
     pub auto: bool,
     pub output: String,
     pub tuning: Tuning,
-    /// Nombre del perfil «usar el mando directamente» que tiene a Cloak en pausa: mientras exista,
-    /// `active` es `false` aunque el botón esté encendido o corra un perfil automático. Solo se informa
-    /// si, sin ese perfil, Cloak estaría activo (si estaba apagado no hay nada que pausar).
+    /// Name of the "use the controller directly" profile that has Cloak paused: while it exists,
+    /// `active` is `false` even if the button is on or an automatic profile is running. Only reported
+    /// if, without that profile, Cloak would be active (if it was off there is nothing to pause).
     pub paused_by: Option<String>,
 }
 
 #[derive(Default)]
 pub struct Policy {
     manual: bool,
-    /// El usuario apagó mientras un perfil lo mantenía activo: no se reactiva hasta que
-    /// el perfil deje de coincidir.
+    /// The user turned it off while a profile kept it active: it is not reactivated until
+    /// the profile stops matching.
     suppressed: Option<String>,
     matched: Option<Profile>,
     last_match_ms: Option<u64>,
-    /// Perfil de paso-a-través en marcha (con la misma gracia que `matched`).
+    /// Pass-through profile running (with the same grace as `matched`).
     pass: Option<Profile>,
     last_pass_ms: Option<u64>,
 }
@@ -41,16 +41,16 @@ impl Policy {
 
     pub fn manual(&self) -> bool { self.manual }
 
-    /// El usuario pulsa el botón principal.
+    /// The user presses the main button.
     pub fn set_manual(&mut self, on: bool) {
         self.manual = on;
-        // Apagar mientras un perfil está activo = "ahora no": se respeta hasta que el juego cierre.
+        // Turning off while a profile is active = "not now": respected until the game closes.
         self.suppressed = if on { None } else { self.matched.as_ref().map(|p| p.id.clone()) };
     }
 
-    /// Avanza un instante. `running` = ejecutables en marcha (en minúsculas).
+    /// Advances one instant. `running` = running executables (lowercase).
     pub fn tick(&mut self, now_ms: u64, running: &HashSet<String>, s: &Settings) -> Decision {
-        // El paso-a-través manda sobre todo lo demás; su gracia evita parpadeos al relanzar el juego.
+        // Pass-through takes precedence over everything else; its grace avoids flicker when the game is relaunched.
         let pass_hit = s.profiles.iter().find(|p| p.enabled && p.passthrough && running.contains(&p.exe)).cloned();
         match pass_hit {
             Some(p) => {
@@ -64,7 +64,7 @@ impl Policy {
                 }
             }
         }
-        // Los perfiles de paso-a-través no se emparejan como perfil normal.
+        // Pass-through profiles are not matched as a normal profile.
         let hit = s.profiles.iter().find(|p| p.enabled && !p.passthrough && running.contains(&p.exe)).cloned();
         match hit {
             Some(p) => {
@@ -115,7 +115,7 @@ mod tests {
     }
 
     #[test]
-    fn sin_nada_esta_apagado() {
+    fn nothing_means_off() {
         let mut p = Policy::new(false);
         let d = p.tick(0, &set(&[]), &settings());
         assert!(!d.active && !d.auto && d.profile.is_none());
@@ -123,7 +123,7 @@ mod tests {
     }
 
     #[test]
-    fn manual_activa_con_salida_global() {
+    fn manual_activates_with_global_output() {
         let mut p = Policy::new(false);
         p.set_manual(true);
         let d = p.tick(0, &set(&[]), &settings());
@@ -131,7 +131,7 @@ mod tests {
     }
 
     #[test]
-    fn perfil_activa_solo_y_aplica_su_salida() {
+    fn profile_activates_alone_and_applies_its_output() {
         let mut p = Policy::new(false);
         let d = p.tick(0, &set(&["eldenring.exe"]), &settings());
         assert!(d.active && d.auto);
@@ -140,32 +140,32 @@ mod tests {
     }
 
     #[test]
-    fn gracia_al_cerrar_el_juego() {
+    fn grace_when_the_game_closes() {
         let mut p = Policy::new(false);
         let s = settings();
         p.tick(0, &set(&["eldenring.exe"]), &s);
         assert!(p.tick(1000, &set(&[]), &s).active);
         assert!(p.tick(2999, &set(&[]), &s).active);
         assert!(!p.tick(3000, &set(&[]), &s).active);
-        // y se reactiva si el juego vuelve
+        // and it is reactivated if the game comes back
         assert!(p.tick(4000, &set(&["eldenring.exe"]), &s).active);
     }
 
     #[test]
-    fn apagar_a_mano_con_perfil_se_respeta_hasta_que_cierre() {
+    fn manual_off_with_profile_is_respected_until_it_closes() {
         let mut p = Policy::new(false);
         let s = settings();
         p.tick(0, &set(&["eldenring.exe"]), &s);
         p.set_manual(false);
         assert!(!p.tick(100, &set(&["eldenring.exe"]), &s).active);
         assert!(!p.tick(200, &set(&["eldenring.exe"]), &s).active);
-        // el juego se cierra más allá de la gracia → se libera la supresión
+        // the game closes beyond the grace → the suppression is released
         p.tick(5000, &set(&[]), &s);
         assert!(p.tick(6000, &set(&["eldenring.exe"]), &s).active);
     }
 
     #[test]
-    fn manual_encendido_mas_perfil_usa_la_salida_del_perfil_pero_no_es_auto() {
+    fn manual_on_plus_profile_uses_the_profile_output_but_is_not_auto() {
         let mut p = Policy::new(true);
         let d = p.tick(0, &set(&["eldenring.exe"]), &settings());
         assert!(d.active && !d.auto);
@@ -173,7 +173,7 @@ mod tests {
     }
 
     #[test]
-    fn perfil_desactivado_no_cuenta_y_manda_el_primero() {
+    fn disabled_profile_does_not_count_and_the_first_one_wins() {
         let mut s = settings();
         s.profiles[0].enabled = false;
         let mut p = Policy::new(false);
@@ -183,25 +183,25 @@ mod tests {
     }
 
     #[test]
-    fn apagar_en_un_juego_no_bloquea_otro_perfil() {
+    fn turning_off_in_one_game_does_not_block_another_profile() {
         let mut p = Policy::new(false);
         let s = settings();
         p.tick(0, &set(&["eldenring.exe"]), &s);
         p.set_manual(false);
         assert!(!p.tick(100, &set(&["eldenring.exe"]), &s).active);
         let mut s2 = s.clone();
-        s2.profiles[0].enabled = false; // Elden deja de contar; abre otro perfil distinto
+        s2.profiles[0].enabled = false; // Elden stops counting; opens a different profile
         let d = p.tick(200, &set(&["eldenring.exe", "otro.exe"]), &s2);
         assert_eq!(d.profile.as_deref(), Some("Otro"));
         assert!(d.active, "otro perfil distinto debe activarse");
     }
 
     #[test]
-    fn reloj_que_retrocede_no_revienta() {
+    fn clock_going_backwards_does_not_blow_up() {
         let mut p = Policy::new(false);
         let s = settings();
         p.tick(10_000, &set(&["eldenring.exe"]), &s);
-        // now menor que last_match: saturating_sub → sigue dentro de la gracia
+        // now less than last_match: saturating_sub → still within the grace
         assert!(p.tick(5, &set(&[]), &s).active);
     }
 
@@ -212,21 +212,21 @@ mod tests {
     }
 
     #[test]
-    fn paso_a_traves_con_cloak_apagado_no_hace_nada() {
+    fn passthrough_with_cloak_off_does_nothing() {
         let mut p = Policy::new(false);
         let d = p.tick(0, &set(&["dolphin.exe"]), &settings_pt());
         assert!(!d.active && d.paused_by.is_none() && d.profile.is_none());
     }
 
     #[test]
-    fn paso_a_traves_pausa_el_manual_y_vuelve_tras_la_gracia() {
+    fn passthrough_pauses_manual_and_returns_after_the_grace() {
         let mut p = Policy::new(true);
         let s = settings_pt();
         assert!(p.tick(0, &set(&[]), &s).active);
         let d = p.tick(500, &set(&["dolphin.exe"]), &s);
         assert!(!d.active && !d.auto && d.paused_by.as_deref() == Some("Dolphin"));
-        assert!(p.manual(), "el botón sigue encendido por debajo");
-        // cierra el juego: sigue en pausa durante la gracia (sin parpadeo) y luego vuelve solo
+        assert!(p.manual(), "the button is still on underneath");
+        // closes the game: stays paused during the grace (no flicker) and then comes back on its own
         assert!(!p.tick(1000, &set(&[]), &s).active);
         assert!(!p.tick(3499, &set(&[]), &s).active);
         let d = p.tick(3500, &set(&[]), &s);
@@ -234,13 +234,13 @@ mod tests {
     }
 
     #[test]
-    fn paso_a_traves_tiene_prioridad_sobre_perfil_automatico_y_este_se_aplica_al_salir() {
+    fn passthrough_takes_priority_over_auto_profile_which_applies_on_exit() {
         let mut p = Policy::new(false);
         let s = settings_pt();
         let both = set(&["eldenring.exe", "dolphin.exe"]);
         let d = p.tick(0, &both, &s);
         assert!(!d.active && !d.auto && d.paused_by.as_deref() == Some("Dolphin"));
-        // Dolphin se cierra, Elden sigue: tras la gracia se aplica Elden
+        // Dolphin closes, Elden stays: after the grace Elden is applied
         let only = set(&["eldenring.exe"]);
         assert!(!p.tick(1000, &only, &s).active);
         let d = p.tick(3000, &only, &s);
@@ -248,7 +248,7 @@ mod tests {
     }
 
     #[test]
-    fn paso_a_traves_no_parpadea_si_el_juego_se_relanza() {
+    fn passthrough_does_not_flicker_if_the_game_relaunches() {
         let mut p = Policy::new(true);
         let s = settings_pt();
         p.tick(0, &set(&["dolphin.exe"]), &s);
@@ -258,7 +258,7 @@ mod tests {
     }
 
     #[test]
-    fn paso_a_traves_desactivado_no_cuenta_y_manual_durante_la_pausa_se_conserva() {
+    fn disabled_passthrough_does_not_count_and_manual_during_pause_is_kept() {
         let mut s = settings_pt();
         s.profiles[2].enabled = false;
         let mut p = Policy::new(true);
@@ -266,7 +266,7 @@ mod tests {
         let s = settings_pt();
         let mut p = Policy::new(false);
         p.tick(0, &set(&["dolphin.exe"]), &s);
-        p.set_manual(true); // se enciende en pausa: sigue pausado y se activa al terminar
+        p.set_manual(true); // turned on while paused: stays paused and activates at the end
         assert!(!p.tick(100, &set(&["dolphin.exe"]), &s).active);
         assert!(p.tick(10_000, &set(&[]), &s).active);
     }

@@ -1,15 +1,15 @@
-//! Registro local de Cloakpad. SIEMPRE activo, SOLO en disco y SIN red: nada de lo que se escribe aquí sale
-//! del equipo salvo que el usuario lo copie él mismo (ver `report.rs`, que además redacta datos personales).
+//! Cloakpad's local log. ALWAYS on, ONLY on disk and WITHOUT network: nothing written here leaves the computer
+//! unless the user copies it themselves (see `report.rs`, which also redacts personal data).
 //!
-//! * Carpeta: `<carpeta de ajustes>/logs` (`%APPDATA%\cloakpad\logs` en Windows).
-//! * Rotación: `cloakpad.log` + `cloakpad.1.log` … `cloakpad.4.log` (5 ficheros, ~512 KB cada uno).
-//! * Formato: `2026-12-07 10:11:12.123Z INFO  mensaje` (UTC; una línea por evento).
-//! * Antes de `init()` los mensajes se descartan: la CLI y los tests no escriben nada en disco.
-//! * Qué NO se registra: pulsaciones ni valores de los sticks, títulos de ventanas. Los nombres de proceso/perfil
-//!   solo aparecen entre marcas `[[proc:…]]` (ver [`proc_tag`]) para poder omitirlos al compartir un informe.
+//! * Folder: `<settings folder>/logs` (`%APPDATA%\cloakpad\logs` on Windows).
+//! * Rotation: `cloakpad.log` + `cloakpad.1.log` … `cloakpad.4.log` (5 files, ~512 KB each).
+//! * Format: `2026-12-07 10:11:12.123Z INFO  message` (UTC; one line per event).
+//! * Before `init()` messages are discarded: the CLI and the tests write nothing to disk.
+//! * What is NOT logged: key presses or stick values, window titles. Process/profile names only appear between
+//!   `[[proc:…]]` tags (see [`proc_tag`]) so they can be omitted when sharing a report.
 //!
-//! Además: informe de cierre inesperado (`crash-*.txt`, escrito por el *panic hook*) y detección, en el arranque
-//! siguiente, de que la sesión anterior terminó mal (fichero `running.flag`).
+//! Also: crash report (`crash-*.txt`, written by the *panic hook*) and detection, at the next startup, that the
+//! previous session ended badly (`running.flag` file).
 use std::{
     fs,
     io::Write,
@@ -33,12 +33,12 @@ impl Level {
     }
 }
 
-/// Carpeta de los registros.
+/// Log folder.
 pub fn logs_dir() -> PathBuf { crate::platform::config_dir().join("logs") }
 
-// ───────────────────────── escritor con rotación ─────────────────────────
+// ───────────────────────── writer with rotation ─────────────────────────
 
-/// Fichero de registro con rotación por tamaño. Abre en cada línea (así nada se pierde si el proceso muere).
+/// Log file with size-based rotation. Opens on every line (so nothing is lost if the process dies).
 pub struct LogFile {
     dir: PathBuf,
     max_bytes: u64,
@@ -79,16 +79,16 @@ static SINK: Mutex<Option<LogFile>> = Mutex::new(None);
 
 fn sink() -> MutexGuard<'static, Option<LogFile>> { SINK.lock().unwrap_or_else(|e| e.into_inner()) }
 
-/// Activa el registro en la carpeta estándar. Idempotente.
+/// Enables logging in the standard folder. Idempotent.
 pub fn init() {
     let mut s = sink();
     if s.is_none() { *s = LogFile::new(&logs_dir(), MAX_FILE_BYTES, MAX_FILES).ok(); }
 }
 
-// ───────────────────────── formato ─────────────────────────
+// ───────────────────────── format ─────────────────────────
 
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
-    // Algoritmo de H. Hinnant (días desde 1970-01-01 → año, mes, día).
+    // H. Hinnant's algorithm (days since 1970-01-01 → year, month, day).
     let z = z + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
@@ -107,7 +107,7 @@ pub fn fmt_ts(secs: u64, millis: u32) -> String {
     format!("{y:04}-{mo:02}-{d:02} {:02}:{:02}:{:02}.{millis:03}Z", r / 3600, r % 3600 / 60, r % 60)
 }
 
-/// Marca de tiempo compacta para nombres de fichero: `20261207-101112`.
+/// Compact timestamp for file names: `20261207-101112`.
 pub fn fmt_ts_file(secs: u64) -> String {
     let (y, mo, d) = civil_from_days((secs / 86_400) as i64);
     let r = secs % 86_400;
@@ -119,7 +119,7 @@ fn now() -> (u64, u32) {
     (d.as_secs(), d.subsec_millis())
 }
 
-/// Una línea de registro lista para escribir (sin saltos de línea, longitud acotada).
+/// A log line ready to write (no line breaks, bounded length).
 pub fn format_line(secs: u64, millis: u32, level: Level, msg: &str) -> String {
     let mut m: String = msg.replace("\r\n", " | ").replace(['\n', '\r'], " | ");
     if m.chars().count() > MAX_LINE_CHARS {
@@ -128,7 +128,7 @@ pub fn format_line(secs: u64, millis: u32, level: Level, msg: &str) -> String {
     format!("{} {} {}", fmt_ts(secs, millis), level.tag(), m)
 }
 
-// ───────────────────────── API pública ─────────────────────────
+// ───────────────────────── public API ─────────────────────────
 
 pub fn log(level: Level, msg: impl AsRef<str>) {
     let (s, ms) = now();
@@ -140,7 +140,7 @@ pub fn info(msg: impl AsRef<str>) { log(Level::Info, msg) }
 pub fn warn(msg: impl AsRef<str>) { log(Level::Warn, msg) }
 pub fn error(msg: impl AsRef<str>) { log(Level::Error, msg) }
 
-/// Versión sin esperas para el *panic hook* (el pánico pudo ocurrir con el candado cogido).
+/// No-wait version for the *panic hook* (the panic may have happened with the lock held).
 fn error_nowait(msg: &str) {
     let (s, ms) = now();
     let line = format_line(s, ms, Level::Error, msg);
@@ -151,10 +151,10 @@ fn error_nowait(msg: &str) {
     }
 }
 
-/// Marca un nombre de proceso/perfil dentro de un mensaje. [`strip_proc_tags`] lo quita o lo omite.
+/// Tags a process/profile name inside a message. [`strip_proc_tags`] strips or omits it.
 pub fn proc_tag(name: &str) -> String { format!("[[proc:{name}]]") }
 
-/// Sustituye cada `[[proc:X]]` por `X` (`keep`) o por `<proceso omitido>`.
+/// Replaces each `[[proc:X]]` with `X` (`keep`) or with `<process omitted>`.
 pub fn strip_proc_tags(text: &str, keep: bool) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -163,7 +163,7 @@ pub fn strip_proc_tags(text: &str, keep: bool) -> String {
         let after = &rest[i + 7..];
         match after.find("]]") {
             Some(j) => {
-                if keep { out.push_str(&after[..j]); } else { out.push_str("<proceso omitido>"); }
+                if keep { out.push_str(&after[..j]); } else { out.push_str("<process omitted>"); }
                 rest = &after[j + 2..];
             }
             None => { out.push_str(&rest[i..]); rest = ""; }
@@ -173,12 +173,12 @@ pub fn strip_proc_tags(text: &str, keep: bool) -> String {
     out
 }
 
-/// Últimas `n` líneas del registro (de la más antigua a la más reciente), leyendo los ficheros rotados si hace falta.
+/// Last `n` log lines (oldest to newest), reading the rotated files if needed.
 pub fn tail_lines(n: usize) -> Vec<String> { tail_in(&logs_dir(), n) }
 
 pub fn tail_in(dir: &Path, n: usize) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    // del más reciente (cloakpad.log) al más antiguo; se añade por delante
+    // from newest (cloakpad.log) to oldest; prepended
     let mut names = vec!["cloakpad.log".to_string()];
     names.extend((1..MAX_FILES).map(|i| format!("cloakpad.{i}.log")));
     for name in names {
@@ -193,38 +193,38 @@ pub fn tail_in(dir: &Path, n: usize) -> Vec<String> {
     out.split_off(skip)
 }
 
-// ───────────────────────── cierre inesperado ─────────────────────────
+// ───────────────────────── unexpected close ─────────────────────────
 
 static CRASHED_THIS_SESSION: AtomicBool = AtomicBool::new(false);
 
-/// Texto del informe de cierre inesperado (puro, para probarlo).
+/// Text of the crash report (pure, to test it).
 pub fn crash_report_text(version: &str, when: &str, thread: &str, message: &str, location: &str, backtrace: &str) -> String {
     format!(
-        "Cloakpad - informe de cierre inesperado\nVersion: {version}\nFecha (UTC): {when}\nHilo: {thread}\nMensaje: {message}\nUbicacion: {location}\n\nBacktrace:\n{backtrace}\n"
+        "Cloakpad - crash report\nVersion: {version}\nDate (UTC): {when}\nThread: {thread}\nMessage: {message}\nLocation: {location}\n\nBacktrace:\n{backtrace}\n"
     )
 }
 
-/// Instala el *panic hook*: escribe `crash-AAAAMMDD-HHMMSS.txt` en la carpeta de registros (mensaje, ubicación,
-/// backtrace), lo anota en el registro y llama al hook anterior. Hay que llamar antes a `init()`.
+/// Installs the *panic hook*: writes `crash-YYYYMMDD-HHMMSS.txt` in the log folder (message, location,
+/// backtrace), notes it in the log and calls the previous hook. `init()` must be called first.
 pub fn install_panic_hook(version: &'static str) {
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         CRASHED_THIS_SESSION.store(true, Ordering::SeqCst);
         let message = match info.payload().downcast_ref::<&str>() {
             Some(s) => (*s).to_string(),
-            None => info.payload().downcast_ref::<String>().cloned().unwrap_or_else(|| "(sin mensaje)".into()),
+            None => info.payload().downcast_ref::<String>().cloned().unwrap_or_else(|| "(no message)".into()),
         };
-        let location = info.location().map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column())).unwrap_or_else(|| "(desconocida)".into());
-        let thread = std::thread::current().name().unwrap_or("(sin nombre)").to_string();
+        let location = info.location().map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column())).unwrap_or_else(|| "(unknown)".into());
+        let thread = std::thread::current().name().unwrap_or("(unnamed)").to_string();
         let bt = std::backtrace::Backtrace::force_capture().to_string();
         let (secs, ms) = now();
         let name = write_crash_report(&logs_dir(), version, &thread, &message, &location, &bt, secs, ms);
-        error_nowait(&format!("PANIC en el hilo «{thread}» ({location}): {message} - informe: {}", name.as_deref().unwrap_or("(no se pudo escribir)")));
+        error_nowait(&format!("PANIC in thread \"{thread}\" ({location}): {message} - report: {}", name.as_deref().unwrap_or("(could not be written)")));
         prev(info);
     }));
 }
 
-/// Escribe `crash-AAAAMMDD-HHMMSS.txt` en `dir` (y poda los antiguos). Devuelve el nombre del fichero.
+/// Writes `crash-YYYYMMDD-HHMMSS.txt` in `dir` (and prunes the old ones). Returns the file name.
 #[allow(clippy::too_many_arguments)]
 pub fn write_crash_report(dir: &Path, version: &str, thread: &str, message: &str, location: &str, backtrace: &str, secs: u64, ms: u32) -> Option<String> {
     let text = crash_report_text(version, &fmt_ts(secs, ms), thread, message, location, backtrace);
@@ -243,7 +243,7 @@ fn crash_files(dir: &Path) -> Vec<(String, SystemTime)> {
             Some((name, e.metadata().ok()?.modified().ok()?))
         })
         .collect();
-    v.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.cmp(&a.0))); // más reciente primero
+    v.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.cmp(&a.0))); // newest first
     v
 }
 
@@ -253,24 +253,24 @@ fn prune_crashes(dir: &Path) {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PrevKind {
-    /// Hubo un pánico (hay informe `crash-*.txt`).
+    /// There was a panic (a `crash-*.txt` report exists).
     Panic,
-    /// El proceso desapareció sin cerrar (matado, fallo nativo, corte de luz…) y no hay informe.
+    /// The process vanished without closing (killed, native fault, power cut…) and there is no report.
     Abrupt,
 }
 
 #[derive(Clone, Debug)]
 pub struct PrevSession {
     pub kind: PrevKind,
-    /// Nombre del informe `crash-*.txt`, si lo hay.
+    /// Name of the `crash-*.txt` report, if any.
     pub crash_file: Option<String>,
-    /// Contenido del informe (sin redactar; `report.rs` lo redacta al compartirlo).
+    /// Content of the report (unredacted; `report.rs` redacts it when sharing).
     pub crash_text: Option<String>,
 }
 
 static PREVIOUS: OnceLock<Option<PrevSession>> = OnceLock::new();
 
-/// Momento de arranque del sistema (segundos Unix), para no confundir un apagado/reinicio con un cierre brusco.
+/// System boot time (Unix seconds), so a shutdown/reboot is not mistaken for an abrupt close.
 fn boot_unix() -> Option<u64> {
     #[cfg(windows)]
     {
@@ -286,19 +286,19 @@ fn boot_unix() -> Option<u64> {
     None
 }
 
-/// Lógica de `begin_session` sobre una carpeta concreta (para probarla).
+/// Logic of `begin_session` on a specific folder (to test it).
 pub fn begin_in(dir: &Path, boot: Option<u64>, version: &str) -> Option<PrevSession> {
     let _ = fs::create_dir_all(dir);
     let flag = dir.join(FLAG);
     let started = fs::metadata(&flag).ok().and_then(|m| m.modified().ok());
     let prev = started.and_then(|t0| {
-        // ¿hay un informe de pánico de esa sesión (posterior a su arranque)?
+        // is there a panic report from that session (newer than its start)?
         let crash = crash_files(dir).into_iter().find(|(_, t)| *t >= t0);
         if let Some((name, _)) = crash {
             let text = fs::read_to_string(dir.join(&name)).ok();
             return Some(PrevSession { kind: PrevKind::Panic, crash_file: Some(name), crash_text: text });
         }
-        // sin informe: si el flag es anterior al último arranque del sistema, fue un apagado/reinicio normal
+        // no report: if the flag predates the last system boot, it was a normal shutdown/reboot
         let t0s = t0.duration_since(UNIX_EPOCH).ok()?.as_secs();
         if boot.is_some_and(|b| t0s + 2 < b) { return None; }
         Some(PrevSession { kind: PrevKind::Abrupt, crash_file: None, crash_text: None })
@@ -307,19 +307,19 @@ pub fn begin_in(dir: &Path, boot: Option<u64>, version: &str) -> Option<PrevSess
     prev
 }
 
-/// Cierre limpio: borra la marca de sesión (salvo que esta sesión haya tenido un pánico: así el aviso saldrá igual).
+/// Clean close: deletes the session flag (unless this session had a panic: the warning will still show).
 pub fn end_in(dir: &Path, crashed: bool) {
     if !crashed { let _ = fs::remove_file(dir.join(FLAG)); }
 }
 
-/// Al arrancar (con la instancia única ya obtenida): detecta si la sesión anterior terminó mal, lo anota en el
-/// registro y deja la marca de esta sesión. Devuelve lo detectado (también disponible con [`previous_session`]).
+/// At startup (once the single instance is acquired): detects whether the previous session ended badly, notes it in
+/// the log and leaves this session's flag. Returns what was detected (also available via [`previous_session`]).
 pub fn begin_session(version: &str) -> Option<PrevSession> {
     init();
     let prev = begin_in(&logs_dir(), boot_unix(), version);
     match &prev {
-        Some(p) if p.kind == PrevKind::Panic => warn(format!("Cierre inesperado detectado: la sesión anterior terminó con un pánico (informe {}).", p.crash_file.as_deref().unwrap_or("?"))),
-        Some(_) => warn("Cierre inesperado detectado: la sesión anterior no terminó con normalidad y no dejó informe de pánico."),
+        Some(p) if p.kind == PrevKind::Panic => warn(format!("Unexpected close detected: the previous session ended with a panic (report {}).", p.crash_file.as_deref().unwrap_or("?"))),
+        Some(_) => warn("Unexpected close detected: the previous session did not end normally and left no panic report."),
         None => {}
     }
     let _ = PREVIOUS.set(prev.clone());
@@ -328,9 +328,9 @@ pub fn begin_session(version: &str) -> Option<PrevSession> {
 
 pub fn previous_session() -> Option<PrevSession> { PREVIOUS.get().cloned().flatten() }
 
-/// Cierre normal de la aplicación.
+/// Normal application close.
 pub fn end_session() {
-    info("Cloakpad se cierra con normalidad.");
+    info("Cloakpad is closing normally.");
     end_in(&logs_dir(), CRASHED_THIS_SESSION.load(Ordering::SeqCst));
 }
 
@@ -345,15 +345,15 @@ mod tests {
     }
 
     #[test]
-    fn marca_de_tiempo() {
+    fn timestamp() {
         assert_eq!(fmt_ts(0, 0), "1970-01-01 00:00:00.000Z");
         assert_eq!(fmt_ts(1_700_000_000, 42), "2023-11-14 22:13:20.042Z");
-        assert_eq!(fmt_ts(951_782_400, 0), "2000-02-29 00:00:00.000Z"); // bisiesto
+        assert_eq!(fmt_ts(951_782_400, 0), "2000-02-29 00:00:00.000Z"); // leap year
         assert_eq!(fmt_ts_file(1_700_000_000), "20231114-221320");
     }
 
     #[test]
-    fn linea_sin_saltos_y_acotada() {
+    fn line_without_breaks_and_bounded() {
         let l = format_line(0, 0, Level::Warn, "a\nb\r\nc");
         assert_eq!(l, "1970-01-01 00:00:00.000Z WARN  a | b | c");
         let long = format_line(0, 0, Level::Info, &"x".repeat(5000));
@@ -361,14 +361,14 @@ mod tests {
     }
 
     #[test]
-    fn rotacion_maximo_cinco_ficheros() {
+    fn rotation_keeps_at_most_five_files() {
         let d = tmp("rot");
         let mut f = LogFile::new(&d, 200, 5).unwrap();
-        for i in 0..200 { f.append(&format!("linea numero {i:04} con relleno para ocupar espacio")); }
+        for i in 0..200 { f.append(&format!("line number {i:04} with filler to take up space")); }
         let n = fs::read_dir(&d).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("cloakpad")).count();
         assert_eq!(n, 5);
         for e in fs::read_dir(&d).unwrap().flatten() { assert!(e.metadata().unwrap().len() <= 200 + 80); }
-        // lo más reciente se conserva y el orden es correcto
+        // the newest is kept and the order is correct
         let t = tail_in(&d, 3);
         assert_eq!(t.len(), 3);
         assert!(t[2].contains("0199") && t[0].contains("0197"), "{t:?}");
@@ -376,44 +376,44 @@ mod tests {
     }
 
     #[test]
-    fn tail_cruza_ficheros_rotados() {
+    fn tail_spans_rotated_files() {
         let d = tmp("tail");
         let mut f = LogFile::new(&d, 100, 5).unwrap();
         for i in 0..12 { f.append(&format!("L{i:02} ................................")); }
         let all = tail_in(&d, 1000);
         assert!(all.len() > 5, "{all:?}");
-        assert!(all.windows(2).all(|w| w[0] < w[1]), "orden cronológico: {all:?}");
+        assert!(all.windows(2).all(|w| w[0] < w[1]), "chronological order: {all:?}");
         assert_eq!(all.last().unwrap()[..3], *"L11");
         let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
-    fn escritura_desde_varios_hilos() {
-        let d = tmp("hilos");
+    fn writing_from_several_threads() {
+        let d = tmp("threads");
         let f = std::sync::Arc::new(Mutex::new(LogFile::new(&d, 1 << 20, 5).unwrap()));
         let hs: Vec<_> = (0..4).map(|t| {
             let f = f.clone();
-            std::thread::spawn(move || for i in 0..50 { f.lock().unwrap().append(&format!("hilo {t} linea {i}")); })
+            std::thread::spawn(move || for i in 0..50 { f.lock().unwrap().append(&format!("thread {t} line {i}")); })
         }).collect();
         for h in hs { h.join().unwrap(); }
         let lines = tail_in(&d, 1000);
         assert_eq!(lines.len(), 200);
-        assert!(lines.iter().all(|l| l.starts_with("hilo ")));
+        assert!(lines.iter().all(|l| l.starts_with("thread ")));
         let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
-    fn escribe_el_informe_de_cierre() {
+    fn writes_the_crash_report() {
         let d = tmp("crashw");
-        let n = write_crash_report(&d, "9.9.9", "hilo-x", "mensaje", "src/a.rs:1:2", "frames", 1_700_000_000, 5).unwrap();
+        let n = write_crash_report(&d, "9.9.9", "thread-x", "message", "src/a.rs:1:2", "frames", 1_700_000_000, 5).unwrap();
         assert_eq!(n, "crash-20231114-221320.txt");
         let t = fs::read_to_string(d.join(&n)).unwrap();
-        assert!(t.contains("9.9.9") && t.contains("hilo-x") && t.contains("mensaje") && t.contains("src/a.rs:1:2") && t.contains("frames"));
+        assert!(t.contains("9.9.9") && t.contains("thread-x") && t.contains("message") && t.contains("src/a.rs:1:2") && t.contains("frames"));
         let _ = fs::remove_dir_all(&d);
     }
 
-    /// De extremo a extremo con el hook real: `cargo test -p cloakpad-core panic_hook_e2e -- --ignored`
-    /// (cambia APPDATA del proceso de prueba a una carpeta temporal; por eso no corre con los demás).
+    /// End to end with the real hook: `cargo test -p cloakpad-core panic_hook_e2e -- --ignored`
+    /// (changes APPDATA of the test process to a temporary folder; that is why it does not run with the others).
     #[test]
     #[ignore]
     fn panic_hook_e2e() {
@@ -423,18 +423,18 @@ mod tests {
         init();
         assert!(begin_session("e2e").is_none());
         install_panic_hook("e2e");
-        let r = std::thread::Builder::new().name("hilo-que-falla".into()).spawn(|| { info("antes del fallo"); panic!("fallo de prueba e2e"); }).unwrap().join();
+        let r = std::thread::Builder::new().name("failing-thread".into()).spawn(|| { info("before the failure"); panic!("e2e test failure"); }).unwrap().join();
         assert!(r.is_err());
         let dir = logs_dir();
         let crash = crash_files(&dir);
         assert_eq!(crash.len(), 1, "{crash:?}");
         let text = fs::read_to_string(dir.join(&crash[0].0)).unwrap();
-        for s in ["fallo de prueba e2e", "hilo-que-falla", "applog.rs", "Backtrace:"] { assert!(text.contains(s), "{s}
+        for s in ["e2e test failure", "failing-thread", "applog.rs", "Backtrace:"] { assert!(text.contains(s), "{s}
 {text}"); }
         let log = tail_lines(10).join("
 ");
-        assert!(log.contains("antes del fallo") && log.contains("PANIC en el hilo"), "{log}");
-        end_session(); // con pánico en la sesión, la marca se conserva
+        assert!(log.contains("before the failure") && log.contains("PANIC in thread"), "{log}");
+        end_session(); // with a panic in the session, the flag is kept
         assert!(dir.join(FLAG).exists());
         let p = begin_in(&dir, None, "e2e").unwrap();
         assert_eq!(p.kind, PrevKind::Panic);
@@ -442,48 +442,48 @@ mod tests {
     }
 
     #[test]
-    fn marcas_de_proceso() {
-        let m = format!("Perfil {} activo; otro {}", proc_tag("eldenring.exe"), proc_tag("a b"));
-        assert_eq!(strip_proc_tags(&m, true), "Perfil eldenring.exe activo; otro a b");
-        assert_eq!(strip_proc_tags(&m, false), "Perfil <proceso omitido> activo; otro <proceso omitido>");
-        assert_eq!(strip_proc_tags("sin marcas [[proc:abierta", false), "sin marcas [[proc:abierta");
+    fn process_tags() {
+        let m = format!("Profile {} active; other {}", proc_tag("eldenring.exe"), proc_tag("a b"));
+        assert_eq!(strip_proc_tags(&m, true), "Profile eldenring.exe active; other a b");
+        assert_eq!(strip_proc_tags(&m, false), "Profile <process omitted> active; other <process omitted>");
+        assert_eq!(strip_proc_tags("no tags [[proc:open", false), "no tags [[proc:open");
     }
 
     #[test]
-    fn informe_de_cierre() {
+    fn crash_report() {
         let t = crash_report_text("0.1.0", "2026-01-01 00:00:00.000Z", "main", "boom", "a.rs:1:2", "bt");
         for s in ["0.1.0", "main", "boom", "a.rs:1:2", "Backtrace:\nbt"] { assert!(t.contains(s), "{s}"); }
     }
 
     #[test]
-    fn deteccion_de_cierres_malos() {
-        let d = tmp("sesion");
-        // primer arranque: nada previo
+    fn detection_of_bad_closes() {
+        let d = tmp("session");
+        // first start: nothing before
         assert!(begin_in(&d, None, "t").is_none());
-        // cierre limpio: la siguiente sesión no ve nada
+        // clean close: the next session sees nothing
         end_in(&d, false);
         assert!(begin_in(&d, None, "t").is_none());
-        // sin cierre limpio y sin informe: cierre brusco
+        // no clean close and no report: abrupt close
         let p = begin_in(&d, None, "t").unwrap();
         assert_eq!(p.kind, PrevKind::Abrupt);
-        // ...salvo que el flag sea anterior al arranque del sistema (apagado/reinicio)
+        // ...unless the flag predates the system boot (shutdown/reboot)
         let far = now().0 + 10_000;
         assert!(begin_in(&d, Some(far), "t").is_none());
-        // con informe de pánico posterior al arranque de la sesión
+        // with a panic report newer than the session start
         std::thread::sleep(std::time::Duration::from_millis(30));
-        fs::write(d.join("crash-20990101-000000.txt"), "informe").unwrap();
+        fs::write(d.join("crash-20990101-000000.txt"), "report").unwrap();
         let p = begin_in(&d, None, "t").unwrap();
         assert_eq!(p.kind, PrevKind::Panic);
         assert_eq!(p.crash_file.as_deref(), Some("crash-20990101-000000.txt"));
-        assert_eq!(p.crash_text.as_deref(), Some("informe"));
-        // cierre «limpio» tras un pánico en la sesión: el flag se conserva
+        assert_eq!(p.crash_text.as_deref(), Some("report"));
+        // "clean" close after a panic in the session: the flag is kept
         end_in(&d, true);
         assert!(d.join(FLAG).exists());
         let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
-    fn solo_se_guardan_cinco_informes() {
+    fn only_five_reports_are_kept() {
         let d = tmp("crashes");
         fs::create_dir_all(&d).unwrap();
         for i in 0..8 {

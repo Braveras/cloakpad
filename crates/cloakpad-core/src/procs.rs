@@ -1,11 +1,11 @@
-//! Procesos en marcha: para detectar juegos (perfiles) y para ofrecer una lista al usuario.
+//! Running processes: to detect games (profiles) and to offer a list to the user.
 use std::collections::HashSet;
 
-/// Nombres de ejecutable (en minúsculas, normalizados con `settings::normalize_exe`) de todos los
-/// procesos en marcha. En Linux incluye los `.exe` de Wine/Proton.
+/// Executable names (lowercase, normalized with `settings::normalize_exe`) of all the
+/// running processes. On Linux it includes Wine/Proton `.exe`s.
 pub fn running_exes() -> HashSet<String> { crate::platform::running_exes() }
 
-/// Procesos del sistema con ventana que nunca son un juego: se ocultan de la lista de perfiles.
+/// System processes with a window that are never a game: hidden from the profile list.
 const SYSTEM_NOISE: &[&str] = &[
     "applicationframehost.exe", "textinputhost.exe", "openwith.exe", "systemsettings.exe", "explorer.exe",
     "searchhost.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe", "lockapp.exe", "widgets.exe",
@@ -14,15 +14,15 @@ const SYSTEM_NOISE: &[&str] = &[
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct App {
-    /// Ejecutable en minúsculas ("eldenring.exe").
+    /// Executable in lowercase ("eldenring.exe").
     pub exe: String,
-    /// Título de una de sus ventanas (para que el usuario lo reconozca).
+    /// Title of one of its windows (so the user recognizes it).
     pub title: String,
 }
 
-/// Aplicaciones que el usuario "ve abiertas" (ventanas visibles en Windows; procesos de juego en
-/// Linux, donde no hay una forma portable de enumerar ventanas), sin repetidos y sin el propio Cloakpad.
+/// Applications the user "sees open" (visible windows on Windows; game processes on
+/// Linux, where there is no portable way to enumerate windows), without duplicates and without Cloakpad itself.
 pub fn visible_apps() -> Vec<App> { crate::platform::visible_apps() }
 
-/// ¿Es un proceso de sistema/escritorio que nunca es un juego?
+/// Is it a system/desktop process that is never a game?
 pub fn is_noise(exe: &str) -> bool { SYSTEM_NOISE.contains(&exe) }

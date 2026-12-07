@@ -1,4 +1,4 @@
-//! Backend Windows: abrir la web y el panel «Dispositivos de juego» (joy.cpl). Sin shell.
+//! Windows backend: open the website and the "Game Controllers" panel (joy.cpl). No shell.
 use std::process::Command;
 
 fn no_window(c: &mut Command) -> &mut Command {
@@ -6,8 +6,8 @@ fn no_window(c: &mut Command) -> &mut Command {
     c.creation_flags(0x0800_0000) // CREATE_NO_WINDOW
 }
 
-/// `rundll32 url.dll,FileProtocolHandler` recibe la URL como un único argumento (no pasa por cmd.exe).
-/// El llamador ya comprobó la lista cerrada de URLs.
+/// `rundll32 url.dll,FileProtocolHandler` receives the URL as a single argument (it does not go through cmd.exe).
+/// The caller already checked the closed URL list.
 pub fn open_url_unchecked(url: &str) -> Result<(), String> {
     no_window(Command::new("rundll32.exe").arg("url.dll,FileProtocolHandler").arg(url))
         .spawn()
@@ -15,7 +15,7 @@ pub fn open_url_unchecked(url: &str) -> Result<(), String> {
         .map_err(|e| format!("No se pudo abrir el navegador: {e}"))
 }
 
-/// Abre «Configurar controladores de juego» de Windows (joy.cpl), donde se ve el mando virtual.
+/// Opens Windows "Set up USB game controllers" (joy.cpl), where the virtual controller can be seen.
 pub fn open_game_controllers() -> Result<(), String> {
     no_window(Command::new("control.exe").arg("joy.cpl"))
         .spawn()

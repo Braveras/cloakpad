@@ -1,5 +1,5 @@
-//! Backend Windows: ocultación del mando físico con HidHide: copia de seguridad de las listas del usuario,
-//! modificación mínima (añadir el dispositivo y este ejecutable) y restauración exacta.
+//! Windows backend: hiding the physical controller with HidHide: backup of the user's lists,
+//! minimal modification (add the device and this executable) and exact restoration.
 use super::hidhide::{self, HidHide};
 use crate::platform::Hider;
 use std::{fs, io, path::PathBuf};
@@ -8,7 +8,7 @@ pub fn backup_path() -> PathBuf {
     crate::platform::config_dir().join("hidhide-backup.txt")
 }
 
-/// ¿Quedó una copia sin restaurar (cierre brusco anterior)?
+/// Was a backup left unrestored (previous abrupt exit)?
 pub fn has_pending_backup() -> bool {
     backup_path().exists()
 }
@@ -16,32 +16,32 @@ pub fn has_pending_backup() -> bool {
 fn save_backup(hh: &HidHide) -> io::Result<()> {
     let p = backup_path();
     if p.exists() {
-        return Err(io::Error::other("hay una copia de seguridad sin restaurar de una sesión anterior"));
+        return Err(io::Error::other("there is an unrestored backup from a previous session"));
     }
     fs::create_dir_all(p.parent().unwrap())?;
     let mut s = format!("active={}\ninverse={}\n", hh.is_active()?, hh.is_whitelist_inverse()?);
     for w in hh.whitelist()? { s.push_str(&format!("W {w}\n")); }
     for b in hh.blacklist()? { s.push_str(&format!("B {b}\n")); }
     s.push_str("END\n");
-    // Atómico: un archivo a medias se confundiría con una copia válida y vaciaría las listas.
+    // Atomic: a half-written file would be mistaken for a valid backup and would empty the lists.
     let tmp = p.with_extension("txt.tmp");
     fs::write(&tmp, s)?;
     fs::rename(tmp, p)
 }
 
-/// Restaura las listas desde la copia (abre HidHide por su cuenta). No hace nada si no hay copia.
+/// Restores the lists from the backup (opens HidHide on its own). Does nothing if there is no backup.
 pub fn restore() -> io::Result<()> {
     if !has_pending_backup() { return Ok(()); }
     restore_with(&HidHide::open()?)
 }
 
-/// Restauración forzada y con reintentos (botón «Restaurar mi mando», bandeja). Devuelve
-/// `Ok(true)` si había una copia y se aplicó, `Ok(false)` si no había nada que restaurar
-/// (HidHide ya está como lo dejó el usuario). Reutiliza `restore`; solo añade los reintentos,
-/// porque HidHide puede estar ocupado un instante justo después de soltar la emulación.
+/// Forced restore with retries ("Restore my controller" button, tray). Returns
+/// `Ok(true)` if there was a backup and it was applied, `Ok(false)` if there was nothing to restore
+/// (HidHide is already as the user left it). Reuses `restore`; it only adds the retries,
+/// because HidHide may be busy for a moment right after the emulation is dropped.
 pub fn restore_forced(attempts: u32, pause: std::time::Duration) -> io::Result<bool> {
     if !has_pending_backup() { return Ok(false); }
-    let mut last = io::Error::other("sin intentos");
+    let mut last = io::Error::other("no attempts");
     for i in 0..attempts.max(1) {
         if i > 0 { std::thread::sleep(pause); }
         match restore() {
@@ -52,11 +52,11 @@ pub fn restore_forced(attempts: u32, pause: std::time::Duration) -> io::Result<b
     Err(last)
 }
 
-/// Contenido de una copia de seguridad completa.
+/// Contents of a complete backup.
 #[derive(Debug, PartialEq)]
 struct Backup { whitelist: Vec<String>, blacklist: Vec<String>, active: bool, inverse: bool }
 
-/// `None` = copia incompleta (sin la marca final).
+/// `None` = incomplete backup (missing the final marker).
 fn parse_backup(text: &str) -> Option<Backup> {
     if !text.lines().any(|l| l == "END") { return None; }
     let mut bk = Backup { whitelist: vec![], blacklist: vec![], active: true, inverse: false };
@@ -72,8 +72,8 @@ fn parse_backup(text: &str) -> Option<Backup> {
 fn restore_with(hh: &HidHide) -> io::Result<()> {
     let p = backup_path();
     let text = match fs::read_to_string(&p) { Ok(t) => t, Err(_) => return Ok(()) };
-    // Sin la marca final la copia está incompleta; como se escribe ANTES de tocar HidHide,
-    // en ese caso HidHide sigue intacto y basta con descartarla.
+    // Without the final marker the backup is incomplete; since it is written BEFORE touching HidHide,
+    // in that case HidHide is still intact and it is enough to discard it.
     let Some(bk) = parse_backup(&text) else { return fs::remove_file(p) };
     hh.set_whitelist(&bk.whitelist)?;
     hh.set_blacklist(&bk.blacklist)?;
@@ -82,7 +82,7 @@ fn restore_with(hh: &HidHide) -> io::Result<()> {
     fs::remove_file(p)
 }
 
-/// Mientras exista, el dispositivo está oculto. Al soltarla (Drop) se restauran las listas.
+/// While it exists, the device is hidden. Dropping it (Drop) restores the lists.
 pub struct HideGuard(HidHide);
 
 impl Hider for HideGuard {
@@ -90,10 +90,10 @@ impl Hider for HideGuard {
 
     fn hide_all(instance_ids: &[String]) -> io::Result<Self> {
         let exe = std::env::current_exe()?;
-        let nt = hidhide::to_nt_path(&exe.to_string_lossy()).ok_or_else(|| io::Error::other("no se pudo convertir la ruta del ejecutable"))?;
+        let nt = hidhide::to_nt_path(&exe.to_string_lossy()).ok_or_else(|| io::Error::other("could not convert the executable path"))?;
         let hh = HidHide::open()?;
         save_backup(&hh)?;
-        let guard = HideGuard(hh); // desde aquí Drop restaura aunque algo falle
+        let guard = HideGuard(hh); // from here on Drop restores even if something fails
         let hh = &guard.0;
         let mut bl = hh.blacklist()?;
         for instance_id in instance_ids {
@@ -103,7 +103,7 @@ impl Hider for HideGuard {
         if !wl.iter().any(|x| x.eq_ignore_ascii_case(&nt)) { wl.push(nt); }
         hh.set_blacklist(&bl)?;
         hh.set_whitelist(&wl)?;
-        // Con la lista blanca "inversa" el efecto sería el contrario (el mando quedaría visible).
+        // With the "inverse" whitelist the effect would be the opposite (the controller would stay visible).
         hh.set_whitelist_inverse(false)?;
         hh.set_active(true)?;
         Ok(guard)
@@ -113,7 +113,7 @@ impl Hider for HideGuard {
 impl Drop for HideGuard {
     fn drop(&mut self) {
         if let Err(e) = restore_with(&self.0) {
-            // La copia de seguridad sigue en disco: el motor reintenta la restauración (engine.rs).
+            // The backup is still on disk: the engine retries the restore (engine.rs).
             eprintln!("ERROR restaurando HidHide: {e}");
         }
     }
@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn copia_vacia_pero_completa_es_valida() {
-        // listas vacías son legítimas (el usuario no tenía nada): restaurar = dejarlas vacías
+        // empty lists are legitimate (the user had nothing): restoring = leaving them empty
         let b = parse_backup("active=true\ninverse=false\nEND\n").unwrap();
         assert!(b.whitelist.is_empty() && b.blacklist.is_empty() && b.active && !b.inverse);
     }

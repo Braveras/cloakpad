@@ -1,17 +1,17 @@
-//! Instancia única. Dos copias de Cloakpad a la vez serían peligrosas: en Windows la segunda vería
-//! la copia de seguridad de HidHide de la primera como "pendiente" y la restauraría, dejando el
-//! mando visible en mitad de una partida; en Linux se pelearían por el `EVIOCGRAB` del mismo mando.
-//! El mecanismo es de cada plataforma (mutex nombrado en Windows, `flock` en Linux).
+//! Single instance. Two copies of Cloakpad at once would be dangerous: on Windows the second would see
+//! the first one's HidHide backup as "pending" and restore it, leaving the
+//! controller visible in the middle of a game; on Linux they would fight over the same controller's `EVIOCGRAB`.
+//! The mechanism is per platform (named mutex on Windows, `flock` on Linux).
 use std::path::PathBuf;
 
 pub use crate::platform::{focus_primary, InstanceLock};
 
-/// Archivo con el PID de la instancia primaria (para localizar su ventana).
+/// File with the primary instance's PID (to locate its window).
 pub fn pid_file() -> PathBuf {
     crate::platform::config_dir().join("instance.pid")
 }
 
-/// Borra el archivo del PID (la app termina con `process::exit`, que no ejecuta los Drop).
+/// Deletes the PID file (the app ends with `process::exit`, which does not run Drops).
 pub fn clear_pid_file() {
     let _ = std::fs::remove_file(pid_file());
 }

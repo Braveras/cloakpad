@@ -1,8 +1,8 @@
-//! Backend Windows: procesos (Toolhelp) y ventanas visibles (EnumWindows).
+//! Windows backend: processes (Toolhelp) and visible windows (EnumWindows).
 use crate::procs::App;
 use std::collections::{BTreeMap, HashSet};
 
-/// Nombres de ejecutable (en minúsculas) de todos los procesos en marcha.
+/// Executable names (lowercase) of all running processes.
 pub fn running_exes() -> HashSet<String> {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{
@@ -25,7 +25,7 @@ pub fn running_exes() -> HashSet<String> {
     out
 }
 
-/// Aplicaciones con ventana visible (lo que el usuario "ve abierto"), sin repetidos y sin el propio Cloakpad.
+/// Applications with a visible window (what the user "sees open"), deduplicated and excluding Cloakpad itself.
 pub fn visible_apps() -> Vec<App> {
     use windows_sys::Win32::Foundation::{CloseHandle, BOOL, HWND, LPARAM, MAX_PATH};
     use windows_sys::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION};
@@ -48,7 +48,7 @@ pub fn visible_apps() -> Vec<App> {
         GetWindowThreadProcessId(hwnd, &mut pid);
         if pid == 0 { return 1; }
         let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-        if h.is_null() { return 1; } // procesos elevados/protegidos: no se pueden leer, se omiten
+        if h.is_null() { return 1; } // elevated/protected processes: cannot be read, skipped
         let mut buf = [0u16; MAX_PATH as usize * 2];
         let mut len = buf.len() as u32;
         let ok = QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len);

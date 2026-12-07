@@ -1,64 +1,67 @@
-//! Lógica pura del asistente de prueba del giroscopio (`cloakpad-cli gyro-test`): sin consola, sin relojes
-//! y sin mando. El tiempo entra como parámetro (segundos) para probarlo con señales sintéticas.
+//! Pure logic of the gyroscope test wizard (`cloakpad-cli gyro-test`): no console, no clocks
+//! and no controller. Time comes in as a parameter (seconds) so it can be tested with synthetic signals.
 //!
-//! Convención (la de `pad::Motion` y `gyro.rs`): x = derecha, y = delante (el «morro», lado de ZL/ZR),
-//! z = arriba, con el mando plano y boca arriba. Giro con la regla de la mano derecha:
-//! * girar a la izquierda (visto desde arriba, antihorario) = +z
-//! * subir el morro = +x
-//! * inclinar a la derecha (hundir el lado derecho) = +y
+//! Convention (that of `pad::Motion` and `gyro.rs`): x = right, y = forward (the "nose", the ZL/ZR side),
+//! z = up, with the controller flat and face up. Rotation follows the right-hand rule:
+//! * turning left (seen from above, counter-clockwise) = +z
+//! * raising the nose = +x
+//! * tilting right (dropping the right side) = +y
+//!
+//! The movement and posture ids (`izq`, `der`, `plano`...) are kept as they are: they are data written to the
+//! CSV files that `gyro-analyze` reads back.
 use crate::pad::{Motion, PadState};
 use crate::settings::{GyroAxes, GyroMode, GyroTuning, Tuning};
 use crate::switch::{GyroCalOutcome, GYRO_FULL_DPS};
 use crate::tuning::{apply_motion, TuningState};
 use std::collections::VecDeque;
 
-/// Resultado de una prueba.
+/// Result of a test.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Verdict { Pass, Warn, Fail }
 
 impl Verdict {
-    pub fn label(self) -> &'static str { match self { Verdict::Pass => "PASS", Verdict::Warn => "AVISO", Verdict::Fail => "FALLO" } }
-    /// El peor de dos veredictos.
+    pub fn label(self) -> &'static str { match self { Verdict::Pass => "PASS", Verdict::Warn => "WARN", Verdict::Fail => "FAIL" } }
+    /// The worse of two verdicts.
     pub fn worst(self, o: Verdict) -> Verdict { self.max(o) }
 }
 
 pub const AXIS_NAMES: [&str; 3] = ["x", "y", "z"];
 
-/// Un movimiento que se pide al usuario.
+/// A movement the user is asked to perform.
 #[derive(Clone, Copy, Debug)]
 pub struct Movement {
     pub id: &'static str,
     pub name: &'static str,
-    /// Eje del giroscopio esperado (0 = x, 1 = y, 2 = z) y signo esperado.
+    /// Expected gyroscope axis (0 = x, 1 = y, 2 = z) and expected sign.
     pub axis: usize,
     pub sign: f32,
     pub degrees: f32,
 }
 
 pub const MOVEMENTS: [Movement; 6] = [
-    Movement { id: "izq", name: "girar 90° a la izquierda: el morro (ZL/ZR) se va hacia TU izquierda, sin levantar el mando de la mesa", axis: 2, sign: 1.0, degrees: 90.0 },
-    Movement { id: "der", name: "girar 90° a la derecha: el morro (ZL/ZR) se va hacia TU derecha, sin levantar el mando de la mesa", axis: 2, sign: -1.0, degrees: 90.0 },
-    Movement { id: "sube", name: "subir el morro 90°", axis: 0, sign: 1.0, degrees: 90.0 },
-    Movement { id: "baja", name: "bajar el morro 90°", axis: 0, sign: -1.0, degrees: 90.0 },
-    Movement { id: "incd", name: "inclinar a la derecha 90°: el lado DERECHO baja hacia la mesa (el mando queda de canto sobre su lado derecho)", axis: 1, sign: 1.0, degrees: 90.0 },
-    Movement { id: "incz", name: "inclinar a la izquierda 90°: el lado IZQUIERDO baja hacia la mesa (el mando queda de canto sobre su lado izquierdo)", axis: 1, sign: -1.0, degrees: 90.0 },
+    Movement { id: "izq", name: "turn 90° left: the nose (ZL/ZR) goes towards YOUR left, without lifting the controller off the table", axis: 2, sign: 1.0, degrees: 90.0 },
+    Movement { id: "der", name: "turn 90° right: the nose (ZL/ZR) goes towards YOUR right, without lifting the controller off the table", axis: 2, sign: -1.0, degrees: 90.0 },
+    Movement { id: "sube", name: "raise the nose 90°", axis: 0, sign: 1.0, degrees: 90.0 },
+    Movement { id: "baja", name: "lower the nose 90°", axis: 0, sign: -1.0, degrees: 90.0 },
+    Movement { id: "incd", name: "tilt right 90°: the RIGHT side goes down towards the table (the controller ends up on edge on its right side)", axis: 1, sign: 1.0, degrees: 90.0 },
+    Movement { id: "incz", name: "tilt left 90°: the LEFT side goes down towards the table (the controller ends up on edge on its left side)", axis: 1, sign: -1.0, degrees: 90.0 },
 ];
 
 // ---------------------------------------------------------------------------------------------------------
-// Integración de ángulo con detección automática de inicio y fin
+// Angle integration with automatic start and end detection
 // ---------------------------------------------------------------------------------------------------------
 
 #[derive(Clone, Copy, Debug)]
 pub struct SegmenterCfg {
-    /// Velocidad (°/s, módulo) que da por empezado el movimiento.
+    /// Speed (deg/s, magnitude) that marks the movement as started.
     pub start_dps: f32,
-    /// Por debajo de esta velocidad (histéresis) se cuenta como reposo.
+    /// Below this speed (hysteresis) it counts as rest.
     pub stop_dps: f32,
-    /// Segundos seguidos en reposo que dan por terminado el movimiento.
+    /// Consecutive seconds at rest that mark the movement as finished.
     pub rest_s: f32,
-    /// Duración máxima del movimiento (s).
+    /// Maximum duration of the movement (s).
     pub max_s: f32,
-    /// Segundos anteriores al disparo que también se integran (el arranque suave queda por debajo del umbral).
+    /// Seconds before the trigger that are also integrated (a soft start stays below the threshold).
     pub preroll_s: f32,
 }
 
@@ -66,23 +69,23 @@ impl Default for SegmenterCfg {
     fn default() -> Self { Self { start_dps: 20.0, stop_dps: 8.0, rest_s: 0.6, max_s: 15.0, preroll_s: 0.3 } }
 }
 
-/// Un movimiento completo detectado: muestras `(t, giro °/s)` y su integral.
+/// A complete detected movement: samples `(t, gyro deg/s)` and their integral.
 #[derive(Clone, Debug)]
 pub struct Segment {
     pub samples: Vec<(f32, [f32; 3])>,
-    /// Ángulo acumulado por eje (°), integral trapezoidal.
+    /// Accumulated angle per axis (deg), trapezoidal integral.
     pub angles: [f32; 3],
     pub duration_s: f32,
     pub peak_dps: f32,
-    /// Terminó por el tiempo máximo y no por quedarse quieto.
+    /// Ended because of the maximum time and not because it went still.
     pub timed_out: bool,
 }
 
 #[derive(Clone, Debug)]
 pub enum SegState {
-    /// Esperando a que empiece el movimiento.
+    /// Waiting for the movement to start.
     Waiting,
-    /// En movimiento: ángulo acumulado hasta ahora y segundos desde el inicio.
+    /// Moving: angle accumulated so far and seconds since the start.
     Moving { angles: [f32; 3], elapsed: f32 },
     Done(Segment),
 }
@@ -97,7 +100,7 @@ pub struct Segmenter {
 
 fn norm(v: &[f32; 3]) -> f32 { (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt() }
 
-/// Integral trapezoidal del giro (°/s) en grados por eje. Los saltos de tiempo se limitan a 0,1 s.
+/// Trapezoidal integral of the gyro (deg/s) in degrees per axis. Time jumps are limited to 0.1 s.
 pub fn integrate(samples: &[(f32, [f32; 3])]) -> [f32; 3] {
     let mut a = [0.0f32; 3];
     for w in samples.windows(2) {
@@ -112,7 +115,7 @@ impl Segmenter {
         Self { cfg, pre: VecDeque::new(), samples: Vec::new(), started: None, rest_since: None }
     }
 
-    /// Alimenta una muestra (`t` en segundos, creciente; `gyro` en °/s con el sesgo ya restado).
+    /// Feeds one sample (`t` in seconds, increasing; `gyro` in deg/s with the bias already subtracted).
     pub fn push(&mut self, t: f32, gyro: [f32; 3]) -> SegState {
         let mag = norm(&gyro);
         let Some(t0) = self.started else {
@@ -142,22 +145,22 @@ impl Segmenter {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Diagnóstico de un giro
+// Diagnosis of a rotation
 // ---------------------------------------------------------------------------------------------------------
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Finding {
-    /// Eje, signo y magnitud correctos.
+    /// Axis, sign and magnitude correct.
     Ok,
-    /// Eje correcto pero con el signo contrario.
+    /// Correct axis but with the opposite sign.
     WrongSign,
-    /// Se movió otro eje (`found`) en lugar del esperado; `sign` = signo medido en ese eje.
+    /// Another axis (`found`) moved instead of the expected one; `sign` = sign measured on that axis.
     WrongAxis { found: usize, sign: f32 },
-    /// Eje y signo correctos pero la magnitud no es la esperada.
+    /// Axis and sign correct but the magnitude is not the expected one.
     WrongScale,
-    /// El eje esperado domina pero hubo mucho giro en los otros (movimiento torcido).
+    /// The expected axis dominates but there was a lot of rotation on the others (crooked movement).
     Unclean,
-    /// Ángulo total demasiado pequeño para concluir nada.
+    /// Total angle too small to conclude anything.
     TooLittle,
 }
 
@@ -165,27 +168,27 @@ pub enum Finding {
 pub struct Diagnosis {
     pub verdict: Verdict,
     pub finding: Finding,
-    /// Ángulo medido en el eje esperado (°, con signo del sensor).
+    /// Angle measured on the expected axis (deg, with the sensor's sign).
     pub measured_deg: f32,
     pub expected_deg: f32,
-    /// |medido| / esperado en el eje esperado (o el dominante si es otro).
+    /// |measured| / expected on the expected axis (or the dominant one if it is another).
     pub ratio: f32,
-    /// Factor por el que habría que multiplicar la escala del giro para que dé el ángulo esperado.
+    /// Factor by which the gyro scale would have to be multiplied to give the expected angle.
     pub scale_factor: Option<f32>,
-    /// `GYRO_FULL_DPS` corregido (switch.rs) = actual × factor.
+    /// Corrected `GYRO_FULL_DPS` (switch.rs) = current x factor.
     pub suggested_full_dps: Option<f32>,
 }
 
-/// Tolerancia para dar por buena la magnitud.
+/// Tolerance to accept the magnitude.
 pub const SCALE_TOL: f32 = 0.15;
-/// Por encima de esta desviación la escala es un fallo, no un aviso (la mano no es tan imprecisa).
+/// Above this deviation the scale is a failure, not a warning (a hand is not that imprecise).
 pub const SCALE_FAIL: f32 = 0.30;
-/// Por debajo de esta fracción del ángulo pedido no se concluye nada.
+/// Below this fraction of the requested angle nothing is concluded.
 pub const MIN_FRACTION: f32 = 0.25;
-/// Giro en otros ejes (respecto al principal) a partir del cual el movimiento se considera torcido.
+/// Rotation on other axes (relative to the main one) from which the movement is considered crooked.
 pub const CROSS_MAX: f32 = 0.35;
 
-/// Diagnostica los ángulos acumulados `angles` (°) frente a lo esperado: eje `axis`, signo `sign`, `expected` grados.
+/// Diagnoses the accumulated angles `angles` (deg) against what is expected: axis `axis`, sign `sign`, `expected` degrees.
 pub fn diagnose(angles: [f32; 3], axis: usize, sign: f32, expected: f32) -> Diagnosis {
     let abs = [angles[0].abs(), angles[1].abs(), angles[2].abs()];
     let dom = (0..3).max_by(|&a, &b| abs[a].total_cmp(&abs[b])).unwrap_or(0);
@@ -198,7 +201,7 @@ pub fn diagnose(angles: [f32; 3], axis: usize, sign: f32, expected: f32) -> Diag
         }
     };
     if norm(&angles) < MIN_FRACTION * expected { return mk(Verdict::Warn, Finding::TooLittle, dom); }
-    // Otro eje claramente dominante: ejes cambiados.
+    // Another axis clearly dominant: swapped axes.
     if dom != axis && abs[axis] < 0.7 * abs[dom] {
         return mk(Verdict::Fail, Finding::WrongAxis { found: dom, sign: angles[dom].signum() }, dom);
     }
@@ -212,8 +215,8 @@ pub fn diagnose(angles: [f32; 3], axis: usize, sign: f32, expected: f32) -> Diag
     mk(Verdict::Pass, Finding::Ok, axis)
 }
 
-/// Factor de escala de consenso: la mediana de los factores si todos coinciden (dispersión < 15 %) y hay al
-/// menos dos. `None` si no hay acuerdo (no se sugiere un valor global).
+/// Consensus scale factor: the median of the factors if they all agree (spread < 15 %) and there are at
+/// least two. `None` if there is no agreement (no global value is suggested).
 pub fn consensus_factor(factors: &[f32]) -> Option<f32> {
     if factors.len() < 2 { return None; }
     let mut v = factors.to_vec();
@@ -223,39 +226,39 @@ pub fn consensus_factor(factors: &[f32]) -> Option<f32> {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Causa común cuando fallan todos los giros
+// Common cause when all rotations fail
 // ---------------------------------------------------------------------------------------------------------
 
-/// Pista sobre el origen de un error de escala constante.
+/// Hint about the origin of a constant scale error.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScaleHint { Half, Double, Other }
 
-/// Una causa que explica a la vez todos los gestos medidos.
+/// A cause that explains all the measured gestures at once.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cause {
-    /// Casi no hay señal en ningún gesto.
+    /// Almost no signal in any gesture.
     NoSignal { max_deg: f32 },
-    /// Un eje marca el mismo ángulo en todos los gestos (sesgo/deriva).
+    /// One axis shows the same angle in all gestures (bias/drift).
     Drift { axis: usize, mean_deg: f32 },
-    /// Permutación de ejes: `map[eje real] = Some((eje por el que llega, signo))`; `None` = no observado.
+    /// Axis permutation: `map[real axis] = Some((axis it arrives on, sign))`; `None` = not observed.
     AxisMap { map: [Option<(usize, f32)>; 3] },
-    /// Signo invertido en estos ejes (reales) en todos los gestos.
+    /// Sign inverted on these (real) axes in all gestures.
     Inverted { axes: Vec<usize> },
-    /// Magnitud medida = `ratio` × esperada, igual en todos los gestos (`factor` = 1 / ratio).
+    /// Measured magnitude = `ratio` x expected, the same in all gestures (`factor` = 1 / ratio).
     Scale { ratio: f32, factor: f32, hint: ScaleHint },
-    /// Los gestos fallan de forma distinta: no hay una única causa.
+    /// The gestures fail in different ways: there is no single cause.
     Mixed,
 }
 
-/// Busca una causa común a los gestos medidos: `obs` = (índice en `MOVEMENTS`, ángulos acumulados °).
-/// Lo normal es llamarla solo cuando todos fallan (`common_cause_if_all_fail`).
+/// Looks for a cause common to the measured gestures: `obs` = (index in `MOVEMENTS`, accumulated angles in deg).
+/// Normally it is called only when all of them fail (`common_cause_if_all_fail`).
 pub fn common_cause(obs: &[(usize, [f32; 3])]) -> Vec<Cause> {
     let mut out = Vec::new();
     if obs.len() < 2 { return out; }
     let mut obs = obs.to_vec();
     let max_deg = obs.iter().map(|(_, a)| norm(a)).fold(0.0, f32::max);
     if max_deg < MIN_FRACTION * 90.0 { return vec![Cause::NoSignal { max_deg }]; }
-    // Deriva: un eje con el mismo ángulo (y signo) en todos los gestos que NO deberían moverlo.
+    // Drift: an axis with the same angle (and sign) in all the gestures that should NOT move it.
     for k in 0..3 {
         let others: Vec<f32> = obs.iter().filter(|(i, _)| MOVEMENTS[*i].axis != k).map(|o| o.1[k]).collect();
         if others.len() < 2 { continue; }
@@ -265,7 +268,7 @@ pub fn common_cause(obs: &[(usize, [f32; 3])]) -> Vec<Cause> {
             for o in obs.iter_mut() { o.1[k] -= mean; }
         }
     }
-    // Eje por el que llegó cada gesto (y con qué signo relativo al esperado).
+    // Axis on which each gesture arrived (and with which sign relative to the expected one).
     let mut map: [Option<(usize, f32)>; 3] = [None; 3];
     let (mut conflict, mut ratios) = (false, Vec::new());
     for (i, a) in &obs {
@@ -296,9 +299,9 @@ pub fn common_cause(obs: &[(usize, [f32; 3])]) -> Vec<Cause> {
     out
 }
 
-/// Causas comunes de los gestos que NO salen bien (al menos dos). Devuelve las causas y si fallaron todos los
-/// gestos medidos (`true`) o solo una parte (`false`: el análisis se hace solo con los que fallan). `None` si
-/// fallan menos de dos.
+/// Common causes of the gestures that do NOT go well (at least two). Returns the causes and whether all the
+/// measured gestures failed (`true`) or only some (`false`: the analysis is done only with the failing ones). `None` if
+/// fewer than two fail.
 pub fn failure_causes(obs: &[(usize, [f32; 3])]) -> Option<(Vec<Cause>, bool)> {
     let failing: Vec<(usize, [f32; 3])> = obs.iter().copied().filter(|(i, a)| { let m = MOVEMENTS[*i]; diagnose(*a, m.axis, m.sign, m.degrees).verdict != Verdict::Pass }).collect();
     if failing.len() < 2 { return None; }
@@ -307,36 +310,36 @@ pub fn failure_causes(obs: &[(usize, [f32; 3])]) -> Option<(Vec<Cause>, bool)> {
 
 fn num(x: f32, dec: usize) -> String { format!("{x:.dec$}").replace('.', ",") }
 
-/// Texto en español de una causa, con los números.
+/// Human-readable text of a cause, with the numbers.
 pub fn describe_cause(c: &Cause) -> String {
     let code = |f: &dyn Fn(usize) -> String| format!("[{}, {}, {}]", f(0), f(1), f(2));
     match c {
-        Cause::NoSignal { max_deg } => format!("casi no se midió giro (como mucho {}° en total, esperado ≈90° por gesto): el mando no se movió, el giro no llega, o el ruido/sesgo domina la medida.", num(*max_deg, 1)),
-        Cause::Drift { axis, mean_deg } => format!("el eje {} marca ≈{}° en TODOS los gestos, hagas lo que hagas: deriva/sesgo (calibración del reposo mala o mando no quieto al empezar; repite el paso 1).", AXIS_NAMES[*axis], num(*mean_deg, 0)),
+        Cause::NoSignal { max_deg } => format!("almost no rotation was measured (at most {}° in total, expected about 90° per gesture): the controller did not move, the gyro does not arrive, or noise/bias dominates the measurement.", num(*max_deg, 1)),
+        Cause::Drift { axis, mean_deg } => format!("axis {} shows about {}° in ALL gestures, whatever you do: drift/bias (bad rest calibration or controller not still at the start; repeat step 1).", AXIS_NAMES[*axis], num(*mean_deg, 0)),
         Cause::AxisMap { map } => {
-            let parts: Vec<String> = (0..3).filter_map(|a| map[a].map(|(d, s)| format!("el eje real {} llega por {}{}", AXIS_NAMES[a], if s < 0.0 { "-" } else { "+" }, AXIS_NAMES[d]))).collect();
+            let parts: Vec<String> = (0..3).filter_map(|a| map[a].map(|(d, s)| format!("real axis {} arrives on {}{}", AXIS_NAMES[a], if s < 0.0 { "-" } else { "+" }, AXIS_NAMES[d]))).collect();
             let expr = code(&|a| match map[a] { Some((d, s)) => format!("{}v[{d}]", if s < 0.0 { "-" } else { "" }), None => format!("v[{a}]") });
-            format!("ejes permutados en todos los gestos ({}). Mapeo exacto: en crates/cloakpad-core/src/switch.rs, aplicando sobre lo que llega ahora, imu_axes(v) debe devolver {expr}{}.", parts.join("; "), if map.iter().any(|m| m.is_none()) { " (el eje sin datos se deja como está: repite ese gesto para confirmarlo)" } else { "" })
+            format!("axes permuted in all gestures ({}). Exact mapping: in crates/cloakpad-core/src/switch.rs, applied on what arrives now, imu_axes(v) must return {expr}{}.", parts.join("; "), if map.iter().any(|m| m.is_none()) { " (the axis without data is left as it is: repeat that gesture to confirm it)" } else { "" })
         }
         Cause::Inverted { axes } => {
             let names: Vec<&str> = axes.iter().map(|&a| AXIS_NAMES[a]).collect();
             let expr = code(&|a| format!("{}v[{a}]", if axes.contains(&a) { "-" } else { "" }));
-            format!("signo invertido en {} en todos los gestos{}. Aplicando sobre lo que llega ahora, imu_axes(v) debe devolver {expr}.", names.join(", "), if axes.len() == 3 { " (los tres ejes)" } else { "" })
+            format!("sign inverted on {} in all gestures{}. Applied on what arrives now, imu_axes(v) must return {expr}.", names.join(", "), if axes.len() == 3 { " (all three axes)" } else { "" })
         }
         Cause::Scale { ratio, factor, hint } => {
             let extra = match hint {
-                ScaleHint::Half => " Ángulo ≈ esperado/2: sospecha de 3 muestras por informe mal promediadas o de un dt mal calculado (la mitad del real).",
-                ScaleHint::Double => " Ángulo ≈ el doble: sospecha de un dt mal calculado (el doble del real) o de muestras del informe contadas dos veces.",
+                ScaleHint::Half => " Angle about expected/2: suspect 3 samples per report badly averaged or a wrongly computed dt (half the real one).",
+                ScaleHint::Double => " Angle about double: suspect a wrongly computed dt (twice the real one) or report samples counted twice.",
                 ScaleHint::Other => "",
             };
-            format!("relación constante: el ángulo medido es {}× el esperado en todos los gestos (factor de corrección ×{}); GYRO_FULL_DPS = {} en vez de {}.{extra} `cloakpad-cli gyro-analyze <csv> --dt-fijo 15` ayuda a separar escala de reloj.", num(*ratio, 2), num(*factor, 2), num(GYRO_FULL_DPS * factor, 0), num(GYRO_FULL_DPS, 0))
+            format!("constant ratio: the measured angle is {}x the expected one in all gestures (correction factor x{}); GYRO_FULL_DPS = {} instead of {}.{extra} `cloakpad-cli gyro-analyze <csv> --fixed-dt 15` helps to separate scale from clock.", num(*ratio, 2), num(*factor, 2), num(GYRO_FULL_DPS * factor, 0), num(GYRO_FULL_DPS, 0))
         }
-        Cause::Mixed => "no hay una única causa común clara: cada gesto falla de forma distinta (mezcla de ejes, signos y/o escalas incoherentes). Mira los ángulos por gesto en la tabla.".into(),
+        Cause::Mixed => "there is no single clear common cause: each gesture fails in a different way (mix of inconsistent axes, signs and/or scales). Look at the angles per gesture in the table.".into(),
     }
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Reposo (paso 1) y gravedad (paso 4)
+// Rest (step 1) and gravity (step 4)
 // ---------------------------------------------------------------------------------------------------------
 
 #[derive(Clone, Debug)]
@@ -350,11 +353,11 @@ pub struct RestReport {
     pub issues: Vec<String>,
 }
 
-/// |a| aceptado como «1 g» (el Switch Pro real da 1,02).
+/// |a| accepted as "1 g" (a real Switch Pro gives 1.02).
 pub const ACCEL_MAG_TOL: f32 = 0.08;
 
-/// Juzga la medida con el mando quieto: resultado de la calibración del giro (como la app) y lecturas
-/// posteriores (`gyro` = residuo tras restar el sesgo, `accel` en g).
+/// Judges the measurement with the controller still: result of the gyro calibration (like the app) and later
+/// readings (`gyro` = residual after subtracting the bias, `accel` in g).
 pub fn judge_rest(cal: &GyroCalOutcome, gyro: &[[f32; 3]], accel: &[[f32; 3]]) -> RestReport {
     let (rm, rs) = crate::switch::mean_std(gyro);
     let (am, _) = crate::switch::mean_std(accel);
@@ -364,27 +367,27 @@ pub fn judge_rest(cal: &GyroCalOutcome, gyro: &[[f32; 3]], accel: &[[f32; 3]]) -
     let mut bias = None;
     match cal {
         GyroCalOutcome::Done { bias: b, .. } => bias = Some(*b),
-        GyroCalOutcome::NoData { samples } => { verdict = Verdict::Fail; issues.push(format!("el mando no entregó datos de movimiento durante la calibración ({samples} informes)")); }
-        GyroCalOutcome::Moved { .. } => { verdict = Verdict::Warn; issues.push("el mando se movió durante la calibración del sesgo (se conserva el anterior)".into()); }
+        GyroCalOutcome::NoData { samples } => { verdict = Verdict::Fail; issues.push(format!("the controller delivered no motion data during calibration ({samples} reports)")); }
+        GyroCalOutcome::Moved { .. } => { verdict = Verdict::Warn; issues.push("the controller moved during bias calibration (the previous one is kept)".into()); }
     }
-    if gyro.len() < 20 || accel.len() < 20 { verdict = Verdict::Fail; issues.push(format!("muy pocas lecturas del IMU ({})", gyro.len())); }
+    if gyro.len() < 20 || accel.len() < 20 { verdict = Verdict::Fail; issues.push(format!("too few IMU readings ({})", gyro.len())); }
     else {
-        if rs.iter().any(|s| *s > crate::switch::GYRO_REST_STD_MAX) { verdict = verdict.worst(Verdict::Warn); issues.push("el giro tiene demasiado ruido: ¿se movió el mando o se tocó la mesa?".into()); }
-        if rm.iter().any(|b| b.abs() > 1.0) { verdict = verdict.worst(Verdict::Warn); issues.push("queda un sesgo residual > 1 °/s tras calibrar (el ángulo derivará)".into()); }
-        if (mag - 1.0).abs() > ACCEL_MAG_TOL { verdict = verdict.worst(Verdict::Warn); issues.push(format!("|a| = {mag:.3} g se aleja de 1 g más de un {:.0} %: escala del acelerómetro dudosa", ACCEL_MAG_TOL * 100.0)); }
+        if rs.iter().any(|s| *s > crate::switch::GYRO_REST_STD_MAX) { verdict = verdict.worst(Verdict::Warn); issues.push("the gyro has too much noise: did the controller move or the table get touched?".into()); }
+        if rm.iter().any(|b| b.abs() > 1.0) { verdict = verdict.worst(Verdict::Warn); issues.push("a residual bias > 1 deg/s remains after calibrating (the angle will drift)".into()); }
+        if (mag - 1.0).abs() > ACCEL_MAG_TOL { verdict = verdict.worst(Verdict::Warn); issues.push(format!("|a| = {mag:.3} g is more than {:.0} % away from 1 g: accelerometer scale doubtful", ACCEL_MAG_TOL * 100.0)); }
     }
     RestReport { verdict, bias, noise: rs, residual_bias: rm, accel_mean: am, accel_mag: mag, issues }
 }
 
-/// Una postura de reposo para el acelerómetro: hacia qué eje del mando apunta «arriba» (la gravedad medida
-/// por el acelerómetro es +1 g en el eje que mira hacia arriba).
+/// A resting posture for the accelerometer: which controller axis points "up" (the gravity measured
+/// by the accelerometer is +1 g on the axis that faces up).
 #[derive(Clone, Copy, Debug)]
 pub struct Posture { pub id: &'static str, pub name: &'static str, pub axis: usize, pub sign: f32 }
 
 pub const POSTURES: [Posture; 3] = [
-    Posture { id: "plano", name: "plano sobre la mesa, boca arriba", axis: 2, sign: 1.0 },
-    Posture { id: "canto", name: "de canto sobre su lado izquierdo (el lado derecho mira al techo)", axis: 0, sign: 1.0 },
-    Posture { id: "morro", name: "de pie sobre su lado de abajo, con el morro hacia el techo", axis: 1, sign: 1.0 },
+    Posture { id: "plano", name: "flat on the table, face up", axis: 2, sign: 1.0 },
+    Posture { id: "canto", name: "on edge on its left side (the right side faces the ceiling)", axis: 0, sign: 1.0 },
+    Posture { id: "morro", name: "standing on its bottom side, with the nose towards the ceiling", axis: 1, sign: 1.0 },
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -392,21 +395,21 @@ pub enum GravityFinding {
     Ok,
     WrongSign,
     WrongAxis { found: usize, sign: f32 },
-    /// Postura torcida o mando en movimiento: la gravedad no cae limpia en un eje.
+    /// Crooked posture or moving controller: gravity does not fall cleanly on one axis.
     Unclear,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct GravityDiagnosis { pub verdict: Verdict, pub finding: GravityFinding, pub mag: f32 }
 
-/// Compara la aceleración media en reposo (g) con la postura pedida.
+/// Compares the mean acceleration at rest (g) with the requested posture.
 pub fn check_gravity(mean: [f32; 3], axis: usize, sign: f32) -> GravityDiagnosis {
     let mag = norm(&mean);
     let abs = [mean[0].abs(), mean[1].abs(), mean[2].abs()];
     let dom = (0..3).max_by(|&a, &b| abs[a].total_cmp(&abs[b])).unwrap_or(0);
     let mk = |verdict, finding| GravityDiagnosis { verdict, finding, mag };
     if mag < 0.3 { return mk(Verdict::Fail, GravityFinding::Unclear); }
-    // «limpio» = el eje dominante concentra casi toda la gravedad.
+    // "clean" = the dominant axis holds almost all of the gravity.
     let clean = abs[dom] >= 0.85 * mag;
     if !clean { return mk(Verdict::Warn, GravityFinding::Unclear); }
     if dom != axis { return mk(Verdict::Fail, GravityFinding::WrongAxis { found: dom, sign: mean[dom].signum() }); }
@@ -415,11 +418,11 @@ pub fn check_gravity(mean: [f32; 3], axis: usize, sign: f32) -> GravityDiagnosis
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Salida: qué stick derecho produciría el movimiento con el pipeline real de la app
+// Output: which right stick the movement would produce with the app's real pipeline
 // ---------------------------------------------------------------------------------------------------------
 
-/// Aportación del giro al stick derecho (`tuning::apply_motion`, ajustes por defecto del modo «stick derecho»
-/// con los ejes `axes`) al reproducir las muestras del movimiento. Devuelve la muestra de mayor módulo.
+/// Contribution of the gyro to the right stick (`tuning::apply_motion`, default settings of the "right stick" mode
+/// with the axes `axes`) when replaying the movement samples. Returns the sample with the largest magnitude.
 pub fn simulate_stick(samples: &[(f32, [f32; 3])], axes: GyroAxes) -> (i16, i16) {
     let t = Tuning { gyro: GyroTuning { mode: GyroMode::Stick, axes, ..Default::default() }, ..Default::default() };
     let mut st = TuningState::default();
@@ -433,21 +436,21 @@ pub fn simulate_stick(samples: &[(f32, [f32; 3])], axes: GyroAxes) -> (i16, i16)
     best
 }
 
-/// Dirección esperada del stick `(x, y)` (signos −1/0/+1) para un movimiento y unos ejes. `(0, 0)` = el giro
-/// de ese movimiento debe ignorarse en ese modo.
+/// Expected stick direction `(x, y)` (signs -1/0/+1) for a movement and some axes. `(0, 0)` = the rotation
+/// of that movement must be ignored in that mode.
 pub fn expected_stick(m: &Movement, axes: GyroAxes) -> (i8, i8) {
     match (m.axis, axes) {
-        (2, GyroAxes::Turn) => (-(m.sign as i8), 0), // girar a la izquierda (z+) = mirar a la izquierda
-        (1, GyroAxes::Tilt) => (m.sign as i8, 0),    // inclinar a la derecha (y+) = mirar a la derecha
-        (0, _) => (0, m.sign as i8),                 // subir el morro (x+) = arriba
+        (2, GyroAxes::Turn) => (-(m.sign as i8), 0), // turn left (z+) = look left
+        (1, GyroAxes::Tilt) => (m.sign as i8, 0),    // tilt right (y+) = look right
+        (0, _) => (0, m.sign as i8),                 // raise the nose (x+) = up
         _ => (0, 0),
     }
 }
 
-/// Umbral (de 32767) a partir del cual una salida cuenta como «hay respuesta».
+/// Threshold (out of 32767) from which an output counts as "there is a response".
 pub const STICK_MIN: i32 = 3000;
 
-/// Compara la salida simulada con la dirección esperada.
+/// Compares the simulated output with the expected direction.
 pub fn check_stick(out: (i16, i16), exp: (i8, i8)) -> Verdict {
     let (x, y) = (out.0 as i32, out.1 as i32);
     if exp == (0, 0) {
@@ -464,12 +467,12 @@ pub fn check_stick(out: (i16, i16), exp: (i8, i8)) -> Verdict {
 mod tests {
     use super::*;
 
-    /// Generador determinista de ruido (LCG) en [-1, 1].
+    /// Deterministic noise generator (LCG) in [-1, 1].
     struct Rng(u32);
     impl Rng { fn next(&mut self) -> f32 { self.0 = self.0.wrapping_mul(1664525).wrapping_add(1013904223); (self.0 >> 8) as f32 / (1u32 << 23) as f32 - 1.0 } }
 
-    /// Señal sintética: `lead` s en reposo, un giro de `deg` grados sobre `axis` con perfil de velocidad en
-    /// campana de `dur` s (con `gain` de escala, `bias` y `noise` °/s), y `tail` s de reposo. 15 ms por muestra.
+    /// Synthetic signal: `lead` s at rest, a rotation of `deg` degrees about `axis` with a bell-shaped speed
+    /// profile of `dur` s (with scale `gain`, `bias` and `noise` in deg/s), and `tail` s of rest. 15 ms per sample.
     fn synth(axis: usize, deg: f32, dur: f32, gain: f32, bias: [f32; 3], noise: f32, seed: u32) -> Vec<(f32, [f32; 3])> {
         let mut rng = Rng(seed);
         let (lead, tail, dt) = (0.5f32, 1.5f32, 0.015f32);
@@ -503,20 +506,20 @@ mod tests {
     }
 
     #[test]
-    fn giro_con_ruido_y_sesgo_pequeno_sigue_bien() {
-        // sesgo residual de 0,4 °/s y ruido de 0,3 °/s: durante 1,5 s de reposo final aporta < 1°
+    fn gyro_with_noise_and_small_bias_still_ok() {
+        // residual bias of 0.4 deg/s and noise of 0.3 deg/s: over 1.5 s of final rest it adds < 1 deg
         let seg = run(&synth(0, 90.0, 1.0, 1.0, [0.3, -0.4, 0.4], 0.3, 7)).expect("segmento");
         assert!((seg.angles[0] - 90.0).abs() < 4.0, "{:?}", seg.angles);
         assert_eq!(diagnose(seg.angles, 0, 1.0, 90.0).verdict, Verdict::Pass);
     }
 
     #[test]
-    fn sin_movimiento_no_hay_segmento() {
+    fn no_movement_gives_no_segment() {
         assert!(run(&synth(2, 0.0, 1.0, 1.0, [0.2, -0.1, 0.3], 0.1, 3)).is_none());
     }
 
     #[test]
-    fn el_tiempo_maximo_corta_el_movimiento() {
+    fn max_time_cuts_the_movement() {
         let mut s = Segmenter::new(SegmenterCfg { max_s: 2.0, ..Default::default() });
         let mut out = None;
         for i in 0..400 { if let SegState::Done(seg) = s.push(i as f32 * 0.015, [0.0, 0.0, 50.0]) { out = Some(seg); break; } }
@@ -525,21 +528,21 @@ mod tests {
     }
 
     #[test]
-    fn una_pausa_corta_no_termina_el_movimiento() {
-        // dos medios giros separados por 0,3 s de reposo (< 0,6 s): cuentan como un solo movimiento
+    fn a_short_pause_does_not_end_the_movement() {
+        // two half rotations separated by 0.3 s of rest (< 0.6 s): they count as a single movement
         let half = |axis_dps: f32| synth(2, 45.0, 0.6, 1.0, [0.0; 3], 0.0, 1).into_iter().take_while(|(t, _)| *t <= 1.1).map(|(t, g)| (t, [g[0], g[1], g[2] * axis_dps])).collect::<Vec<_>>();
-        let mut sig = half(1.0); // 0,5 s de reposo + 0,6 s de giro
+        let mut sig = half(1.0); // 0.5 s of rest + 0.6 s of rotation
         let t_end = sig.last().unwrap().0;
-        // 0,3 s de reposo y segundo medio giro (la parte de reposo inicial de `half` se descarta)
+        // 0.3 s of rest and the second half rotation (the initial rest part of `half` is discarded)
         sig.extend(half(1.0).into_iter().filter(|(t, _)| *t > 0.5).map(|(t, g)| (t + t_end - 0.5 + 0.3, g)));
         let t_last = sig.last().unwrap().0;
-        sig.extend((1..=80).map(|i| (t_last + i as f32 * 0.015, [0.0; 3]))); // cola en reposo
+        sig.extend((1..=80).map(|i| (t_last + i as f32 * 0.015, [0.0; 3]))); // rest tail
         let seg = run(&sig).expect("segmento");
         assert!((seg.angles[2] - 90.0).abs() < 5.0, "{:?}", seg.angles);
     }
 
     #[test]
-    fn signo_invertido() {
+    fn inverted_sign() {
         let seg = run(&synth(2, 90.0, 1.0, -1.0, [0.0; 3], 0.0, 1)).unwrap();
         let d = diagnose(seg.angles, 2, 1.0, 90.0);
         assert_eq!((d.verdict, d.finding), (Verdict::Fail, Finding::WrongSign));
@@ -547,8 +550,8 @@ mod tests {
     }
 
     #[test]
-    fn eje_cambiado() {
-        // pedimos giro en z (izquierda) y el sensor lo notifica en y
+    fn swapped_axis() {
+        // we ask for rotation on z (left) and the sensor reports it on y
         let seg = run(&synth(1, 90.0, 1.0, 1.0, [0.0; 3], 0.0, 1)).unwrap();
         let d = diagnose(seg.angles, 2, 1.0, 90.0);
         assert_eq!(d.verdict, Verdict::Fail);
@@ -556,9 +559,9 @@ mod tests {
     }
 
     #[test]
-    fn escalas_del_sensor_dan_el_factor_correcto() {
-        // El código convierte con 0,0610 °/s por LSB. Si la escala real es `real`, el giro notificado sale
-        // × (0,0610 / real) y el factor de corrección es real / 0,0610.
+    fn sensor_scales_give_the_right_factor() {
+        // The code converts with 0.0610 deg/s per LSB. If the real scale is `real`, the reported rotation comes out
+        // x (0.0610 / real) and the correction factor is real / 0.0610.
         for (real, verdict) in [(0.0610f32, Verdict::Pass), (0.0532, Verdict::Pass), (0.0700, Verdict::Pass), (0.1000, Verdict::Fail), (0.0300, Verdict::Fail)] {
             let gain = 0.0610 / real;
             let seg = run(&synth(2, 90.0, 1.2, gain, [0.0; 3], 0.05, 5)).unwrap();
@@ -567,28 +570,28 @@ mod tests {
             assert!((f - real / 0.0610).abs() < 0.04 * f, "real {real}: factor {f}");
             let want = GYRO_FULL_DPS * real / 0.0610;
             assert!((d.suggested_full_dps.unwrap() - want).abs() < 0.04 * want, "real {real}");
-            // 0,0532 y 0,0700 quedan en torno al borde de ±15 %: se admite Pass o Warn; los extremos son Fail
+            // 0.0532 and 0.0700 sit around the +-15 % edge: Pass or Warn is accepted; the extremes are Fail
             if verdict == Verdict::Fail { assert_eq!(d.verdict, Verdict::Fail, "real {real}"); assert_eq!(d.finding, Finding::WrongScale); }
             else { assert_ne!(d.verdict, Verdict::Fail, "real {real}"); }
         }
     }
 
     #[test]
-    fn escala_a_medias_es_aviso_no_fallo() {
+    fn half_scale_is_warning_not_failure() {
         let d = diagnose([0.0, 0.0, 70.0], 2, 1.0, 90.0); // 78 %
         assert_eq!((d.verdict, d.finding), (Verdict::Warn, Finding::WrongScale));
         assert!((d.scale_factor.unwrap() - 90.0 / 70.0).abs() < 1e-4);
     }
 
     #[test]
-    fn movimiento_torcido_y_demasiado_pequeno() {
+    fn crooked_and_too_small_movement() {
         assert_eq!(diagnose([0.0, 40.0, 88.0], 2, 1.0, 90.0).finding, Finding::Unclean);
         let d = diagnose([1.0, 2.0, 5.0], 2, 1.0, 90.0);
         assert_eq!((d.verdict, d.finding), (Verdict::Warn, Finding::TooLittle));
     }
 
     #[test]
-    fn todos_los_movimientos_con_senal_correcta_pasan() {
+    fn all_movements_with_correct_signal_pass() {
         for m in MOVEMENTS {
             let seg = run(&synth(m.axis, 90.0 * m.sign, 1.1, 1.0, [0.0; 3], 0.1, 9)).unwrap();
             let d = diagnose(seg.angles, m.axis, m.sign, m.degrees);
@@ -597,14 +600,14 @@ mod tests {
     }
 
     #[test]
-    fn consenso_de_escala() {
+    fn scale_consensus() {
         assert!((consensus_factor(&[0.86, 0.88, 0.87]).unwrap() - 0.87).abs() < 0.02);
         assert!(consensus_factor(&[0.5, 1.0, 1.4]).is_none());
         assert!(consensus_factor(&[0.9]).is_none());
     }
 
     #[test]
-    fn reposo_normal_y_con_movimiento() {
+    fn rest_normal_and_with_movement() {
         let still: Vec<[f32; 3]> = (0..60).map(|i| [0.05 * ((i % 3) as f32 - 1.0), 0.0, 0.03]).collect();
         let acc: Vec<[f32; 3]> = vec![[-0.17, 0.0, 1.007]; 60];
         let cal = GyroCalOutcome::Done { bias: [0.1, 0.0, -0.4], noise: [0.05; 3], samples: 60 };
@@ -619,10 +622,10 @@ mod tests {
     }
 
     #[test]
-    fn gravedad_por_postura() {
+    fn gravity_by_posture() {
         let ok = check_gravity([0.01, -0.02, 1.02], 2, 1.0);
         assert_eq!((ok.verdict, ok.finding), (Verdict::Pass, GravityFinding::Ok));
-        // «de canto» pedido pero la gravedad sigue en z: no se cambió de postura
+        // "on edge" requested but gravity is still on z: the posture was not changed
         let d = check_gravity([0.0, 0.0, 1.0], 0, 1.0);
         assert_eq!((d.verdict, d.finding), (Verdict::Fail, GravityFinding::WrongAxis { found: 2, sign: 1.0 }));
         let d = check_gravity([-1.0, 0.0, 0.0], 0, 1.0);
@@ -631,11 +634,11 @@ mod tests {
         assert_eq!(check_gravity([0.0, 1.3, 0.0], 1, 1.0).verdict, Verdict::Warn);
     }
 
-    /// Verifica con el pipeline REAL de la app que lo que promete la documentación se cumple:
-    /// girar a la izquierda → stick X negativo; morro arriba → Y positivo; inclinar a la derecha (modo
-    /// «inclinar») → X positivo; en cada modo el giro del otro eje se ignora.
+    /// Verifies with the app's REAL pipeline that what the documentation promises holds:
+    /// turn left -> stick X negative; nose up -> Y positive; tilt right ("tilt"
+    /// mode) -> X positive; in each mode the rotation of the other axis is ignored.
     #[test]
-    fn la_salida_cumple_lo_documentado() {
+    fn output_matches_the_documentation() {
         for axes in [GyroAxes::Turn, GyroAxes::Tilt] {
             for m in MOVEMENTS {
                 let seg = run(&synth(m.axis, 90.0 * m.sign, 1.0, 1.0, [0.0; 3], 0.0, 2)).unwrap();
@@ -650,7 +653,7 @@ mod tests {
         assert!(arriba.1 > STICK_MIN as i16 && arriba.0 == 0, "{arriba:?}");
     }
 
-    /// Ángulos de los 6 gestos con la señal sintética deformada por `f` (lo que haría un error del sensor).
+    /// Angles of the 6 gestures with the synthetic signal distorted by `f` (what a sensor error would do).
     fn obs_with(f: impl Fn([f32; 3]) -> [f32; 3]) -> Vec<(usize, [f32; 3])> {
         MOVEMENTS.iter().enumerate().map(|(i, m)| {
             let sig = synth(m.axis, 90.0 * m.sign, 1.1, 1.0, [0.0; 3], 0.05, 11 + i as u32);
@@ -661,27 +664,27 @@ mod tests {
     }
 
     #[test]
-    fn causa_comun_sin_error_no_se_activa() {
+    fn common_cause_without_error_is_not_triggered() {
         assert!(failure_causes(&obs_with(|g| g)).is_none());
     }
 
     #[test]
-    fn causa_escala_la_mitad() {
+    fn cause_scale_half() {
         let obs = obs_with(|g| g.map(|v| v * 0.5));
         let (causes, all) = failure_causes(&obs).expect("fallan"); assert!(all);
         assert!(matches!(causes.as_slice(), [Cause::Scale { ratio, hint: ScaleHint::Half, .. }] if (*ratio - 0.5).abs() < 0.05), "{causes:?}");
-        assert!(describe_cause(&causes[0]).contains("mitad"));
+        assert!(describe_cause(&causes[0]).contains("expected/2"));
     }
 
     #[test]
-    fn causa_escala_el_doble() {
+    fn cause_scale_double() {
         let (causes, _) = failure_causes(&obs_with(|g| g.map(|v| v * 2.0))).unwrap();
         assert!(matches!(causes.as_slice(), [Cause::Scale { ratio, hint: ScaleHint::Double, factor }] if (*ratio - 2.0).abs() < 0.2 && (*factor - 0.5).abs() < 0.05), "{causes:?}");
     }
 
     #[test]
-    fn causa_ejes_x_z_cambiados() {
-        // el eje y sigue bien: fallan solo 4 de 6 y se analizan esos
+    fn cause_axes_x_z_swapped() {
+        // the y axis is still fine: only 4 of 6 fail and those are analysed
         let (causes, all) = failure_causes(&obs_with(|g| [g[2], g[1], g[0]])).unwrap();
         assert!(!all);
         match causes.as_slice() {
@@ -692,7 +695,7 @@ mod tests {
     }
 
     #[test]
-    fn causa_todos_invertidos() {
+    fn cause_all_inverted() {
         let (causes, all) = failure_causes(&obs_with(|g| g.map(|v| -v))).unwrap();
         assert!(all);
         assert_eq!(causes, vec![Cause::Inverted { axes: vec![0, 1, 2] }]);
@@ -700,8 +703,8 @@ mod tests {
     }
 
     #[test]
-    fn causa_mezcla_permutacion_signo_y_escala() {
-        // x<->z, z (real) invertido y todo a la mitad
+    fn cause_mix_permutation_sign_and_scale() {
+        // x<->z, z (real) inverted and everything halved
         let (causes, all) = failure_causes(&obs_with(|g| [g[2] * 0.5, g[1] * 0.5, -g[0] * 0.5])).unwrap();
         assert!(all);
         assert!(causes.iter().any(|c| matches!(c, Cause::AxisMap { map } if map[0] == Some((2, -1.0)) && map[2] == Some((0, 1.0)) && map[1] == Some((1, 1.0)))), "{causes:?}");
@@ -709,24 +712,24 @@ mod tests {
     }
 
     #[test]
-    fn causa_mezcla_incoherente() {
-        // x a la mitad y z al doble: ninguna causa única
+    fn cause_incoherent_mix() {
+        // x halved and z doubled: no single cause
         let (causes, _) = failure_causes(&obs_with(|g| [g[0] * 0.5, g[1], g[2] * 2.0])).unwrap();
         assert!(causes.contains(&Cause::Mixed), "{causes:?}");
     }
 
     #[test]
-    fn causa_sin_senal_y_deriva() {
+    fn cause_no_signal_and_drift() {
         let (causes, _) = failure_causes(&obs_with(|g| g.map(|v| v * 0.02))).unwrap();
         assert!(matches!(causes.as_slice(), [Cause::NoSignal { .. }]), "{causes:?}");
-        // señal correcta pero z marca +40° de más en todos los gestos: deriva en z (y nada más)
+        // correct signal but z shows +40 deg too much in all gestures: drift on z (and nothing else)
         let obs: Vec<(usize, [f32; 3])> = MOVEMENTS.iter().enumerate().map(|(i, m)| { let mut a = [0.0; 3]; a[m.axis] = 90.0 * m.sign; a[2] += 40.0; (i, a) }).collect();
         let causes = common_cause(&obs);
         assert!(matches!(causes.as_slice(), [Cause::Drift { axis: 2, mean_deg }] if (*mean_deg - 40.0).abs() < 1.0), "{causes:?}");
     }
 
     #[test]
-    fn check_stick_detecta_inversion() {
+    fn check_stick_detects_inversion() {
         assert_eq!(check_stick((20000, 0), (-1, 0)), Verdict::Fail);
         assert_eq!(check_stick((-20000, 0), (-1, 0)), Verdict::Pass);
         assert_eq!(check_stick((100, 0), (-1, 0)), Verdict::Warn);

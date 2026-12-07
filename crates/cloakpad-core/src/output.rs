@@ -1,12 +1,12 @@
-//! Salidas: mandos virtuales que ve el sistema. Aquí vive lo independiente de la plataforma:
-//! los tipos de salida y los informes Xbox 360 / DualShock 4 (formato de ViGEmBus en Windows) que
-//! se generan desde `PadState`. El mando virtual en sí (`VirtualPad`) es de cada plataforma: ViGEmBus
-//! en Windows, uinput en Linux (que usa su propio mapeo a evdev en `platform::linux::mapping`).
+//! Outputs: virtual controllers the system sees. What is platform-independent lives here:
+//! the output types and the Xbox 360 / DualShock 4 reports (ViGEmBus format on Windows) that
+//! are generated from `PadState`. The virtual controller itself (`VirtualPad`) is per platform: ViGEmBus
+//! on Windows, uinput on Linux (which uses its own mapping to evdev in `platform::linux::mapping`).
 use crate::pad::{btn, Family, PadState};
 
 pub use crate::platform::VirtualPad;
 
-/// Bits del campo `buttons` de XInput (`XINPUT_GAMEPAD_*`).
+/// Bits of XInput's `buttons` field (`XINPUT_GAMEPAD_*`).
 pub mod xbtn {
     pub const UP: u16 = 0x0001;
     pub const DOWN: u16 = 0x0002;
@@ -25,7 +25,7 @@ pub mod xbtn {
     pub const Y: u16 = 0x8000;
 }
 
-/// Informe de un mando Xbox 360 (mismos campos que `XINPUT_GAMEPAD`).
+/// Report of an Xbox 360 controller (same fields as `XINPUT_GAMEPAD`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct XboxReport {
     pub buttons: u16,
@@ -37,7 +37,7 @@ pub struct XboxReport {
     pub thumb_ry: i16,
 }
 
-/// Informe de un DualShock 4 (formato del informe HID de entrada 0x01).
+/// Report of a DualShock 4 (HID input report 0x01 format).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Ds4Report {
     pub thumb_lx: u8,
@@ -71,7 +71,7 @@ impl OutputKind {
     }
 }
 
-/// Valor del gatillo: analógico si lo hay; si solo hay botón digital, a tope.
+/// Trigger value: analog if there is one; if there is only a digital button, fully pressed.
 fn trigger(analog: u8, digital: bool) -> u8 {
     if analog == 0 && digital { 255 } else { analog }
 }
@@ -129,11 +129,11 @@ pub fn to_ds4(p: &PadState) -> Ds4Report {
     if lt > 0 { buttons |= 0x0400; } // L2 digital
     if rt > 0 { buttons |= 0x0800; } // R2 digital
     let mut special = 0u8;
-    if p.buttons & btn::GUIDE != 0 { special |= 0x01; } // botón PS
-    if p.buttons & (btn::TOUCH | btn::MISC) != 0 { special |= 0x02; } // clic del panel táctil
+    if p.buttons & btn::GUIDE != 0 { special |= 0x01; } // PS button
+    if p.buttons & (btn::TOUCH | btn::MISC) != 0 { special |= 0x02; } // touchpad click
     Ds4Report {
         thumb_lx: axis_to_u8(p.left.0, false),
-        thumb_ly: axis_to_u8(p.left.1, true), // PlayStation: Y crece hacia abajo
+        thumb_ly: axis_to_u8(p.left.1, true), // PlayStation: Y grows downward
         thumb_rx: axis_to_u8(p.right.0, false),
         thumb_ry: axis_to_u8(p.right.1, true),
         buttons,
@@ -150,14 +150,14 @@ mod tests {
     fn pad(buttons: u32) -> PadState { PadState { buttons, ..Default::default() } }
 
     #[test]
-    fn xbox_caras_y_menu() {
+    fn xbox_faces_and_menu() {
         assert_eq!(to_xbox(&pad(btn::SOUTH)).buttons, xbtn::A);
         assert_eq!(to_xbox(&pad(btn::NORTH)).buttons, xbtn::Y);
         assert_eq!(to_xbox(&pad(btn::BACK | btn::START)).buttons, xbtn::BACK | xbtn::START);
     }
 
     #[test]
-    fn xbox_gatillo_digital_se_vuelve_analogico() {
+    fn xbox_digital_trigger_becomes_analog() {
         let g = to_xbox(&pad(btn::LT));
         assert_eq!((g.left_trigger, g.right_trigger), (255, 0));
         let g = to_xbox(&PadState { lt: 100, ..Default::default() });
@@ -165,21 +165,21 @@ mod tests {
     }
 
     #[test]
-    fn xbox_sticks_pasan_tal_cual() {
+    fn xbox_sticks_pass_through_unchanged() {
         let g = to_xbox(&PadState { left: (1000, -2000), right: (-3000, 4000), ..Default::default() });
         assert_eq!((g.thumb_lx, g.thumb_ly, g.thumb_rx, g.thumb_ry), (1000, -2000, -3000, 4000));
     }
 
     #[test]
-    fn ds4_reposo_es_centro_y_hat_neutro() {
+    fn ds4_rest_is_center_and_neutral_hat() {
         let r = to_ds4(&PadState::default());
-        assert_eq!((r.thumb_lx, r.thumb_ly), (127, 128)); // ±1 por el redondeo de i16→u8
+        assert_eq!((r.thumb_lx, r.thumb_ly), (127, 128)); // ±1 from the i16→u8 rounding
         assert_eq!(r.buttons, 8);
         assert_eq!((r.special, r.trigger_l, r.trigger_r), (0, 0, 0));
     }
 
     #[test]
-    fn ds4_caras_posicionales() {
+    fn ds4_positional_faces() {
         assert_eq!(to_ds4(&pad(btn::SOUTH)).buttons & 0xFFF0, 0x0020); // ✕
         assert_eq!(to_ds4(&pad(btn::EAST)).buttons & 0xFFF0, 0x0040); // ○
         assert_eq!(to_ds4(&pad(btn::WEST)).buttons & 0xFFF0, 0x0010); // □
@@ -187,7 +187,7 @@ mod tests {
     }
 
     #[test]
-    fn ds4_hat_diagonales() {
+    fn ds4_hat_diagonals() {
         assert_eq!(to_ds4(&pad(btn::UP)).buttons & 0xF, 0);
         assert_eq!(to_ds4(&pad(btn::UP | btn::RIGHT)).buttons & 0xF, 1);
         assert_eq!(to_ds4(&pad(btn::DOWN | btn::LEFT)).buttons & 0xF, 5);
@@ -195,17 +195,17 @@ mod tests {
     }
 
     #[test]
-    fn ds4_y_invertida_gatillos_y_especiales() {
+    fn ds4_y_inverted_triggers_and_specials() {
         let r = to_ds4(&PadState { left: (0, 32767), lt: 255, buttons: btn::GUIDE | btn::MISC, ..Default::default() });
-        assert_eq!(r.thumb_ly, 0); // arriba = 0 en PlayStation
+        assert_eq!(r.thumb_ly, 0); // up = 0 on PlayStation
         assert_eq!(r.trigger_l, 255);
         assert!(r.buttons & 0x0400 != 0);
         assert_eq!(r.special, 0x03);
     }
 
     #[test]
-    fn entrada_a_salida_ps_a_xbox() {
-        // Un ✕ de DualShock llega al juego como A de Xbox (misma posición)
+    fn input_to_output_ps_to_xbox() {
+        // A DualShock cross reaches the game as Xbox A (same position)
         let ps = crate::dualshock::parse_ds4(&{ let mut r = [0u8; 64]; r[0] = 1; r[1..5].fill(128); r[5] = 0x28; r }).unwrap();
         assert_eq!(to_xbox(&ps).buttons, xbtn::A);
     }

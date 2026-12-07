@@ -1,19 +1,19 @@
-//! Lector HID genérico guiado por el descriptor de informe: sirve para cualquier mando que
-//! se anuncie como Joystick (0x01/0x04) o Game Pad (0x01/0x05) y no tenga un lector propio.
-//! ⚠ EXPERIMENTAL: sin mando real; probado solo con descriptores e informes sintéticos.
+//! Generic HID reader driven by the report descriptor: works for any controller that
+//! announces itself as a Joystick (0x01/0x04) or Game Pad (0x01/0x05) and has no reader of its own.
+//! WARNING: EXPERIMENTAL: no real controller; tested only with synthetic descriptors and reports.
 //!
-//! Convención de mapeo (la más habitual en DirectInput):
-//! - Stick izquierdo = X, Y.
-//! - Stick derecho = Rx, Ry si existen ambos; si no, Z, Rz (típico de PS3/Xbox por Bluetooth/Logitech).
-//! - Gatillos analógicos: Z, Rz si siguen libres (stick derecho en Rx/Ry); si no,
-//!   Freno (Simulation 0xC5) / Acelerador (0xC4); si no, Slider / Dial. Primera opción disponible, por lado.
-//! - Hat switch (0x39) → cruceta (8 posiciones, o 4 posiciones en pasos de 90°); también
-//!   los usos «D-pad» 0x90..0x93 si el mando los anuncia como botones.
-//! - Botones (página 0x09) en el orden DirectInput: 1=S(A) 2=E(B) 3=W(X) 4=N(Y) 5=LB 6=RB
-//!   7=BACK 8=START 9=L3 10=R3 11=GUIDE. Del 12 en adelante se ignoran. No hay forma de saber
-//!   si 7/8 son BACK/START o L2/R2 digitales: se asume BACK/START.
-//! - Ejes normalizados por su mínimo/máximo lógico a i16; Y se invierte (HID crece hacia abajo).
-//! - Informes con Report ID: se usa el ID que más campos mapeables contiene; los demás se ignoran.
+//! Mapping convention (the most common one in DirectInput):
+//! - Left stick = X, Y.
+//! - Right stick = Rx, Ry if both exist; otherwise Z, Rz (typical of PS3/Xbox over Bluetooth/Logitech).
+//! - Analog triggers: Z, Rz if still free (right stick on Rx/Ry); otherwise
+//!   Brake (Simulation 0xC5) / Accelerator (0xC4); otherwise Slider / Dial. First available option, per side.
+//! - Hat switch (0x39) -> d-pad (8 positions, or 4 positions in 90° steps); also
+//!   the "D-pad" usages 0x90..0x93 if the controller announces them as buttons.
+//! - Buttons (page 0x09) in DirectInput order: 1=S(A) 2=E(B) 3=W(X) 4=N(Y) 5=LB 6=RB
+//!   7=BACK 8=START 9=L3 10=R3 11=GUIDE. From 12 onward they are ignored. There is no way to know
+//!   whether 7/8 are BACK/START or digital L2/R2: BACK/START is assumed.
+//! - Axes normalized by their logical minimum/maximum to i16; Y is inverted (HID grows downward).
+//! - Reports with a Report ID: the ID with the most mappable fields is used; the others are ignored.
 use crate::pad::{btn, hat_to_dpad, PadState};
 use hidapi::{HidDevice, HidError, HidResult};
 use std::collections::HashMap;
@@ -35,12 +35,12 @@ const U_HAT: u32 = usage(PAGE_GENERIC, 0x39);
 const U_ACCEL: u32 = usage(PAGE_SIM, 0xC4);
 const U_BRAKE: u32 = usage(PAGE_SIM, 0xC5);
 
-/// Un campo de entrada (una sola unidad de uso) del descriptor.
+/// An input field (a single usage unit) of the descriptor.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Field {
     id: u8,
     usage: u32,
-    /// Desplazamiento en bits desde el inicio de los datos (sin el byte de Report ID).
+    /// Offset in bits from the start of the data (without the Report ID byte).
     off: usize,
     size: usize,
     min: i32,
@@ -50,7 +50,7 @@ struct Field {
 #[derive(Clone, Copy)]
 struct Globals { page: u32, min: i32, max: i32, size: usize, count: usize, id: u8 }
 
-/// Recorre el descriptor y devuelve los campos de entrada variables (no constantes) con su uso.
+/// Walks the descriptor and returns the variable (non-constant) input fields with their usage.
 fn parse_fields(d: &[u8]) -> Vec<Field> {
     let mut out = Vec::new();
     let mut g = Globals { page: 0, min: 0, max: 0, size: 0, count: 0, id: 0 };
@@ -61,7 +61,7 @@ fn parse_fields(d: &[u8]) -> Vec<Field> {
     let mut i = 0;
     while i < d.len() {
         let b = d[i];
-        if b == 0xFE { // ítem largo: se salta
+        if b == 0xFE { // long item: skipped
             let n = d.get(i + 1).copied().unwrap_or(0) as usize;
             i += 3 + n;
             continue;
@@ -76,7 +76,7 @@ fn parse_fields(d: &[u8]) -> Vec<Field> {
         match (ty, tag) {
             (1, 0) => g.page = raw,
             (1, 1) => g.min = signed,
-            // Máximo «con signo» mal declarado (p. ej. 0x25 0xFF con mínimo 0): se lee sin signo.
+            // Misdeclared "signed" maximum (e.g. 0x25 0xFF with minimum 0): read as unsigned.
             (1, 2) => g.max = if g.min >= 0 && signed < g.min { raw as i32 } else { signed },
             (1, 7) => g.size = raw as usize,
             (1, 8) => g.id = raw as u8,
@@ -110,7 +110,7 @@ fn parse_fields(d: &[u8]) -> Vec<Field> {
     out
 }
 
-/// Lee `size` bits (≤32) little-endian desde el bit `off`. `None` si se sale del informe.
+/// Reads `size` bits (≤32) little-endian from bit `off`. `None` if it runs past the report.
 fn get_bits(data: &[u8], off: usize, size: usize) -> Option<u32> {
     if size == 0 || size > 32 || (off + size).div_ceil(8) > data.len() { return None; }
     let mut v: u64 = 0;
@@ -122,12 +122,12 @@ fn get_bits(data: &[u8], off: usize, size: usize) -> Option<u32> {
 }
 
 impl Field {
-    /// Valor lógico (con signo si el mínimo es negativo).
+    /// Logical value (signed if the minimum is negative).
     fn value(&self, data: &[u8]) -> Option<i64> {
         let raw = get_bits(data, self.off, self.size)? as i64;
         if self.min < 0 && self.size < 32 && raw & (1 << (self.size - 1)) != 0 { Some(raw - (1 << self.size)) } else { Some(raw) }
     }
-    /// Eje → i16 (-32768..32767), opcionalmente invertido.
+    /// Axis → i16 (-32768..32767), optionally inverted.
     fn axis(&self, data: &[u8], invert: bool) -> i16 {
         let Some(v) = self.value(data) else { return 0 };
         let (min, max) = (self.min as i64, self.max as i64);
@@ -137,7 +137,7 @@ impl Field {
         if invert { t = range - t; }
         (t * 65535 / range - 32768).clamp(-32768, 32767) as i16
     }
-    /// Gatillo → 0..255.
+    /// Trigger → 0..255.
     fn trigger(&self, data: &[u8]) -> u8 {
         let Some(v) = self.value(data) else { return 0 };
         let (min, max) = (self.min as i64, self.max as i64);
@@ -147,16 +147,16 @@ impl Field {
     fn hat(&self, data: &[u8]) -> u32 {
         let Some(v) = self.value(data) else { return 0 };
         let (min, max) = (self.min as i64, self.max as i64);
-        if v < min || v > max { return 0; } // fuera de rango = estado neutro (null state)
+        if v < min || v > max { return 0; } // out of range = neutral state (null state)
         let idx = (v - min) as u8;
         match max - min + 1 { 8 => hat_to_dpad(idx), 4 => hat_to_dpad(idx * 2), _ => 0 }
     }
 }
 
-/// Distribución de un informe de mando, deducida de su descriptor.
+/// Layout of a controller report, derived from its descriptor.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Layout {
-    /// ¿Los informes llevan byte de Report ID al principio?
+    /// Do the reports carry a Report ID byte at the start?
     numbered: bool,
     report_id: u8,
     left: (Option<Field>, Option<Field>),
@@ -164,11 +164,11 @@ pub struct Layout {
     lt: Option<Field>,
     rt: Option<Field>,
     hat: Option<Field>,
-    /// Botones (y usos D-pad) con la máscara canónica que activan.
+    /// Buttons (and D-pad usages) with the canonical mask they activate.
     buttons: Vec<(Field, u32)>,
 }
 
-/// Máscara canónica del botón DirectInput n (1-based), o del uso D-pad 0x90..0x93.
+/// Canonical mask of DirectInput button n (1-based), or of the D-pad usage 0x90..0x93.
 fn button_mask(u: u32) -> Option<u32> {
     let (page, id) = (u >> 16, u & 0xFFFF);
     match (page, id) {
@@ -185,14 +185,14 @@ fn button_mask(u: u32) -> Option<u32> {
 }
 
 impl Layout {
-    /// Construye la distribución a partir del descriptor; `None` si no hay nada aprovechable.
+    /// Builds the layout from the descriptor; `None` if there is nothing usable.
     pub fn from_descriptor(desc: &[u8]) -> Option<Layout> {
         let fields = parse_fields(desc);
         let numbered = fields.iter().any(|f| f.id != 0);
         let mappable = |f: &Field| {
             matches!(f.usage, U_X | U_Y | U_Z | U_RX | U_RY | U_RZ | U_SLIDER | U_DIAL | U_HAT | U_ACCEL | U_BRAKE) || button_mask(f.usage).is_some()
         };
-        // Report ID principal = el que tiene más campos mapeables.
+        // Main Report ID = the one with the most mappable fields.
         let mut counts: HashMap<u8, usize> = HashMap::new();
         for f in fields.iter().filter(|f| mappable(f)) { *counts.entry(f.id).or_default() += 1; }
         let report_id = counts.iter().max_by_key(|(id, c)| (**c, std::cmp::Reverse(**id))).map(|(id, _)| *id)?;
@@ -210,7 +210,7 @@ impl Layout {
         Some(Layout { numbered, report_id, left: (x, y), right, lt, rt, hat, buttons })
     }
 
-    /// Convierte un informe crudo (tal como lo entrega hidapi) a `PadState`.
+    /// Converts a raw report (as delivered by hidapi) to `PadState`.
     pub fn parse(&self, report: &[u8]) -> Option<PadState> {
         let data = if self.numbered {
             if report.first() != Some(&self.report_id) { return None; }
@@ -232,7 +232,7 @@ impl Layout {
     }
 }
 
-/// Mando genérico abierto por HID.
+/// Generic controller opened over HID.
 pub struct GenericPad {
     dev: HidDevice,
     layout: Layout,
@@ -243,7 +243,7 @@ impl GenericPad {
         let mut buf = vec![0u8; hidapi::MAX_REPORT_DESCRIPTOR_SIZE];
         let n = dev.get_report_descriptor(&mut buf)?;
         let layout = Layout::from_descriptor(&buf[..n]).ok_or_else(|| HidError::HidApiError {
-            message: "el descriptor del mando no tiene ejes ni botones reconocibles".into(),
+            message: "the controller descriptor has no recognizable axes or buttons".into(),
         })?;
         Ok(Self { dev, layout })
     }
@@ -260,14 +260,14 @@ impl GenericPad {
 mod tests {
     use super::*;
 
-    /// Escribe `val` en `size` bits desde el bit `off` (little-endian).
+    /// Writes `val` into `size` bits starting at bit `off` (little-endian).
     fn put(buf: &mut [u8], off: usize, size: usize, val: u32) {
         for k in 0..size {
             if val >> k & 1 != 0 { buf[(off + k) / 8] |= 1 << ((off + k) % 8); }
         }
     }
 
-    /// Clásico: X,Y,Rx,Ry de 8 bits + hat (4 bits, 0..7) + 10 botones. Sin Report ID.
+    /// Classic: 8-bit X,Y,Rx,Ry + hat (4 bits, 0..7) + 10 buttons. No Report ID.
     const DESC_CLASSIC: &[u8] = &[
         0x05, 0x01, 0x09, 0x05, 0xA1, 0x01,
         0x09, 0x01, 0xA1, 0x00, 0x09, 0x30, 0x09, 0x31, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x02, 0x81, 0x02, 0xC0,
@@ -279,7 +279,7 @@ mod tests {
         0xC0,
     ];
 
-    /// Sticks de 16 bits con signo (X,Y,Rx,Ry) + gatillos en Z/Rz (8 bits) + 8 botones.
+    /// Signed 16-bit sticks (X,Y,Rx,Ry) + triggers on Z/Rz (8 bits) + 8 buttons.
     const DESC_ZRZ_TRIGGERS: &[u8] = &[
         0x05, 0x01, 0x09, 0x05, 0xA1, 0x01,
         0x09, 0x30, 0x09, 0x31, 0x09, 0x33, 0x09, 0x34, 0x16, 0x00, 0x80, 0x26, 0xFF, 0x7F, 0x75, 0x10, 0x95, 0x04, 0x81, 0x02,
@@ -288,8 +288,8 @@ mod tests {
         0xC0,
     ];
 
-    /// Estilo Xbox por Bluetooth: Report ID 1; X,Y,Z,Rz de 16 bits; freno/acelerador de 10 bits;
-    /// hat 1..8; 15 botones.
+    /// Xbox style over Bluetooth: Report ID 1; 16-bit X,Y,Z,Rz; 10-bit brake/accelerator;
+    /// hat 1..8; 15 buttons.
     const DESC_XBOX_BT: &[u8] = &[
         0x05, 0x01, 0x09, 0x05, 0xA1, 0x01, 0x85, 0x01,
         0x09, 0x30, 0x09, 0x31, 0x09, 0x32, 0x09, 0x35, 0x15, 0x00, 0x27, 0xFF, 0xFF, 0x00, 0x00, 0x75, 0x10, 0x95, 0x04, 0x81, 0x02,
@@ -302,7 +302,7 @@ mod tests {
     ];
 
     #[test]
-    fn clasico_parsea_campos() {
+    fn classic_parses_fields() {
         let fs = parse_fields(DESC_CLASSIC);
         assert_eq!(fs.len(), 4 + 1 + 10);
         assert_eq!((fs[0].usage, fs[0].off, fs[0].size, fs[0].max), (U_X, 0, 8, 255));
@@ -313,45 +313,45 @@ mod tests {
     }
 
     #[test]
-    fn clasico_informe() {
+    fn classic_report() {
         let l = Layout::from_descriptor(DESC_CLASSIC).unwrap();
         assert!(!l.numbered);
-        // X centro, Y arriba del todo (0), Rx máx, Ry centro; hat=2 (derecha); botones 1,3 y 10.
+        // X center, Y fully up (0), Rx max, Ry center; hat=2 (right); buttons 1, 3 and 10.
         let r = [0x80, 0x00, 0xFF, 0x80, 0x02, 0b0000_0101, 0b0000_0010];
         let s = l.parse(&r).unwrap();
         assert!(s.left.0.abs() < 300);
-        assert_eq!(s.left.1, 32767); // Y de HID 0 = arriba → positivo
+        assert_eq!(s.left.1, 32767); // HID Y 0 = up → positive
         assert_eq!(s.right.0, 32767);
         assert!(s.right.1.abs() < 300);
         assert_eq!(s.buttons, btn::SOUTH | btn::WEST | btn::RSTICK | btn::RIGHT);
         assert_eq!((s.lt, s.rt), (0, 0));
-        // Hat fuera de rango (8) = nada pulsado.
+        // Hat out of range (8) = nothing pressed.
         let r = [0x80, 0x80, 0x80, 0x80, 0x08, 0, 0];
         assert_eq!(l.parse(&r).unwrap().buttons, 0);
     }
 
     #[test]
-    fn gatillos_en_z_rz_y_ejes_con_signo() {
+    fn triggers_on_z_rz_and_signed_axes() {
         let l = Layout::from_descriptor(DESC_ZRZ_TRIGGERS).unwrap();
         assert!(l.lt.is_some() && l.rt.is_some());
         let mut r = [0u8; 11];
         put(&mut r, 0, 16, 1000u32);
         put(&mut r, 16, 16, (-2000i32) as u32 & 0xFFFF);
         put(&mut r, 32, 16, 0x8000); // Rx = -32768
-        put(&mut r, 48, 16, 0x7FFF); // Ry = 32767 (abajo) → -32768
+        put(&mut r, 48, 16, 0x7FFF); // Ry = 32767 (down) → -32768
         put(&mut r, 64, 8, 255);
         put(&mut r, 72, 8, 0x80);
         put(&mut r, 80, 8, 0b1000_0011);
         let s = l.parse(&r).unwrap();
         assert!((s.left.0 - 1000).abs() <= 1);
-        assert!((s.left.1 - 2000).abs() <= 1); // -2000 (arriba en HID) → +2000
+        assert!((s.left.1 - 2000).abs() <= 1); // -2000 (up in HID) → +2000
         assert_eq!(s.right, (-32768, -32768));
         assert_eq!((s.lt, s.rt), (255, 128));
         assert_eq!(s.buttons, btn::SOUTH | btn::EAST | btn::START);
     }
 
     #[test]
-    fn report_id_stick_derecho_en_z_rz_y_freno_acelerador() {
+    fn report_id_right_stick_on_z_rz_and_brake_accelerator() {
         let l = Layout::from_descriptor(DESC_XBOX_BT).unwrap();
         assert!(l.numbered);
         assert_eq!(l.report_id, 1);
@@ -359,15 +359,15 @@ mod tests {
         r[0] = 1;
         {
             let d = &mut r[1..];
-            put(d, 0, 16, 0x8000); // X centro
-            put(d, 16, 16, 0); // Y arriba
-            put(d, 32, 16, 0xFFFF); // Z = X derecho al máximo
-            put(d, 48, 16, 0x8000); // Rz = Y derecho centro
-            put(d, 64, 10, 1023); // freno = LT
-            put(d, 74, 10, 0); // acelerador = RT
-            put(d, 96, 4, 3); // hat 3 (rango 1..8) → índice 2 = derecha
-            put(d, 100 + 4, 1, 1); // botón 5 = LB
-            put(d, 100 + 10, 1, 1); // botón 11 = GUIDE
+            put(d, 0, 16, 0x8000); // X center
+            put(d, 16, 16, 0); // Y up
+            put(d, 32, 16, 0xFFFF); // Z = right X at maximum
+            put(d, 48, 16, 0x8000); // Rz = right Y center
+            put(d, 64, 10, 1023); // brake = LT
+            put(d, 74, 10, 0); // accelerator = RT
+            put(d, 96, 4, 3); // hat 3 (range 1..8) → index 2 = right
+            put(d, 100 + 4, 1, 1); // button 5 = LB
+            put(d, 100 + 10, 1, 1); // button 11 = GUIDE
         }
         let s = l.parse(&r).unwrap();
         assert!(s.left.0.abs() <= 1);
@@ -376,20 +376,20 @@ mod tests {
         assert!(s.right.1.abs() <= 1);
         assert_eq!((s.lt, s.rt), (255, 0));
         assert_eq!(s.buttons, btn::RIGHT | btn::LB | btn::GUIDE);
-        // Otro Report ID se ignora.
+        // Another Report ID is ignored.
         r[0] = 2;
         assert!(l.parse(&r).is_none());
     }
 
     #[test]
-    fn descriptor_vacio_no_es_mando() {
+    fn empty_descriptor_is_not_a_pad() {
         assert!(Layout::from_descriptor(&[]).is_none());
     }
 
     #[test]
-    fn descriptor_truncado_no_entra_en_panico() {
+    fn truncated_descriptor_does_not_panic() {
         for n in 0..DESC_XBOX_BT.len() { let _ = Layout::from_descriptor(&DESC_XBOX_BT[..n]); }
         let l = Layout::from_descriptor(DESC_CLASSIC).unwrap();
-        assert!(l.parse(&[0x80]).is_some()); // informe corto: campos fuera de rango → 0
+        assert!(l.parse(&[0x80]).is_some()); // short report: out-of-range fields → 0
     }
 }

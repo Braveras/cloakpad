@@ -1,34 +1,34 @@
-//! «Instalar por mí»: descarga el instalador oficial de HidHide o ViGEmBus, comprueba su firma y lo ejecuta.
+//! "Install for me": downloads the official HidHide or ViGEmBus installer, verifies its signature and runs it.
 //!
-//! Es la ÚNICA conexión de red de Cloakpad y solo ocurre cuando el usuario pulsa el botón del asistente.
-//! No hay bibliotecas de red: se lanza `curl.exe` (System32, Windows 10 1803+) con una lista cerrada de
-//! direcciones. Cada salto de redirección se vuelve a comprobar contra la lista.
+//! It is Cloakpad's ONLY network connection and only happens when the user presses the wizard's button.
+//! There are no network libraries: `curl.exe` (System32, Windows 10 1803+) is launched with a closed list of
+//! URLs. Every redirect hop is checked again against the list.
 //!
-//! Flujo: API de GitHub (`releases/latest` del repositorio oficial) → descarga a una carpeta temporal
-//! propia → firma Authenticode válida **y** editor «Nefarius Software Solutions e.U.» (+ hash si la
-//! API lo informa) → ejecución silenciosa con elevación UAC → comprobación de que el componente
-//! responde. Si la firma falla NO se ejecuta nada: `run` solo es alcanzable tras `verify`.
+//! Flow: GitHub API (`releases/latest` of the official repository) → download to its own temporary folder
+//! → valid Authenticode signature **and** publisher "Nefarius Software Solutions e.U." (+ hash if the
+//! API reports one) → silent run with UAC elevation → check that the component
+//! responds. If the signature fails NOTHING is run: `run` is only reachable after `verify`.
 //!
-//! Los dos instaladores son «Advanced Installer» (envoltorio .exe de un MSI): admiten
-//! `/exenoui /quiet /norestart`. Salidas: 0 = bien, 3010/1641 = bien pero hay que reiniciar,
-//! 1223 = el usuario canceló el UAC.
+//! Both installers are "Advanced Installer" (an .exe wrapper around an MSI): they accept
+//! `/exenoui /quiet /norestart`. Exit codes: 0 = ok, 3010/1641 = ok but a reboot is needed,
+//! 1223 = the user cancelled the UAC.
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-/// Editor esperado en la firma (CN del certificado), comprobado con un instalador real de ambos proyectos.
+/// Publisher expected in the signature (certificate CN), checked against a real installer from both projects.
 pub const PUBLISHER: &str = "Nefarius Software Solutions e.U.";
-/// Tamaño máximo de la respuesta de la API (los JSON reales rondan 5–10 KB).
+/// Maximum size of the API response (real JSON is around 5–10 KB).
 pub const MAX_API_BYTES: u64 = 1 << 20;
-/// Tamaño máximo del instalador (los reales: 6–8 MB).
+/// Maximum installer size (real ones: 6–8 MB).
 pub const MAX_INSTALLER_BYTES: u64 = 32 << 20;
 pub const API_TIMEOUT: Duration = Duration::from_secs(20);
 pub const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(180);
 pub const RUN_TIMEOUT: Duration = Duration::from_secs(600);
 const MAX_HOPS: usize = 3;
-/// Argumentos silenciosos del instalador (Advanced Installer).
+/// Silent installer arguments (Advanced Installer).
 pub const SILENT_ARGS: &[&str] = &["/exenoui", "/quiet", "/norestart"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,14 +42,14 @@ impl Component {
         match id { "hidhide" => Some(Self::HidHide), "vigem" => Some(Self::ViGEmBus), _ => None }
     }
     pub fn id(self) -> &'static str { match self { Self::HidHide => "hidhide", Self::ViGEmBus => "vigem" } }
-    /// Repositorio oficial (propietario fijo: `nefarius`).
+    /// Official repository (fixed owner: `nefarius`).
     pub fn repo(self) -> &'static str { match self { Self::HidHide => "HidHide", Self::ViGEmBus => "ViGEmBus" } }
     fn asset_prefix(self) -> &'static str { match self { Self::HidHide => "HidHide_", Self::ViGEmBus => "ViGEmBus_" } }
     pub fn api_url(self) -> String { format!("https://api.github.com/repos/nefarius/{}/releases/latest", self.repo()) }
     fn download_prefix(self) -> String { format!("/nefarius/{}/releases/download/", self.repo()) }
 }
 
-/// Motivo de fallo; `code()` es estable (la interfaz lo traduce) y `detail()` es solo para diagnóstico.
+/// Failure reason; `code()` is stable (the UI translates it) and `detail()` is for diagnostics only.
 #[derive(Debug, PartialEq, Eq)]
 pub enum InstallError {
     Unsupported,
@@ -94,9 +94,9 @@ impl InstallError {
     }
 }
 
-// ───────────────────────── lista cerrada de direcciones ─────────────────────────
+// ───────────────────────── closed URL list ─────────────────────────
 
-/// Separa `https://host/ruta` (sin puerto, usuario ni caracteres raros). Devuelve (host en minúsculas, ruta).
+/// Splits `https://host/path` (no port, user or odd characters). Returns (lowercase host, path).
 fn split_https(url: &str) -> Option<(String, &str)> {
     let rest = url.strip_prefix("https://")?;
     if url.chars().any(|c| c.is_control() || c.is_whitespace() || c == '\\') { return None; }
@@ -106,9 +106,9 @@ fn split_https(url: &str) -> Option<(String, &str)> {
     Some((host.to_ascii_lowercase(), path))
 }
 
-/// ¿Puede Cloakpad pedir esta dirección? Solo: la API `releases/latest` de los dos repositorios oficiales,
-/// los activos `releases/download` de esos repositorios en github.com y los hosts de descarga de GitHub
-/// a los que redirige (`objects.githubusercontent.com`, `release-assets.githubusercontent.com`).
+/// May Cloakpad request this URL? Only: the `releases/latest` API of the two official repositories,
+/// the `releases/download` assets of those repositories on github.com and the GitHub download hosts
+/// they redirect to (`objects.githubusercontent.com`, `release-assets.githubusercontent.com`).
 pub fn url_allowed(url: &str) -> bool {
     let Some((host, path)) = split_https(url) else { return false };
     let comps = [Component::HidHide, Component::ViGEmBus];
@@ -123,7 +123,7 @@ pub fn url_allowed(url: &str) -> bool {
     }
 }
 
-// ───────────────────────── JSON de la release ─────────────────────────
+// ───────────────────────── release JSON ─────────────────────────
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct ReleaseAsset {
@@ -131,7 +131,7 @@ pub struct ReleaseAsset {
     pub name: String,
     pub url: String,
     pub size: u64,
-    /// SHA-256 en minúsculas, si la API lo informa (`digest: "sha256:…"`).
+    /// Lowercase SHA-256, if the API reports it (`digest: "sha256:…"`).
     pub sha256: Option<String>,
 }
 
@@ -164,12 +164,12 @@ fn parse_digest(d: &str) -> Option<String> {
     (h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit())).then(|| h.to_ascii_lowercase())
 }
 
-/// Elige el instalador `.exe` de la release. Rechaza borradores y preversiones, nombres raros,
-/// direcciones fuera de la lista y tamaños absurdos.
+/// Picks the release's `.exe` installer. Rejects drafts and prereleases, odd names,
+/// URLs outside the list and absurd sizes.
 pub fn parse_release(json: &str, c: Component) -> Result<ReleaseAsset, InstallError> {
-    let r: RawRelease = serde_json::from_str(json).map_err(|e| InstallError::NoAsset(format!("JSON no válido: {e}")))?;
-    if r.draft || r.prerelease { return Err(InstallError::NoAsset("la última versión es un borrador o una preversión".into())); }
-    if !safe_name(&r.tag_name.replace('+', "_")) { return Err(InstallError::NoAsset("etiqueta de versión rara".into())); }
+    let r: RawRelease = serde_json::from_str(json).map_err(|e| InstallError::NoAsset(format!("invalid JSON:{e}")))?;
+    if r.draft || r.prerelease { return Err(InstallError::NoAsset("the latest release is a draft or a prerelease".into())); }
+    if !safe_name(&r.tag_name.replace('+', "_")) { return Err(InstallError::NoAsset("odd version tag".into())); }
     let mut best: Option<&RawAsset> = None;
     for a in &r.assets {
         let lower = a.name.to_ascii_lowercase();
@@ -179,7 +179,7 @@ pub fn parse_release(json: &str, c: Component) -> Result<ReleaseAsset, InstallEr
         if !ok { continue; }
         if lower.contains("x64") || best.is_none() { best = Some(a); if lower.contains("x64") { break; } }
     }
-    let a = best.ok_or_else(|| InstallError::NoAsset(format!("no hay instalador .exe de {} en la última versión", c.repo())))?;
+    let a = best.ok_or_else(|| InstallError::NoAsset(format!("no .exe installer for {} in the latest release", c.repo())))?;
     if a.size > MAX_INSTALLER_BYTES { return Err(InstallError::TooBig); }
     Ok(ReleaseAsset {
         tag: r.tag_name.clone(), name: a.name.clone(), url: a.browser_download_url.clone(), size: a.size,
@@ -197,7 +197,7 @@ pub struct SignatureInfo {
     pub sha256: String,
 }
 
-/// CN de un sujeto X.500 como lo imprime .NET (`CN=…, O=…, L=…`; los valores con comas van entre comillas).
+/// CN of an X.500 subject as .NET prints it (`CN=…, O=…, L=…`; values with commas are quoted).
 pub fn subject_cn(subject: &str) -> Option<String> {
     let (mut parts, mut cur, mut quoted) = (Vec::new(), String::new(), false);
     for ch in subject.chars() {
@@ -211,19 +211,19 @@ pub fn subject_cn(subject: &str) -> Option<String> {
     parts.iter().find_map(|p| p.trim().strip_prefix("CN=").map(|v| v.trim().trim_matches('"').to_string()))
 }
 
-/// Decide si la firma es aceptable: estado `Valid` y editor exacto.
+/// Decides whether the signature is acceptable: `Valid` status and exact publisher.
 pub fn check_signature(sig: &SignatureInfo, expected_publisher: &str) -> Result<(), InstallError> {
     if sig.status != "Valid" {
-        return Err(InstallError::BadSignature(format!("estado de la firma: {}", sig.status)));
+        return Err(InstallError::BadSignature(format!("signature status:{}", sig.status)));
     }
     match subject_cn(&sig.subject) {
         Some(cn) if cn == expected_publisher => Ok(()),
         Some(cn) => Err(InstallError::BadSignature(format!("editor inesperado: {cn}"))),
-        None => Err(InstallError::BadSignature("la firma no indica editor".into())),
+        None => Err(InstallError::BadSignature("the signature names no publisher".into())),
     }
 }
 
-/// Qué hacer con el código de salida del instalador. `Ok(true)` = hay que reiniciar.
+/// What to do with the installer's exit code. `Ok(true)` = a reboot is needed.
 pub fn interpret_exit(code: i32) -> Result<bool, InstallError> {
     match code {
         0 => Ok(false),
@@ -235,13 +235,13 @@ pub fn interpret_exit(code: i32) -> Result<bool, InstallError> {
     }
 }
 
-// ───────────────────────── tubería (con un «backend» sustituible en las pruebas) ─────────────────────────
+// ───────────────────────── pipeline (with a replaceable "backend" in tests) ─────────────────────────
 
 pub trait Backend {
-    /// Descarga una dirección permitida (siguiendo, con comprobación, las redirecciones) a `dest`.
+    /// Downloads an allowed URL (following redirects, with checks) to `dest`.
     fn fetch(&self, url: &str, dest: &Path, max_bytes: u64, timeout: Duration) -> Result<(), InstallError>;
     fn verify(&self, file: &Path) -> Result<SignatureInfo, InstallError>;
-    /// Ejecuta el instalador (silencioso y elevado). Devuelve su código de salida.
+    /// Runs the installer (silent and elevated). Returns its exit code.
     fn run(&self, file: &Path) -> Result<i32, InstallError>;
     fn ready(&self, c: Component) -> bool;
 }
@@ -256,7 +256,7 @@ pub struct Outcome {
     pub ready: bool,
 }
 
-/// Etapas, para que la interfaz muestre el progreso.
+/// Stages, so the UI can show progress.
 pub const STAGES: [&str; 5] = ["query", "download", "verify", "install", "check"];
 
 pub fn run_pipeline(c: Component, dry_run: bool, be: &dyn Backend, dir: &Path, progress: &dyn Fn(&'static str)) -> Result<Outcome, InstallError> {
@@ -273,7 +273,7 @@ pub fn run_pipeline(c: Component, dry_run: bool, be: &dyn Backend, dir: &Path, p
     let len = std::fs::metadata(&exe).map_err(|e| InstallError::Io(e.to_string()))?.len();
     if len == 0 || len > MAX_INSTALLER_BYTES { return Err(InstallError::TooBig); }
 
-    // Mientras dura la comprobación y la ejecución nadie puede reescribir el archivo (Windows: sin compartir escritura).
+    // While the check and the run last nobody can rewrite the file (Windows: no write sharing).
     let _hold = open_locked(&exe).map_err(|e| InstallError::Io(e.to_string()))?;
 
     progress("verify");
@@ -316,10 +316,10 @@ fn sys32(exe: &str) -> PathBuf {
     if exe == "powershell.exe" { root.join("System32").join("WindowsPowerShell").join("v1.0").join(exe) } else { root.join("System32").join(exe) }
 }
 
-/// Módulos de Windows PowerShell 5.1 del sistema. El PowerShell hijo NO debe heredar `PSModulePath` del entorno
-/// (otras versiones de PowerShell, rutas de usuario…): puede impedir cargar `Microsoft.PowerShell.Security`
-/// (`Get-AuthenticodeSignature`) y, además, es una vía para que un módulo ajeno se cargue dentro de la comprobación
-/// de la firma.
+/// System Windows PowerShell 5.1 modules. The child PowerShell must NOT inherit `PSModulePath` from the environment
+/// (other PowerShell versions, user paths…): that can prevent loading `Microsoft.PowerShell.Security`
+/// (`Get-AuthenticodeSignature`) and is also a way for a foreign module to be loaded inside the signature
+/// check.
 fn ps_modules() -> PathBuf { sys32("powershell.exe").parent().map(|p| p.join("Modules")).unwrap_or_default() }
 
 fn quiet(c: &mut Command) -> &mut Command {
@@ -328,7 +328,7 @@ fn quiet(c: &mut Command) -> &mut Command {
     c
 }
 
-/// Espera al proceso con límite de tiempo; si se pasa, lo mata. Devuelve (código, stdout, stderr).
+/// Waits for the process with a time limit; if exceeded, kills it. Returns (code, stdout, stderr).
 fn wait_limited(mut child: std::process::Child, timeout: Duration) -> Result<(i32, String, String), InstallError> {
     let t0 = Instant::now();
     loop {
@@ -347,7 +347,7 @@ fn wait_limited(mut child: std::process::Child, timeout: Duration) -> Result<(i3
 pub struct System;
 
 impl System {
-    /// Una petición `curl.exe` sin seguir redirecciones. Devuelve (código HTTP, destino de la redirección).
+    /// A `curl.exe` request without following redirects. Returns (HTTP code, redirect target).
     fn curl_once(&self, url: &str, dest: &Path, max_bytes: u64, timeout: Duration) -> Result<(u32, String), InstallError> {
         let child = quiet(Command::new(sys32("curl.exe"))
             .args(["--silent", "--show-error", "--proto", "=https", "--proto-redir", "=https", "--tlsv1.2", "--max-redirs", "0",
@@ -358,7 +358,7 @@ impl System {
             .args(["-w", "%{http_code}|%{redirect_url}", "--"])
             .arg(url)
             .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()))
-            .spawn().map_err(|e| InstallError::Network(format!("no se pudo lanzar curl.exe: {e}")))?;
+            .spawn().map_err(|e| InstallError::Network(format!("could not launch curl.exe:{e}")))?;
         let (code, out, err) = wait_limited(child, timeout + Duration::from_secs(10))?;
         match code {
             0 => {}
@@ -375,7 +375,7 @@ impl Backend for System {
     fn fetch(&self, url: &str, dest: &Path, max_bytes: u64, timeout: Duration) -> Result<(), InstallError> {
         let mut url = url.to_string();
         for _ in 0..=MAX_HOPS {
-            if !url_allowed(&url) { return Err(InstallError::Network("dirección fuera de la lista permitida".into())); }
+            if !url_allowed(&url) { return Err(InstallError::Network("URL outside the allowed list".into())); }
             let (http, redirect) = self.curl_once(&url, dest, max_bytes, timeout)?;
             match http {
                 200 => {
@@ -398,9 +398,9 @@ impl Backend for System {
             .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", SCRIPT])
             .env("CLOAKPAD_FILE", file).env("PSModulePath", ps_modules())
             .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()))
-            .spawn().map_err(|e| InstallError::BadSignature(format!("no se pudo comprobar la firma: {e}")))?;
+            .spawn().map_err(|e| InstallError::BadSignature(format!("could not check the signature:{e}")))?;
         let (code, out, err) = wait_limited(child, Duration::from_secs(60))?;
-        if code != 0 { return Err(InstallError::BadSignature(format!("la comprobación falló ({code}): {}", err.lines().next().unwrap_or("")))); }
+        if code != 0 { return Err(InstallError::BadSignature(format!("the check failed ({code}): {}", err.lines().next().unwrap_or("")))); }
         #[derive(Deserialize)]
         struct R { status: String, subject: String, sha256: String }
         let r: R = serde_json::from_str(out.trim()).map_err(|e| InstallError::BadSignature(format!("respuesta ilegible: {e}")))?;
@@ -414,8 +414,8 @@ impl Backend for System {
     }
 }
 
-/// Lanza `file args…` con `Start-Process -Verb RunAs -Wait` (el UAC muestra el editor firmado del instalador).
-/// `elevate = false` solo existe para probar la tubería de códigos de salida con un programa inofensivo.
+/// Launches `file args…` with `Start-Process -Verb RunAs -Wait` (the UAC shows the installer's signed publisher).
+/// `elevate = false` exists only to test the exit-code pipeline with a harmless program.
 pub fn run_elevated(file: &Path, args: &[&str], elevate: bool) -> Result<i32, InstallError> {
     let script = format!(
         "$ErrorActionPreference='Stop'; try {{ $a=@{{FilePath=$env:CLOAKPAD_FILE;ArgumentList=@({});Wait=$true;PassThru=$true}}; {} \
@@ -427,18 +427,18 @@ pub fn run_elevated(file: &Path, args: &[&str], elevate: bool) -> Result<i32, In
         .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &script])
         .env("CLOAKPAD_FILE", file).env("PSModulePath", ps_modules())
         .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()))
-        .spawn().map_err(|e| InstallError::Io(format!("no se pudo lanzar el instalador: {e}")))?;
+        .spawn().map_err(|e| InstallError::Io(format!("could not launch the installer:{e}")))?;
     let (code, _, _) = wait_limited(child, RUN_TIMEOUT)?;
     Ok(code)
 }
 
-// ───────────────────────── punto de entrada ─────────────────────────
+// ───────────────────────── entry point ─────────────────────────
 
 static BUSY: AtomicBool = AtomicBool::new(false);
 
 struct TempDir(PathBuf);
 impl TempDir {
-    /// `%TEMP%\cloakpad-install-<pid>-<n>`; borra de paso restos de ejecuciones anteriores con más de un día.
+    /// `%TEMP%\cloakpad-install-<pid>-<n>`; also deletes leftovers from earlier runs older than a day.
     fn create() -> std::io::Result<Self> {
         let base = std::env::temp_dir();
         if let Ok(rd) = std::fs::read_dir(&base) {
@@ -457,7 +457,7 @@ impl Drop for TempDir {
     fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
 }
 
-/// Instala (o, con `dry_run`, hace todo menos ejecutar) el componente. Bloqueante: llamar desde un hilo.
+/// Installs (or, with `dry_run`, does everything except run) the component. Blocking: call from a thread.
 pub fn install(c: Component, dry_run: bool, progress: &dyn Fn(&'static str)) -> Result<Outcome, InstallError> {
     if !cfg!(windows) { return Err(InstallError::Unsupported); }
     if BUSY.swap(true, Ordering::SeqCst) { return Err(InstallError::Busy); }
@@ -480,7 +480,7 @@ mod tests {
         "browser_download_url":"https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe"}]}"#;
 
     #[test]
-    fn lista_cerrada_de_urls() {
+    fn closed_url_list() {
         for c in [Component::HidHide, Component::ViGEmBus] { assert!(url_allowed(&c.api_url())); }
         assert!(url_allowed("https://github.com/nefarius/HidHide/releases/download/v1.5.230.0/HidHide_1.5.230_x64.exe"));
         assert!(url_allowed("https://release-assets.githubusercontent.com/github-production-release-asset/1/abc?sp=r&sig=x"));
@@ -489,11 +489,11 @@ mod tests {
             "", "http://api.github.com/repos/nefarius/HidHide/releases/latest",
             "https://api.github.com/repos/nefarius/HidHide/releases",
             "https://api.github.com/repos/nefarius/HidHide/releases/latest?x=1",
-            "https://api.github.com/repos/otro/HidHide/releases/latest",
+            "https://api.github.com/repos/other/HidHide/releases/latest",
             "https://api.github.com/repos/nefarius/DS4Windows/releases/latest",
             "https://github.com/nefarius/HidHide/releases/latest",
             "https://github.com/nefarius/HidHide/archive/refs/heads/master.zip",
-            "https://github.com/otro/HidHide/releases/download/v1/x.exe",
+            "https://github.com/other/HidHide/releases/download/v1/x.exe",
             "https://github.com/nefarius/HidHide/releases/download/../../x/x.exe",
             "https://github.com/nefarius/HidHide/releases/download/v1/a/b.exe",
             "https://github.com@evil.example/nefarius/HidHide/releases/download/v1/x.exe",
@@ -509,42 +509,42 @@ mod tests {
     }
 
     #[test]
-    fn parsea_la_release() {
+    fn parses_the_release() {
         let a = parse_release(HH_JSON, Component::HidHide).unwrap();
         assert_eq!((a.tag.as_str(), a.name.as_str(), a.size), ("v1.5.230.0", "HidHide_1.5.230_x64.exe", 8_078_016));
         assert_eq!(a.sha256.as_deref(), Some("f4bbbcb82e6258641b887c74bc81c4c5f66e4aa811808dfc304347687b7605f6"));
         let v = parse_release(VG_JSON, Component::ViGEmBus).unwrap();
         assert_eq!(v.name, "ViGEmBus_1.22.0_x64_x86_arm64.exe");
         assert_eq!(v.sha256, None);
-        // el activo de un repositorio no vale para el otro
+        // one repository's asset is not valid for the other
         assert!(matches!(parse_release(HH_JSON, Component::ViGEmBus), Err(InstallError::NoAsset(_))));
     }
 
     #[test]
-    fn rechaza_releases_malas() {
+    fn rejects_bad_releases() {
         let mk = |tail: &str| format!(r#"{{"tag_name":"v1"{tail}}}"#);
         for bad in [
-            "no es json".to_string(), "{}".into(), mk(r#","assets":[]"#), mk(r#","draft":true,"assets":[]"#),
+            "not json".to_string(), "{}".into(), mk(r#","assets":[]"#), mk(r#","draft":true,"assets":[]"#),
             mk(r#","prerelease":true,"assets":[{"name":"HidHide_1_x64.exe","size":5,"browser_download_url":"https://github.com/nefarius/HidHide/releases/download/v1/HidHide_1_x64.exe"}]"#),
             // host ajeno
             mk(r#","assets":[{"name":"HidHide_1_x64.exe","size":5,"browser_download_url":"https://evil.example/nefarius/HidHide/releases/download/v1/HidHide_1_x64.exe"}]"#),
-            // activo de otro repositorio
+            // asset from another repository
             mk(r#","assets":[{"name":"HidHide_1_x64.exe","size":5,"browser_download_url":"https://github.com/nefarius/ViGEmBus/releases/download/v1/HidHide_1_x64.exe"}]"#),
-            // no es .exe / nombre con ruta / tamaño 0
+            // not an .exe / name with a path / size 0
             mk(r#","assets":[{"name":"HidHide_1_x64.zip","size":5,"browser_download_url":"https://github.com/nefarius/HidHide/releases/download/v1/HidHide_1_x64.zip"}]"#),
             mk(r#","assets":[{"name":"..\\HidHide_1.exe","size":5,"browser_download_url":"https://github.com/nefarius/HidHide/releases/download/v1/x.exe"}]"#),
             mk(r#","assets":[{"name":"HidHide_1_x64.exe","size":0,"browser_download_url":"https://github.com/nefarius/HidHide/releases/download/v1/HidHide_1_x64.exe"}]"#),
         ] { assert!(parse_release(&bad, Component::HidHide).is_err(), "{bad}"); }
-        // límite de tamaño
+        // size limit
         let big = mk(&format!(r#","assets":[{{"name":"HidHide_1_x64.exe","size":{},"browser_download_url":"https://github.com/nefarius/HidHide/releases/download/v1/HidHide_1_x64.exe"}}]"#, MAX_INSTALLER_BYTES + 1));
         assert_eq!(parse_release(&big, Component::HidHide), Err(InstallError::TooBig));
-        // digest mal formado = se ignora (no se inventa un hash)
+        // malformed digest = ignored (no hash is invented)
         let d = mk(r#","assets":[{"name":"HidHide_1_x64.exe","size":5,"digest":"md5:abc","browser_download_url":"https://github.com/nefarius/HidHide/releases/download/v1/HidHide_1_x64.exe"}]"#);
         assert_eq!(parse_release(&d, Component::HidHide).unwrap().sha256, None);
     }
 
     #[test]
-    fn cn_y_firma() {
+    fn cn_and_signature() {
         let real = "CN=Nefarius Software Solutions e.U., O=Nefarius Software Solutions e.U., L=Wels, C=AT, SERIALNUMBER=505039f, OID.2.5.4.15=Private Organization";
         assert_eq!(subject_cn(real).as_deref(), Some(PUBLISHER));
         assert_eq!(subject_cn("O=x, CN=\"Foo, Inc.\"").as_deref(), Some("Foo, Inc."));
@@ -559,7 +559,7 @@ mod tests {
     }
 
     #[test]
-    fn codigos_de_salida() {
+    fn exit_codes() {
         assert_eq!(interpret_exit(0), Ok(false));
         assert_eq!(interpret_exit(3010), Ok(true));
         assert_eq!(interpret_exit(1641), Ok(true));
@@ -568,7 +568,7 @@ mod tests {
         assert_eq!(interpret_exit(1603), Err(InstallError::Failed(1603)));
     }
 
-    // ── tubería con backend falso ──
+    // ── pipeline with a fake backend ──
     struct Fake { sig: SignatureInfo, exit: i32, runs: Cell<u32>, fetched: RefCell<Vec<String>>, json: String, ready_after_run: bool }
     impl Fake {
         fn new(sig_status: &str, json: &str) -> Self {
@@ -596,7 +596,7 @@ mod tests {
     fn digest_json(hex: &str) -> String { HH_JSON.replace("F4BBBCB82E6258641B887C74BC81C4C5F66E4AA811808DFC304347687B7605F6", hex) }
 
     #[test]
-    fn tuberia_feliz_y_dry_run() {
+    fn happy_pipeline_and_dry_run() {
         let d = tmp("ok");
         let ab = "ab".repeat(32);
         let f = Fake::new("Valid", &digest_json(&ab));
@@ -605,7 +605,7 @@ mod tests {
         assert_eq!((o.status, o.ready, f.runs.get()), ("ok", true, 1));
         assert_eq!(*stages.borrow(), STAGES.to_vec());
         assert_eq!(o.signer, PUBLISHER);
-        // dry-run: todo menos ejecutar
+        // dry-run: everything except running
         let f = Fake::new("Valid", &digest_json(&ab));
         let o = run_pipeline(Component::HidHide, true, &f, &d, &|_| {}).unwrap();
         assert_eq!((o.status, f.runs.get()), ("dry_run", 0));
@@ -614,7 +614,7 @@ mod tests {
     }
 
     #[test]
-    fn nunca_ejecuta_si_la_firma_o_el_hash_fallan() {
+    fn never_runs_if_the_signature_or_hash_fail() {
         let d = tmp("bad");
         let ab = "ab".repeat(32);
         for st in ["NotSigned", "HashMismatch", "NotTrusted", "UnknownError"] {
@@ -626,11 +626,11 @@ mod tests {
         f.sig.subject = "CN=Microsoft Windows".into();
         assert!(matches!(run_pipeline(Component::HidHide, false, &f, &d, &|_| {}), Err(InstallError::BadSignature(_))));
         assert_eq!(f.runs.get(), 0);
-        // hash distinto del que informa la API
+        // hash different from the one the API reports
         let f = Fake::new("Valid", &digest_json(&"cd".repeat(32)));
         assert_eq!(run_pipeline(Component::HidHide, false, &f, &d, &|_| {}), Err(InstallError::BadHash));
         assert_eq!(f.runs.get(), 0);
-        // la API devuelve algo que no es una release → no se descarga nada más
+        // the API returns something that is not a release → nothing more is downloaded
         let f = Fake::new("Valid", "<html>");
         assert!(run_pipeline(Component::HidHide, false, &f, &d, &|_| {}).is_err());
         assert_eq!(f.fetched.borrow().len(), 1);
@@ -638,7 +638,7 @@ mod tests {
     }
 
     #[test]
-    fn reinicio_uac_y_errores() {
+    fn reboot_uac_and_errors() {
         let d = tmp("exit");
         let ab = "ab".repeat(32);
         let mut f = Fake::new("Valid", &digest_json(&ab));
@@ -646,7 +646,7 @@ mod tests {
         let o = run_pipeline(Component::HidHide, false, &f, &d, &|_| {}).unwrap();
         assert_eq!((o.status, o.ready), ("reboot", false));
         let mut f = Fake::new("Valid", &digest_json(&ab));
-        f.exit = 0; f.ready_after_run = false; // salió bien pero Windows aún no lo ve → mensaje de reinicio
+        f.exit = 0; f.ready_after_run = false; // succeeded but Windows does not see it yet → reboot message
         assert_eq!(run_pipeline(Component::HidHide, false, &f, &d, &|_| {}).unwrap().status, "reboot");
         let mut f = Fake::new("Valid", &digest_json(&ab));
         f.exit = 1223;
@@ -656,19 +656,19 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    // ── pruebas reales de Windows (sin red, sin ejecutar ningún instalador) ──
+    // ── real Windows tests (no network, no installer is run) ──
     #[cfg(windows)]
     #[test]
-    fn firma_real_de_un_ejecutable_sin_firmar_se_rechaza() {
+    fn real_signature_of_an_unsigned_executable_is_rejected() {
         let d = tmp("unsigned");
         let me = std::env::current_exe().unwrap();
         let copy = d.join("falso-instalador.exe");
-        std::fs::copy(&me, &copy).unwrap(); // el binario de pruebas: sin firma Authenticode
+        std::fs::copy(&me, &copy).unwrap(); // the test binary: no Authenticode signature
         let sig = System.verify(&copy).unwrap();
         assert_eq!(sig.status, "NotSigned");
         assert_eq!(sig.sha256.len(), 64);
         assert!(matches!(check_signature(&sig, PUBLISHER), Err(InstallError::BadSignature(_))));
-        // y la tubería completa con ese archivo no llega a ejecutar nada
+        // and the full pipeline with that file never gets to run anything
         struct Real<'a>(&'a Path, Cell<u32>);
         impl Backend for Real<'_> {
             fn fetch(&self, url: &str, dest: &Path, _: u64, _: Duration) -> Result<(), InstallError> {
@@ -689,8 +689,8 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn firma_valida_de_otro_editor_se_rechaza() {
-        let cmd = sys32("cmd.exe"); // firmado por Microsoft (catálogo del sistema): «Valid» pero no es Nefarius
+    fn valid_signature_from_another_publisher_is_rejected() {
+        let cmd = sys32("cmd.exe"); // signed by Microsoft (system catalog): "Valid" but not Nefarius
         let sig = System.verify(&cmd).unwrap();
         assert_eq!(sig.status, "Valid", "{sig:?}");
         assert!(matches!(check_signature(&sig, PUBLISHER), Err(InstallError::BadSignature(m)) if m.contains("editor inesperado")));
@@ -698,24 +698,24 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn codigos_de_salida_reales_sin_elevar() {
-        // Solo la tubería PowerShell → Start-Process → código de salida; sin UAC y con cmd.exe, no con un instalador.
+    fn real_exit_codes_without_elevating() {
+        // Only the PowerShell → Start-Process → exit code pipeline; no UAC and with cmd.exe, not with an installer.
         let cmd = sys32("cmd.exe");
         assert_eq!(run_elevated(&cmd, &["/c", "exit", "0"], false), Ok(0));
         assert_eq!(run_elevated(&cmd, &["/c", "exit", "3010"], false), Ok(3010));
         assert_eq!(run_elevated(&cmd, &["/c", "exit", "7"], false), Ok(7));
-        assert_eq!(run_elevated(Path::new("C:/no/existe.exe"), &[], false), Ok(1));
+        assert_eq!(run_elevated(Path::new("C:/no/such.exe"), &[], false), Ok(1));
     }
 
     #[cfg(windows)]
     #[test]
-    fn el_archivo_bloqueado_no_se_puede_reescribir() {
+    fn the_locked_file_cannot_be_rewritten() {
         let d = tmp("lock");
         let f = d.join("a.exe");
         std::fs::write(&f, b"x").unwrap();
         let _h = open_locked(&f).unwrap();
         assert!(std::fs::OpenOptions::new().write(true).open(&f).is_err());
-        assert!(System.verify(&f).is_ok()); // la comprobación sí puede leerlo
+        assert!(System.verify(&f).is_ok()); // the check can read it
         drop(_h);
         let _ = std::fs::remove_dir_all(&d);
     }

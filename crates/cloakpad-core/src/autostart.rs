@@ -1,10 +1,10 @@
-//! Inicio con la sesión (registro HKCU\...\Run en Windows, `.desktop` de autostart en Linux).
-//! Se arranca con `--minimized` para que viva en la bandeja.
+//! Start with the session (registry HKCU\...\Run on Windows, autostart `.desktop` on Linux).
+//! It is started with `--minimized` so that it lives in the tray.
 
-/// Línea de comando que se registra: ruta del exe entre comillas + `--minimized`.
+/// Command line that is registered: quoted exe path + `--minimized`.
 pub fn command_line(exe: &str) -> String { format!("\"{exe}\" --minimized") }
 
-/// ¿Arranca Cloakpad con la sesión? (Registro en Windows, `~/.config/autostart` en Linux.)
+/// Does Cloakpad start with the session? (Registry on Windows, `~/.config/autostart` on Linux.)
 pub fn is_enabled() -> bool { crate::platform::autostart_is_enabled() }
 
 pub fn set_enabled(on: bool) -> Result<(), String> { crate::platform::autostart_set_enabled(on) }

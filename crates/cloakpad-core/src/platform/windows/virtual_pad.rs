@@ -1,4 +1,4 @@
-//! Backend Windows: mando virtual con ViGEmBus (vigem-client).
+//! Windows backend: virtual controller with ViGEmBus (vigem-client).
 use crate::output::{to_ds4, to_xbox, OutputKind};
 use crate::pad::PadState;
 use crate::platform::VirtualGamepad;
@@ -6,12 +6,12 @@ use crate::rumble::Vibration;
 use std::sync::mpsc::{self, Receiver};
 use vigem_client::{Client, DS4Report, DualShock4Wired, TargetId, XButtons, XGamepad, Xbox360Wired};
 
-/// ¿Responde ViGEmBus? El mensaje ya está listo para mostrar.
+/// Does ViGEmBus respond? The message is ready to display.
 pub fn virtual_check() -> Result<(), String> {
     Client::connect().map(|_| ()).map_err(|e| format!("No se pudo conectar con ViGEmBus: {e}"))
 }
 
-/// Mando virtual conectado al sistema.
+/// Virtual controller connected to the system.
 pub enum VirtualPad {
     Xbox(Xbox360Wired<Client>),
     Ds4(DualShock4Wired<Client>),
@@ -67,7 +67,7 @@ impl VirtualGamepad for VirtualPad {
         }
     }
 
-    /// Slot de XInput (solo Xbox 360; el DualShock 4 no usa XInput).
+    /// XInput slot (Xbox 360 only; the DualShock 4 does not use XInput).
     fn xinput_slot(&mut self) -> Option<u32> {
         match self { VirtualPad::Xbox(v) => v.get_user_index().ok(), VirtualPad::Ds4(_) => None }
     }
@@ -76,14 +76,14 @@ impl VirtualGamepad for VirtualPad {
         match self { VirtualPad::Xbox(v) => { let _ = v.unplug(); } VirtualPad::Ds4(v) => { let _ = v.unplug(); } }
     }
 
-    /// Xbox 360: `vigem-client` (feature `unstable_xtarget_notification`) avisa de cada cambio de motores
-    /// (0..=255) en un hilo propio, que termina solo cuando el mando virtual se desconecta (la petición
-    /// pendiente se aborta). DualShock 4: la biblioteca no lo expone → `None`.
+    /// Xbox 360: `vigem-client` (feature `unstable_xtarget_notification`) reports every motor change
+    /// (0..=255) on its own thread, which ends by itself when the virtual controller disconnects (the pending
+    /// request is aborted). DualShock 4: the library does not expose it → `None`.
     fn vibration(&mut self) -> Option<Receiver<Vibration>> {
         let VirtualPad::Xbox(v) = self else { return None };
         let req = v.request_notification().ok()?;
         let (tx, rx) = mpsc::channel();
-        // el hilo no se une: acaba por sí mismo al abortarse la petición al desconectar
+        // the thread is not joined: it ends by itself when the request is aborted on disconnect
         req.spawn_thread(move |_, n| { let _ = tx.send(Vibration { large: n.large_motor, small: n.small_motor }); });
         Some(rx)
     }
@@ -93,8 +93,8 @@ impl VirtualGamepad for VirtualPad {
 mod tests {
     use super::*;
 
-    /// De extremo a extremo con ViGEmBus real: el «juego» (XInputSetState) vibra el mando virtual y la
-    /// notificación llega por el canal. Necesita ViGEmBus; no oculta ni toca ningún mando físico.
+    /// End to end with a real ViGEmBus: the "game" (XInputSetState) rumbles the virtual controller and the
+    /// notification arrives through the channel. Needs ViGEmBus; it neither hides nor touches any physical controller.
     /// `cargo test -p cloakpad-core --lib vigem_vibracion -- --ignored`
     #[test]
     #[ignore = "necesita ViGEmBus instalado"]
@@ -104,27 +104,27 @@ mod tests {
         let rx = vp.vibration().expect("notificaciones");
         let slot = vp.xinput_slot().expect("ranura XInput");
         std::thread::sleep(std::time::Duration::from_millis(300));
-        // ViGEm solo usa el byte alto de cada motor de 16 bits
+        // ViGEm only uses the high byte of each 16-bit motor
         let set = |l: u16, r: u16| unsafe { XInputSetState(slot, &XINPUT_VIBRATION { wLeftMotorSpeed: l, wRightMotorSpeed: r }) };
         assert_eq!(set(0xC800, 0x6400), 0);
-        // ViGEm repite notificaciones en reposo (0, 0) varias veces por segundo: se descartan hasta la esperada
+        // ViGEm repeats idle (0, 0) notifications several times per second: they are discarded until the expected one
         let wait = |want: Vibration| {
             let end = std::time::Instant::now() + std::time::Duration::from_secs(3);
             while std::time::Instant::now() < end {
                 if rx.recv_timeout(std::time::Duration::from_millis(200)).is_ok_and(|v| v == want) { return; }
             }
-            panic!("sin notificación {want:?}");
+            panic!("no notification {want:?}");
         };
         wait(Vibration { large: 0xC8, small: 0x64 });
         assert_eq!(set(0, 0), 0);
         wait(Vibration::OFF);
-        // al desconectar, el canal se cierra (el hilo de notificaciones termina)
+        // on disconnect, the channel closes (the notification thread ends)
         vp.unplug();
         loop {
             match rx.recv_timeout(std::time::Duration::from_secs(3)) {
-                Ok(_) => continue, // alguna notificación residual
+                Ok(_) => continue, // some residual notification
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
-                Err(e) => panic!("el hilo no terminó al desconectar: {e:?}"),
+                Err(e) => panic!("the thread did not end on disconnect: {e:?}"),
             }
         }
     }
