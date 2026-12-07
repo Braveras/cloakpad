@@ -400,7 +400,7 @@ fn run_inner(o: &Opts) -> i32 {
     let devs = devices::list(&api);
     let Some(info) = devs.iter().find(|d| d.model.has_motion()) else {
         println!("   [FALLO] No encuentro ningún mando con giroscopio (Switch Pro).");
-        println!("   Qué hacer: conecta el Switch Pro con el cable USB y espera unos segundos; si estaba conectado, desenchúfalo y vuélvelo a enchufar.");
+        println!("   Qué hacer: enciende el Switch Pro (pulsa un botón si va por Bluetooth y estaba dormido) o conéctalo con el cable USB, y espera unos segundos; si ya estaba conectado, desconéctalo y vuelve a conectarlo.");
         println!("   Si Cloakpad lo tenía oculto, ejecuta «cloakpad-cli hh-restore» para restaurarlo y reinténtalo.");
         return 4;
     };
@@ -448,7 +448,15 @@ fn run_inner(o: &Opts) -> i32 {
     if want(1) && res.is_ok() { res = step_rest(&mut c); }
     if want(2) && res.is_ok() {
         println!("\n== Paso 2: giro a izquierda y derecha ==");
-        println!("   Mando en la postura estándar. «Izquierda» = el morro (ZL/ZR) se va hacia TU izquierda, como un coche que gira a la izquierda visto desde arriba (sentido antihorario).");
+        println!("   Mando PLANO sobre la mesa, boca arriba, con el morro (ZL/ZR) lejos de ti. Se gira SIN levantarlo, como la aguja de un reloj vista desde el techo:");
+        println!();
+        println!("                  12   <- el morro (ZL/ZR) empieza aquí");
+        println!("          9    [ MANDO ]    3");
+        println!("                   6   <- tú, sentado/a ante la mesa");
+        println!();
+        println!("   IZQUIERDA = el morro pasa de las 12 a las 9 (un cuarto de vuelta, sentido antihorario).");
+        println!("   DERECHA   = el morro pasa de las 12 a las 3 (un cuarto de vuelta, sentido horario).");
+        println!("   Gira a velocidad normal y para en seco al llegar: el asistente lo detecta solo.");
         for (i, l) in [(0, "2. Girar a la izquierda (z +90°)"), (1, "2. Girar a la derecha (z -90°)")] { if res.is_ok() { res = run_gesture(&mut c, i, l); } }
     }
     if want(3) && res.is_ok() {
