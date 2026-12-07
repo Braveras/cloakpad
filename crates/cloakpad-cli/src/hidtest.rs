@@ -45,6 +45,34 @@ pub fn restore_with(hh: &HidHide) -> std::io::Result<()> {
 }
 
 /// Restaura al salir del ámbito, incluso con pánico.
+pub struct HideGuard(HidHide);
+
+impl HideGuard {
+    /// Guarda backup, añade `instance_id` a la blacklist y este exe a la whitelist, y activa el cloak.
+    pub fn hide(instance_id: &str) -> std::io::Result<Self> {
+        let exe = std::env::current_exe()?;
+        let nt = hidhide::to_nt_path(&exe.to_string_lossy()).ok_or_else(|| std::io::Error::other("ruta NT"))?;
+        let hh = HidHide::open()?;
+        save_backup(&hh)?;
+        let guard = HideGuard(hh); // a partir de aquí, Drop restaura aunque algo falle
+        let hh = &guard.0;
+        let mut bl = hh.blacklist()?;
+        if !bl.iter().any(|x| x.eq_ignore_ascii_case(instance_id)) { bl.push(instance_id.to_string()); }
+        let mut wl = hh.whitelist()?;
+        if !wl.iter().any(|x| x.eq_ignore_ascii_case(&nt)) { wl.push(nt); }
+        hh.set_blacklist(&bl)?;
+        hh.set_whitelist(&wl)?;
+        hh.set_active(true)?;
+        Ok(guard)
+    }
+}
+
+impl Drop for HideGuard {
+    fn drop(&mut self) {
+        if let Err(e) = restore_with(&self.0) { eprintln!("ERROR restaurando: {e}. Ejecuta: cloakpad-cli hh-restore"); }
+    }
+}
+
 struct RestoreGuard(HidHide);
 impl Drop for RestoreGuard {
     fn drop(&mut self) {
