@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cloakpad</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #0e1016; --card: #161923; --line: #252a38; --text: #e8eaf2; --muted: #8a91a6;
+    --accent: #8b7bff; --accent2: #5ee0c1; --bad: #ff6b7a; --warn: #ffc857; --off: #2a2f40;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.45 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; padding: 22px 26px; gap: 18px; overflow: auto; }
+  header { display: flex; align-items: baseline; gap: 12px; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: .3px; }
+  h1 span { color: var(--accent); }
+  .tag { color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 18px; flex: 1; min-height: 0; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
+  .card h2 { margin: 0 0 12px; font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+  .col { display: flex; flex-direction: column; gap: 18px; }
+
+  /* interruptor principal */
+  .hero { display: flex; align-items: center; gap: 16px; }
+  .hero .txt { flex: 1; }
+  .hero .big { font-size: 17px; font-weight: 600; }
+  .hero .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .switch { position: relative; width: 62px; height: 34px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; inset: 0; background: var(--off); border-radius: 34px; cursor: pointer; transition: .2s; }
+  .slider::before { content: ""; position: absolute; width: 26px; height: 26px; left: 4px; top: 4px; background: #fff; border-radius: 50%; transition: .2s; }
+  input:checked + .slider { background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+  input:checked + .slider::before { transform: translateX(28px); }
+  input:disabled + .slider { opacity: .45; cursor: not-allowed; }
+
+  /* estado */
+  .row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--off); flex: none; }
+  .dot.ok { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); }
+  .dot.bad { background: var(--bad); }
+  .dot.warn { background: var(--warn); }
+  .row .k { flex: 1; }
+  .row .v { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .msg { color: var(--muted); font-size: 13px; min-height: 36px; }
+
+  /* mando */
+  .padwrap { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; }
+  svg { width: 100%; max-width: 560px; height: auto; }
+  .body { fill: #1f2333; stroke: #2f3550; stroke-width: 2; }
+  .part { fill: #2a2f44; stroke: #3a4163; stroke-width: 1.5; transition: fill .05s; }
+  .part.on { fill: var(--accent); stroke: #fff; }
+  .lbl { fill: var(--muted); font-size: 13px; text-anchor: middle; dominant-baseline: central; pointer-events: none; font-weight: 600; }
+  .stickbase { fill: #181b28; stroke: #3a4163; stroke-width: 2; }
+  .stickdot { fill: #566; }
+  .stickdot.on { fill: var(--accent2); }
+  .nopad { opacity: .35; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 8px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cloak<span>pad</span></h1>
+  <div class="tag">Oculta tu mando físico y emula un mando de Xbox 360 en cualquier juego</div>
+</header>
+
+<main>
+  <section class="card padwrap" id="padcard">
+    <svg viewBox="0 0 600 380" id="pad">
+      <!-- gatillos y hombros -->
+      <rect class="part" data-b="ZL" x="95" y="18" width="110" height="26" rx="10"/><text class="lbl" x="150" y="31">ZL</text>
+      <rect class="part" data-b="ZR" x="395" y="18" width="110" height="26" rx="10"/><text class="lbl" x="450" y="31">ZR</text>
+      <rect class="part" data-b="L"  x="85" y="52" width="130" height="22" rx="10"/><text class="lbl" x="150" y="63">L</text>
+      <rect class="part" data-b="R"  x="385" y="52" width="130" height="22" rx="10"/><text class="lbl" x="450" y="63">R</text>
+      <!-- cuerpo -->
+      <path class="body" d="M120 90 H480 C540 90 580 160 570 250 C562 320 530 360 490 360 C455 360 440 330 420 300 C405 280 395 270 360 270 H240 C205 270 195 280 180 300 C160 330 145 360 110 360 C70 360 38 320 30 250 C20 160 60 90 120 90 Z"/>
+      <!-- stick izquierdo -->
+      <circle class="stickbase" cx="170" cy="150" r="46"/>
+      <circle class="part" data-b="L3" cx="170" cy="150" r="30" id="ls" style="fill:#2a2f44"/>
+      <circle class="stickdot" id="lsd" cx="170" cy="150" r="13"/>
+      <!-- stick derecho -->
+      <circle class="stickbase" cx="365" cy="235" r="46"/>
+      <circle class="part" data-b="R3" cx="365" cy="235" r="30" id="rs"/>
+      <circle class="stickdot" id="rsd" cx="365" cy="235" r="13"/>
+      <!-- cruceta -->
+      <rect class="part" data-b="Up"    x="228" y="196" width="28" height="30" rx="5"/>
+      <rect class="part" data-b="Down"  x="228" y="256" width="28" height="30" rx="5"/>
+      <rect class="part" data-b="Left"  x="196" y="228" width="30" height="28" rx="5"/>
+      <rect class="part" data-b="Right" x="258" y="228" width="30" height="28" rx="5"/>
+      <!-- botones frontales (disposición Nintendo) -->
+      <circle class="part" data-b="X" cx="450" cy="105" r="21"/><text class="lbl" x="450" y="105">X</text>
+      <circle class="part" data-b="Y" cx="412" cy="143" r="21"/><text class="lbl" x="412" y="143">Y</text>
+      <circle class="part" data-b="A" cx="488" cy="143" r="21"/><text class="lbl" x="488" y="143">A</text>
+      <circle class="part" data-b="B" cx="450" cy="181" r="21"/><text class="lbl" x="450" y="181">B</text>
+      <!-- centrales -->
+      <rect class="part" data-b="-"    x="240" y="110" width="30" height="14" rx="6"/>
+      <rect class="part" data-b="+"    x="330" y="110" width="30" height="14" rx="6"/>
+      <circle class="part" data-b="Cap"  cx="262" cy="160" r="11"/>
+      <circle class="part" data-b="Home" cx="338" cy="160" r="12"/>
+    </svg>
+    <div class="hint" id="padhint">Conecta el Pro Controller por USB</div>
+  </section>
+
+  <section class="col">
+    <div class="card">
+      <h2>Modo</h2>
+      <div class="hero">
+        <div class="txt">
+          <div class="big">Ocultar y emular</div>
+          <div class="sub" id="herosub">Los juegos verán un único mando de Xbox 360</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="toggle" disabled><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Estado</h2>
+      <div class="row"><span class="dot" id="d-hh"></span><span class="k">Driver HidHide</span><span class="v" id="v-hh"></span></div>
+      <div class="row"><span class="dot" id="d-vg"></span><span class="k">Driver ViGEmBus</span><span class="v" id="v-vg"></span></div>
+      <div class="row"><span class="dot" id="d-pad"></span><span class="k">Pro Controller (USB)</span><span class="v" id="v-pad"></span></div>
+      <div class="row"><span class="dot" id="d-hid"></span><span class="k">Mando físico oculto</span><span class="v" id="v-hid"></span></div>
+      <div class="row"><span class="dot" id="d-vir"></span><span class="k">Mando virtual Xbox 360</span><span class="v" id="v-vir"></span></div>
+      <div class="row"><span class="dot" id="d-hz"></span><span class="k">Frecuencia de lectura</span><span class="v" id="v-hz"></span></div>
+    </div>
+
+    <div class="card"><h2>Mensajes</h2><div class="msg" id="msg">—</div></div>
+  </section>
+</main>
+
+<script>
+  const { invoke } = window.__TAURI__.core;
+  const $ = (id) => document.getElementById(id);
+  const parts = [...document.querySelectorAll('[data-b]')];
+  const toggle = $('toggle');
+
+  function setRow(id, cls, text) { $('d-' + id).className = 'dot ' + cls; $('v-' + id).textContent = text; }
+
+  function render(s) {
+    const pressed = new Set(s.pressed);
+    parts.forEach(p => p.classList.toggle('on', pressed.has(p.dataset.b)));
+    const R = 22;
+    const mv = (dot, base, v) => {
+      dot.setAttribute('cx', base[0] + v[0] * R); dot.setAttribute('cy', base[1] - v[1] * R);
+      dot.classList.toggle('on', Math.hypot(v[0], v[1]) > 0.15);
+    };
+    mv($('lsd'), [170, 150], s.left); mv($('rsd'), [365, 235], s.right);
+    $('pad').classList.toggle('nopad', !s.pad_connected);
+    $('padhint').textContent = s.pad_connected
+      ? (s.hidden ? 'Pulsa botones: los juegos reciben un mando de Xbox 360' : 'Vista previa en vivo del mando')
+      : 'Conecta el Pro Controller por USB';
+
+    setRow('hh', s.hidhide_ok ? 'ok' : 'bad', s.hidhide_ok ? 'Disponible' : 'No encontrado');
+    setRow('vg', s.vigem_ok ? 'ok' : 'bad', s.vigem_ok ? 'Disponible' : 'No encontrado');
+    setRow('pad', s.pad_connected ? 'ok' : 'warn', s.pad_connected ? 'Conectado' : 'Sin mando');
+    setRow('hid', s.hidden ? 'ok' : '', s.hidden ? 'Sí' : 'No');
+    setRow('vir', s.virtual_connected ? 'ok' : '', s.virtual_connected ? 'Activo' + (s.xinput_slot != null ? ' · XInput ' + (s.xinput_slot + 1) : '') : 'Inactivo');
+    setRow('hz', s.pad_connected ? 'ok' : '', s.pad_connected ? Math.round(s.hz) + ' Hz' : '—');
+
+    const ready = s.pad_connected && s.hidhide_ok && s.vigem_ok;
+    toggle.disabled = !ready && !s.enabled;
+    toggle.checked = s.enabled;
+    $('herosub').textContent = !s.hidhide_ok || !s.vigem_ok
+      ? 'Faltan drivers: instala HidHide y ViGEmBus'
+      : !s.pad_connected ? 'Conecta un mando para activarlo'
+      : 'Los juegos verán un único mando de Xbox 360';
+    if (s.message) $('msg').textContent = s.message;
+  }
+
+  toggle.addEventListener('change', () => invoke('set_enabled', { on: toggle.checked }));
+
+  async function tick() {
+    try { render(await invoke('get_status')); } catch (e) { $('msg').textContent = 'Error: ' + e; }
+    setTimeout(tick, 33);
+  }
+  tick();
+</script>
+</body>
+</html>

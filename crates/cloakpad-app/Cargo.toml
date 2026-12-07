@@ -1,0 +1,13 @@
+[package]
+name = "cloakpad-app"
+version = "0.1.0"
+edition = "2021"
+description = "Cloakpad: oculta tu mando físico y emula un mando Xbox 360 para cualquier juego"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+cloakpad-core = { path = "../cloakpad-core" }
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
