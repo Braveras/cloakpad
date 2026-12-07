@@ -68,10 +68,17 @@ Al abrirla por primera vez, un asistente te lleva a instalar lo que falte.
 
 ## Instalación
 
-No hay todavía una versión publicada: de momento se compila desde el código (ver
-[CONTRIBUTING.md](CONTRIBUTING.md)). Cuando exista, el instalador será un `.exe` que se instala **sin permisos de
-administrador**, solo para tu usuario. Como el instalador no está firmado con un certificado de pago,
-Windows SmartScreen avisará (ver [docs/RELEASE.md](docs/RELEASE.md)); comprueba el SHA256 publicado.
+No hay todavía una versión publicada: de momento se compila desde el código (ver [CONTRIBUTING.md](CONTRIBUTING.md)).
+Cuando exista, el instalador será un `.exe` que se instala **sin permisos de administrador**, solo para tu usuario
+(descarga WebView2 si falta), y la versión también se ofrecerá por `winget` y `scoop`. Cada versión publicará un
+`SHA256SUMS.txt`; ver [docs/RELEASE.md](docs/RELEASE.md).
+
+Al abrirlo por primera vez, el asistente detecta HidHide y ViGEmBus y ofrece **Instalar por mí** lo que falte
+(en [Privacidad](#privacidad) se explica exactamente qué hace).
+
+Mientras el instalador no esté firmado con un certificado de firma de código, Windows SmartScreen puede avisar de un
+editor desconocido: comprueba el SHA-256 y elige *Más información → Ejecutar de todas formas*. Tenemos previsto
+solicitar la firma gratuita para código abierto (SignPath Foundation); hasta entonces el aviso es lo esperado.
 
 ## Mandos soportados
 
@@ -117,17 +124,41 @@ kernel real); macOS **no está soportado**. Detalles en [docs/PLATAFORMAS.md](do
   (Ajustes → Experto): mientras esté abierto, Cloak se pausa.
 * Monitor en vivo de entradas, prueba sin juego (Dispositivos de juego de Windows) y **diagnóstico**
   (drivers, programas en conflicto, si el mando real queda realmente oculto).
-* Exportar e importar la configuración como texto.
+* **Biblioteca de perfiles de la comunidad** con importación de un clic y sugerencias automáticas al detectar un juego conocido.
+* **Instalar por mí**: el asistente instala HidHide y ViGEmBus por ti (con la firma comprobada).
+* Exportar e importar la configuración como texto; informes de fallos y de compatibilidad manuales y con vista previa (sin telemetría).
 * Iniciar con Windows, bandeja del sistema, instancia única.
 * Interfaz en 8 idiomas: es, en, pt-BR, fr, de, it, ja, zh-Hans.
 * **Restauración garantizada**: si Cloakpad se cierra mal, la próxima vez devuelve la visibilidad a tu mando.
 
+### Biblioteca de perfiles
+
+Cloakpad incluye una biblioteca de perfiles de la comunidad (`profiles/*.json`, dentro de la app, sin red). Abre
+Ajustes → Perfiles → Biblioteca para añadir uno con un clic; Cloakpad también puede sugerirte un perfil cuando
+detecta un juego conocido en marcha. Con **Compartir** exportas cualquiera de tus perfiles y lo propones con un
+pull request. Las entradas se marcan «Sin probar» salvo que alguien las haya jugado de verdad:
+mira [profiles/README.md](profiles/README.md).
+
 ## Privacidad
 
-* **Sin telemetría, sin cuentas, sin actualizaciones automáticas.** Cloakpad no hace peticiones de red.
-* Verificado leyendo el código (no hay bibliotecas de red ni URL de servicios propios): lo único que existe es
-  abrir en **tu navegador** una de dos páginas de descarga (HidHide y ViGEmBus), con una lista cerrada de
-  direcciones, cuando pulsas «Descargar» en el asistente. Esa conexión la hace el navegador, no Cloakpad.
+* **Sin telemetría, sin cuentas, sin actualizaciones automáticas.** Cloakpad nunca envía nada por sí mismo.
+* **La única conexión de red que hace Cloakpad ocurre si, y solo si, pulsas «Instalar por mí»** en el asistente:
+  pide a la API de GitHub la última versión del repositorio oficial de HidHide / ViGEmBus (`nefarius/HidHide`,
+  `nefarius/ViGEmBus`), descarga ese instalador de GitHub, comprueba que lleva una firma digital válida de «Nefarius
+  Software Solutions e.U.» (y su SHA-256 cuando GitHub lo publica) y solo entonces lo ejecuta, pidiendo permiso de
+  administrador a Windows. Si la firma no es válida, no se ejecuta nada. Usa el `curl.exe` de Windows con una lista
+  cerrada de direcciones, límites de tamaño y de tiempo y una carpeta temporal que se borra al terminar. El botón
+  «Descargar» solo abre la página en tu navegador.
+* **Registro local, nunca se sube.** Cloakpad guarda un registro de eventos pequeño (máx. 5 ficheros de ~512 KB) en
+  `%APPDATA%\cloakpad\logs`: arranque, mando conectado/desconectado (modelo, VID:PID, USB/Bluetooth), Cloak on/off,
+  estado de los drivers y errores. Nunca anota pulsaciones, valores de los sticks ni títulos de ventanas. Si la app se
+  cae, escribe un informe `crash-*.txt` ahí y el siguiente arranque te ofrece informar de ello.
+* **Los comentarios son manuales y visibles.** Ajustes → Experto → *Ayuda y comentarios* genera un informe que ves
+  entero antes de hacer nada. Se quitan solos tu nombre de usuario, el nombre del equipo, las rutas de tu carpeta de
+  usuario y los correos; los nombres de procesos y perfiles se omiten salvo que marques la casilla. Cloakpad no envía
+  nada: puedes copiar el texto o abrir **en tu navegador** una incidencia de GitHub ya rellenada (solo se permiten las
+  plantillas de incidencias de `github.com/Braveras/cloakpad`) y pegarlo tú. Detalles:
+  [docs/FEEDBACK-Y-PRIVACIDAD.md](docs/FEEDBACK-Y-PRIVACIDAD.md).
 * La ventana usa Microsoft WebView2 (componente de Windows); su comportamiento de red propio queda fuera del control de Cloakpad.
 * Los ajustes se guardan en local, en `%APPDATA%\cloakpad`.
 * Lo que sí hace, y es inherente a lo que es: lee tu mando, lista los procesos abiertos (para los perfiles por

@@ -68,10 +68,17 @@ On first launch a wizard walks you through installing whatever is missing.
 
 ## Installation
 
-There is no published release yet: for now, build from source (see [CONTRIBUTING.md](CONTRIBUTING.md)). Once there
-is one, the installer will be an `.exe` that installs **without administrator rights**, for your user only. Since it
-is not signed with a paid certificate, Windows SmartScreen will warn you (see [docs/RELEASE.md](docs/RELEASE.md));
-check the published SHA256.
+There is no published release yet: for now, build from source (see [CONTRIBUTING.md](CONTRIBUTING.md)). Once there is
+one, the installer will be an `.exe` that installs **without administrator rights**, for your user only (it downloads
+WebView2 if it is missing), and the release will also be offered through `winget` and `scoop`. Every release will
+publish a `SHA256SUMS.txt`; see [docs/RELEASE.md](docs/RELEASE.md).
+
+On first launch the wizard checks for HidHide and ViGEmBus and offers **Install for me** for whatever is missing (see
+[Privacy](#privacy) for exactly what that does).
+
+Until the installer is signed with a code-signing certificate, Windows SmartScreen may warn about an unknown publisher:
+check the SHA-256 and choose *More info → Run anyway*. We plan to apply for free open-source signing (SignPath
+Foundation); until then, the warning is expected.
 
 ## Supported controllers
 
@@ -118,17 +125,39 @@ kernel); macOS is **not supported**. Details in [docs/PLATAFORMAS.md](docs/PLATA
   (Settings → Expert): Cloak pauses while that game is open.
 * Live input monitor, a no-game test (Windows *Game Controllers*) and **diagnostics** (drivers, conflicting
   programs, whether the real controller is actually hidden).
-* Export and import settings as text.
+* **Community profile library** with one-click import and automatic suggestions when a known game runs.
+* **Install for me**: the wizard installs HidHide and ViGEmBus for you (signature-checked).
+* Export and import settings as text; manual, previewable bug and compatibility reports (no telemetry).
 * Start with Windows, system tray, single instance.
 * Interface in 8 languages: es, en, pt-BR, fr, de, it, ja, zh-Hans.
 * **Guaranteed restore**: if Cloakpad closes badly, the next launch makes your controller visible again.
 
+### Profile library
+
+Cloakpad ships a community profile library (`profiles/*.json`, bundled into the app, no network). Open
+Settings → Profiles → Library to add one in a click; Cloakpad can also suggest a profile when it sees a known game
+running. Use **Share** on any of your profiles to export it, and send it as a pull request. Entries are marked
+"Untested" unless somebody really played with them: see [profiles/README.md](profiles/README.md).
+
 ## Privacy
 
-* **No telemetry, no accounts, no auto-update.** Cloakpad makes no network requests.
-* Checked by reading the code (no networking libraries, no URLs of our own services): the only external thing is
-  opening, **in your browser**, one of two download pages (HidHide and ViGEmBus) from a fixed allow-list when you
-  click "Download" in the wizard. That connection is made by the browser, not by Cloakpad.
+* **No telemetry, no accounts, no auto-update.** Cloakpad never sends anything by itself.
+* **The only network connection Cloakpad ever makes happens if, and only when, you press "Install for me"** in the
+  setup wizard: it asks the GitHub API for the latest release of the official HidHide / ViGEmBus repository
+  (`nefarius/HidHide`, `nefarius/ViGEmBus`), downloads that installer from GitHub, checks that it carries a valid digital
+  signature from "Nefarius Software Solutions e.U." (and its SHA-256 when GitHub publishes one), and only then runs it,
+  asking Windows for administrator permission. If the signature is not valid, nothing is run. It uses Windows' own
+  `curl.exe` with a fixed allow-list of addresses, a size and time limit, and a temporary folder that is deleted
+  afterwards. The "Download" button just opens the page in your browser instead.
+* **Local log, never uploaded.** Cloakpad keeps a small event log (5 files × ~512 KB max) in `%APPDATA%\cloakpad\logs`:
+  startup, controller connect/disconnect (model, VID:PID, USB/Bluetooth), Cloak on/off, driver status and errors. It
+  never records key presses, stick values or window titles. If the app crashes, a `crash-*.txt` report is written
+  there and the next launch offers to report it.
+* **Feedback is manual and visible.** Settings → Expert → *Help and feedback* builds a report you can read in full
+  before doing anything. User name, computer name, your user-folder paths and e-mail addresses are removed
+  automatically; process and profile names are left out unless you tick a box. Nothing is sent by Cloakpad: you can
+  copy the text, or open a pre-filled GitHub issue page **in your browser** (only `github.com/Braveras/cloakpad`
+  issue templates are allowed) and paste it yourself. Details: [docs/FEEDBACK-Y-PRIVACIDAD.md](docs/FEEDBACK-Y-PRIVACIDAD.md).
 * The window uses Microsoft WebView2 (a Windows component); its own network behaviour is outside Cloakpad's control.
 * Settings are stored locally in `%APPDATA%\cloakpad`.
 * What it does do, inherent to what it is: it reads your controller, lists running processes (for per-game profiles)
