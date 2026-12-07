@@ -213,11 +213,14 @@ pub struct Profile {
     pub output: Option<String>,
     /// `None` = usar los ajustes globales.
     pub tuning: Option<Tuning>,
+    /// «Usar el mando directamente»: mientras el juego corre, Cloak no oculta ni emula nada (el juego
+    /// habla con el mando físico: giroscopio y vibración HD nativos). Ver `policy.rs`.
+    pub passthrough: bool,
 }
 
 impl Default for Profile {
     fn default() -> Self {
-        Self { id: String::new(), name: String::new(), exe: String::new(), enabled: true, output: None, tuning: None }
+        Self { id: String::new(), name: String::new(), exe: String::new(), enabled: true, output: None, tuning: None, passthrough: false }
     }
 }
 
@@ -291,6 +294,7 @@ impl Settings {
             p.exe = exe;
             if p.output.as_deref().is_some_and(|o| crate::output::OutputKind::from_id(o).is_none()) { p.output = None; }
             p.tuning = p.tuning.take().map(Tuning::sanitized);
+            if p.passthrough { p.output = None; p.tuning = None; } // sin emulación no hay salida ni ajustes
             if p.name.trim().is_empty() { p.name = p.exe.trim_end_matches(".exe").to_string(); }
             // id vacío o repetido: se regenera en vez de descartar el perfil
             if p.id.is_empty() || seen.contains(&p.id) {
@@ -549,5 +553,29 @@ mod tests {
         assert_eq!(s.profiles[0].output, None);
         assert_eq!(s.profiles[0].name, "a");
         assert_ne!(s.profiles[0].id, s.profiles[1].id); // el id repetido se regenera
+    }
+
+    #[test]
+    fn perfil_paso_a_traves_defecto_saneado_e_ida_y_vuelta() {
+        assert!(!Profile::default().passthrough);
+        // ajustes antiguos sin el campo
+        let p: Profile = serde_json::from_str(r#"{"exe":"dolphin.exe"}"#).unwrap();
+        assert!(!p.passthrough);
+        // saneado: el paso-a-través descarta salida y ajustes propios
+        let raw = Profile { id: "1".into(), exe: "Dolphin.exe".into(), passthrough: true, output: Some("ds4".into()), tuning: Some(Tuning::default()), ..Default::default() };
+        let s = Settings { profiles: vec![raw], ..Default::default() }.sanitized();
+        assert!(s.profiles[0].passthrough && s.profiles[0].output.is_none() && s.profiles[0].tuning.is_none());
+        // ida y vuelta por JSON (también lo que usa exportar/importar)
+        let back: Vec<Profile> = serde_json::from_str(&serde_json::to_string(&s.profiles).unwrap()).unwrap();
+        assert_eq!(back, s.profiles);
+        // importación de un archivo antiguo con perfiles sin el campo
+        let (l, w) = {
+            let p = tmpdir("pt").join("s.json");
+            fs::write(&p, r#"{"profiles":[{"id":"a","exe":"x.exe","output":"ds4"},{"id":"b","exe":"y.exe","passthrough":true}]}"#).unwrap();
+            Settings::load_from(&p)
+        };
+        assert!(w.is_none());
+        assert!(!l.profiles[0].passthrough && l.profiles[0].output.as_deref() == Some("ds4"));
+        assert!(l.profiles[1].passthrough);
     }
 }

@@ -77,6 +77,6 @@ certificados ni contraseñas en el repositorio (usa variables de entorno o secre
 ## 7. Publicar
 
 Crear la versión en GitHub con la etiqueta, adjuntar el instalador y `SHA256SUMS.txt`, pegar el changelog y el hash.
-**Antes de la primera publicación**: elegir la licencia ([LICENCIA-OPCIONES.md](LICENCIA-OPCIONES.md)).
+**Licencia**: decidida, MIT o Apache-2.0 (ver `LICENSE-MIT` y `LICENSE-APACHE`).
 No hay actualización automática: los usuarios descargan la versión nueva e instalan encima (los ajustes en
 `%APPDATA%\cloakpad` se conservan).

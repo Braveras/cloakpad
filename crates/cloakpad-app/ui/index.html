@@ -184,6 +184,13 @@
   .profile select.sel { padding: 5px 8px; font-size: 12px; }
   .profile .x { border: 0; background: transparent; color: var(--dim); cursor: pointer; font-size: 16px; width: 26px; height: 26px; border-radius: 8px; }
   .profile .x:hover { color: var(--bad); background: rgba(255,107,129,.12); }
+  .profile.pt { background: rgba(120,200,255,.07); }
+  .profile .pdirect { grid-column: 1 / -1; display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; cursor: pointer; }
+  .profile .pdirect input { margin-top: 2px; flex: none; }
+  .profile .pdirect small { display: block; color: var(--dim); font-size: 11.5px; line-height: 1.45; margin-top: 2px; }
+  .gypt { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin: 0 0 12px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--glass); font-size: 12px; line-height: 1.45; color: var(--dim); }
+  .gypt button { flex: none; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 8px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  .gypt button:hover { background: rgba(255,255,255,.07); }
   .empty { font-size: 12.5px; color: var(--dim); padding: 6px 0 10px; }
   .picker { margin-top: 8px; padding: 10px; border-radius: 12px; border: 1px dashed rgba(255,255,255,.14); }
   .picker .apps { max-height: 190px; overflow-y: auto; margin: 8px 0; }
@@ -574,6 +581,7 @@
       <section>
         <h3 data-i18n="gy.title">Giroscopio</h3>
         <p data-i18n="gy.hint" class="hint">Usa el movimiento del mando para apuntar. Elige qué hace y ajústalo; se aplica mientras Cloak está activo.</p>
+        <div class="gypt"><span data-i18n="gy.pt">Si un juego ya usa el giroscopio de tu Switch Pro (Dolphin, Cemu, juegos con soporte nativo…), crea un perfil para él con “Usar el mando directamente”: así el juego habla con tu mando sin pasar por Cloakpad.</span><button type="button" id="gy-pt-go" data-i18n="gy.pt.go">Ir a Perfiles</button></div>
         <div class="shiftbar"><label for="gy-mode" data-i18n="gy.mode">Qué hace el giroscopio</label><select class="sel" id="gy-mode"></select></div>
         <p class="hint" id="gy-mode-d" style="margin-top:2px"></p>
         <div id="gy-box">
@@ -776,54 +784,97 @@
   }
 
   // ── geometría del mando por familia: todo se dibuja desde aquí y se morfea al cambiar ──
-  // Formas = polígonos con esquinas redondeadas [x, y, radio]; solo la mitad izquierda, la derecha es el espejo.
+  // Formas = splines cerradas suaves (Catmull-Rom -> Bézier cúbico) por 15 puntos de la mitad izquierda, de la cima central
+  // al fondo central; la derecha es el espejo. Mismo número de puntos en las tres familias => el morfeo interpola sin picos.
+  // Hombros: bandas que siguen el contorno de la carcasa. a/b = tramo (fracción de la longitud del contorno izquierdo),
+  // t = cuánto sobresale hacia fuera, i = cuánto se mete bajo la carcasa. El gatillo va detrás y más alto; el hombro encima.
   const LAYOUT = {
-    // Switch Pro: cuerpo ancho, parte superior casi plana, empuñaduras largas que se curvan hacia dentro.
+    // Switch Pro: ancho ≈ 1.45× el alto, parte superior casi plana, esquinas generosas, empuñaduras que bajan y se estrechan.
     nintendo: {
-      shell: [[322, 106, 0], [190, 104, 40], [114, 112, 50], [52, 236, 46], [64, 372, 30], [94, 474, 40], [174, 470, 26], [240, 396, 56], [298, 346, 44]],
-      trg: [[316, 80, 22], [252, 56, 40], [184, 66, 38], [148, 116, 20], [210, 122, 10], [316, 122, 10]],
-      bum: [[322, 92, 12], [186, 86, 34], [120, 122, 26], [142, 148, 14], [184, 122, 22], [322, 120, 12]],
-      lab: [[248, 78], [250, 105]],
-      ls: [222, 186], rs: [468, 282], dpad: [293, 282], fr: 23,
-      face: { N: [538, 148], W: [498, 188], E: [578, 188], S: [538, 228] },
-      back: [347, 158, 34, 13], start: [413, 158, 34, 13], misc: [349, 217, 22, 22], guide: [414, 217, 13], touch: [380, 178, 90, 60, 0],
+      shell: [[380, 102], [300, 100], [225, 101], [160, 112], [118, 146], [96, 205], [92, 275], [100, 350], [118, 425], [146, 478], [186, 494], [226, 478], [262, 432], [315, 398], [380, 388]],
+      trg: { a: 0.09, b: 0.31, t: 34, i: 8 },
+      bum: { a: 0.06, b: 0.28, t: 13, i: 7 },
+      ls: [222, 218], rs: [450, 320], dpad: [310, 320], fr: 23,
+      face: { N: [538, 178], W: [498, 218], E: [578, 218], S: [538, 258] },
+      back: [345, 152, 32, 13], start: [415, 152, 32, 13], misc: [350, 208, 22, 22], guide: [412, 208, 13], touch: [380, 178, 90, 60, 0],
     },
-    // Xbox 360 / One / Series: simétrico abajo, empuñaduras gruesas, hombros finos que siguen la curva superior.
+    // Xbox 360 / One / Series: empuñaduras gruesas y redondeadas, cuerpo central corto, cima algo abombada.
     xbox: {
-      shell: [[320, 112, 0], [206, 98, 58], [96, 146, 66], [48, 300, 54], [62, 428, 46], [116, 478, 46], [194, 470, 40], [252, 404, 56], [306, 358, 44]],
-      trg: [[306, 70, 24], [250, 38, 40], [194, 48, 38], [166, 98, 22], [210, 118, 10], [306, 118, 10]],
-      bum: [[322, 94, 10], [208, 82, 36], [134, 134, 26], [154, 156, 12], [212, 110, 22], [322, 116, 10]],
-      lab: [[238, 62], [232, 98]],
-      ls: [212, 184], rs: [452, 290], dpad: [298, 292], fr: 24,
-      face: { N: [538, 154], W: [496, 194], E: [580, 194], S: [538, 234] },
-      back: [336, 176, 30, 13], start: [424, 176, 30, 13], misc: [380, 222, 22, 22], guide: [380, 142, 14], touch: [380, 178, 90, 60, 0],
+      shell: [[380, 114], [305, 108], [232, 103], [166, 112], [118, 142], [88, 200], [76, 275], [74, 350], [84, 420], [110, 472], [156, 490], [205, 474], [250, 425], [305, 385], [380, 370]],
+      trg: { a: 0.09, b: 0.31, t: 34, i: 8 },
+      bum: { a: 0.06, b: 0.28, t: 13, i: 7 },
+      ls: [222, 210], rs: [452, 325], dpad: [300, 325], fr: 24,
+      face: { N: [540, 166], W: [498, 210], E: [582, 210], S: [540, 254] },
+      back: [335, 212, 30, 13], start: [425, 212, 30, 13], misc: [380, 238, 22, 22], guide: [380, 152, 14], touch: [380, 178, 90, 60, 0],
     },
-    // DualShock 4 / DualSense: empuñaduras redondeadas y abiertas, panel táctil central, sticks abajo-centro.
+    // DualShock 4 / DualSense: cuerpo ancho, empuñaduras abiertas y bulbosas, panel táctil central, sticks abajo-centro.
     playstation: {
-      shell: [[322, 98, 0], [212, 106, 58], [104, 172, 62], [86, 302, 50], [64, 414, 40], [94, 480, 34], [160, 488, 34], [224, 448, 46], [288, 404, 40]],
-      trg: [[322, 56, 18], [266, 18, 34], [214, 28, 32], [194, 98, 16], [238, 118, 10], [322, 118, 10]],
-      bum: [[322, 94, 10], [204, 90, 28], [150, 126, 22], [168, 150, 12], [238, 118, 14], [322, 120, 10]],
-      lab: [[250, 56], [226, 110]],
-      ls: [292, 318], rs: [468, 318], dpad: [218, 196], fr: 22,
-      face: { N: [542, 150], W: [502, 192], E: [582, 192], S: [542, 234] },
-      back: [270, 142, 22, 12], start: [490, 142, 22, 12], misc: [380, 262, 24, 16], guide: [380, 296, 13], touch: [380, 176, 124, 74, 1],
+      shell: [[380, 112], [305, 108], [232, 108], [165, 122], [118, 160], [90, 225], [76, 310], [68, 395], [74, 460], [106, 494], [152, 494], [198, 466], [244, 430], [306, 404], [380, 398]],
+      trg: { a: 0.09, b: 0.31, t: 34, i: 8 },
+      bum: { a: 0.06, b: 0.28, t: 13, i: 7 },
+      ls: [292, 322], rs: [468, 322], dpad: [218, 200], fr: 22,
+      face: { N: [542, 160], W: [502, 200], E: [582, 200], S: [542, 240] },
+      back: [275, 150, 22, 12], start: [485, 150, 22, 12], misc: [380, 262, 24, 16], guide: [380, 296, 13], touch: [380, 176, 124, 74, 1],
     },
   };
-  const mir = (p) => [760 - p[0], p[1], p[2]];
-  const both = (half) => half.concat(half.slice().reverse().map(mir));
-  // polígono redondeado -> trazado SVG
-  function rpath(pts) {
-    const n = pts.length; let d = '';
-    for (let i = 0; i < n; i++) {
-      const p = pts[i], a = pts[(i + n - 1) % n], b = pts[(i + 1) % n];
-      const la = Math.hypot(a[0] - p[0], a[1] - p[1]) || 1, lb = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1;
-      const r = Math.min(p[2], la / 2, lb / 2);
-      const x1 = p[0] + (a[0] - p[0]) * r / la, y1 = p[1] + (a[1] - p[1]) * r / la;
-      const x2 = p[0] + (b[0] - p[0]) * r / lb, y2 = p[1] + (b[1] - p[1]) * r / lb;
-      d += (i ? 'L' : 'M') + x1.toFixed(1) + ' ' + y1.toFixed(1) + 'Q' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ' ' + x2.toFixed(1) + ' ' + y2.toFixed(1);
-    }
-    return d + 'Z';
+  const mir = (p) => [760 - p[0], p[1]];
+  const both = (half) => half.concat(half.slice(1, -1).reverse().map(mir));
+  const KT = 0.37; // tensión de la spline: manijas = KT × longitud del tramo, en la dirección de la cuerda vecina
+  // tramos Bézier [p, c1, c2, q] de una spline cerrada por los puntos dados
+  function segs(pts) {
+    const n = pts.length, T = pts.map((_, i) => {
+      const a = pts[(i + n - 1) % n], b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1;
+      return [dx / m, dy / m];
+    });
+    return pts.map((p, i) => {
+      const j = (i + 1) % n, q = pts[j], L = Math.hypot(q[0] - p[0], q[1] - p[1]) * KT;
+      return [p, [p[0] + T[i][0] * L, p[1] + T[i][1] * L], [q[0] - T[j][0] * L, q[1] - T[j][1] * L], q];
+    });
   }
+  const f1 = (v) => v.toFixed(1);
+  function rpath(pts) {
+    const s = segs(pts);
+    return 'M' + f1(s[0][0][0]) + ' ' + f1(s[0][0][1]) + s.map((c) => 'C' + [c[1], c[2], c[3]].map((p) => f1(p[0]) + ' ' + f1(p[1])).join(' ')).join('') + 'Z';
+  }
+  // contorno izquierdo muestreado (de la cima central al fondo central): [x, y, nx, ny, fracción de longitud], normal hacia fuera
+  function outline(half) {
+    const s = segs(both(half)).slice(0, half.length - 1), S = [];
+    for (const [p0, c1, c2, p3] of s) {
+      for (let k = 0; k < 16; k++) {
+        const u = k / 16, v = 1 - u;
+        const x = v * v * v * p0[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * p3[0];
+        const y = v * v * v * p0[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * p3[1];
+        S.push([x, y, 0, 0, 0]);
+      }
+    }
+    S.push(half[half.length - 1].concat([0, 0, 0]));
+    let acc = 0;
+    S.forEach((p, i) => {
+      if (i) acc += Math.hypot(p[0] - S[i - 1][0], p[1] - S[i - 1][1]);
+      p[4] = acc;
+      const a = S[Math.max(0, i - 1)], b = S[Math.min(S.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1;
+      p[2] = -dy / m; p[3] = dx / m;
+    });
+    S.forEach((p) => { p[4] /= acc; });
+    return S;
+  }
+  // punto del contorno a la fracción f, desplazado off hacia fuera
+  function at(S, f, off) {
+    let i = 1; while (i < S.length - 1 && S[i][4] < f) i++;
+    const a = S[i - 1], b = S[i], w = b[4] > a[4] ? (f - a[4]) / (b[4] - a[4]) : 0, m = (k) => a[k] + (b[k] - a[k]) * w;
+    const nx = m(2), ny = m(3), nl = Math.hypot(nx, ny) || 1;
+    return [m(0) + nx / nl * off, m(1) + ny / nl * off];
+  }
+  // banda en forma de píldora pegada al contorno (extremos redondos, sin cuñas); devuelve los puntos de la mitad izquierda
+  function band(S, sp) {
+    const N = 28, env = (u) => Math.pow(Math.sin(Math.PI * u), 0.33), pts = [], inn = [];
+    for (let k = 0; k <= N; k++) {
+      const u = (1 - Math.cos(Math.PI * k / N)) / 2, f = sp.a + (sp.b - sp.a) * u, e = env(u);
+      pts.push(at(S, f, sp.t * e)); inn.push(at(S, f, -sp.i * e));
+    }
+    return pts.concat(inn.reverse().slice(1, -1));
+  }
+  const poly = (p) => 'M' + p.map((q) => f1(q[0]) + ' ' + f1(q[1])).join('L') + 'Z';
   const lerp = (a, b, t) => typeof a === 'number' ? a + (b - a) * t : Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], t)) : Object.fromEntries(Object.keys(a).map((k) => [k, lerp(a[k], b[k], t)]));
   const setA = (id, o) => { const e = $(id); for (const k in o) e.setAttribute(k, +o[k].toFixed(1)); };
   const centroid = (pts) => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
@@ -833,9 +884,11 @@
     const sh = rpath(both(g.shell));
     for (const id of ['g-shell', 'g-gloss', 'cl-body', 'g-shadow']) $(id).setAttribute('d', sh);
     $('g-shadow').setAttribute('transform', 'translate(0 12)');
-    $('g-rim').setAttribute('d', rpath(both(g.shell.map((p) => [380 + (p[0] - 380) * 0.94, 290 + (p[1] - 290) * 0.92, p[2] * 0.9]))));
-    for (const [id, tid, half, lp] of [['g-trl', 'g-ttl', g.trg, g.lab[0]], ['g-trr', 'g-ttr', g.trg.map(mir), mir(g.lab[0])], ['g-bul', 'g-tbl', g.bum, g.lab[1]], ['g-bur', 'g-tbr', g.bum.map(mir), mir(g.lab[1])]]) {
-      $(id).setAttribute('d', rpath(half));
+    $('g-rim').setAttribute('d', rpath(both(g.shell.map((p) => [380 + (p[0] - 380) * 0.94, 290 + (p[1] - 290) * 0.92]))));
+    const S = outline(g.shell), mid = (sp) => sp.a + (sp.b - sp.a) * 0.4;
+    const lpT = at(S, mid(g.trg), (g.trg.t + g.bum.t) / 2), lpB = at(S, mid(g.bum), (g.bum.t - g.bum.i) / 2);
+    for (const [id, tid, half, lp] of [['g-trl', 'g-ttl', band(S, g.trg), lpT], ['g-trr', 'g-ttr', band(S, g.trg).map(mir), mir(lpT)], ['g-bul', 'g-tbl', band(S, g.bum), lpB], ['g-bur', 'g-tbr', band(S, g.bum).map(mir), mir(lpB)]]) {
+      $(id).setAttribute('d', poly(half));
       setA(tid, { x: lp[0], y: lp[1] });
     }
     { // barras de luz a los lados del panel táctil (solo PlayStation)
@@ -1157,7 +1210,7 @@
 
   // Objetivo de edición (globales o un perfil).
   function renderTarget(st) {
-    const profs = st.profiles || [];
+    const profs = (st.profiles || []).filter((p) => !p.passthrough); // sin emulación no hay ajustes que editar
     if (target && !profs.some((p) => p.id === target)) { target = null; remapKeys = {}; }
     const key = JSON.stringify(profs.map((p) => [p.id, p.name, !!p.tuning])) + '|' + target + I18N.lang;
     if (key === targetKey) return;
@@ -1192,7 +1245,13 @@
       sw.onchange = () => call('set_profile_enabled', { id: p.id, on: sw.checked });
       const del = h('button', { class: 'x', title: t('pf.remove') }, '✕');
       del.onclick = () => { if (confirm(t('pf.removeconfirm', { name: p.name }))) call('remove_profile', { id: p.id }); };
-      box.append(h('div', { class: 'profile' }, h('div', { class: 'nm' }, p.name, h('small', {}, p.exe + (p.tuning ? ' · ' + t('pf.own') : ''))), sel, sw, del));
+      const pt = h('input', { type: 'checkbox' });
+      pt.checked = !!p.passthrough;
+      pt.onchange = () => call('set_profile_passthrough', { id: p.id, on: pt.checked });
+      const direct = h('label', { class: 'pdirect' }, pt, h('span', {}, t('pf.direct'), h('small', {}, t('pf.direct.d'))));
+      const sub = p.passthrough ? p.exe + ' · ' + t('pf.direct.badge') : p.exe + (p.tuning ? ' · ' + t('pf.own') : '');
+      sel.hidden = !!p.passthrough; sel.disabled = !!p.passthrough;
+      box.append(h('div', { class: 'profile' + (p.passthrough ? ' pt' : '') }, h('div', { class: 'nm' }, p.name, h('small', {}, sub)), sel, sw, del, direct));
     }
   }
   async function loadApps() {
@@ -1347,6 +1406,7 @@
   function noteFor(s) {
     if (s.crashed) return [t('note.crashed'), 'err'];
     if (!s.hidhide_ok || !s.vigem_ok) return [t('note.missing', { list: [!s.hidhide_ok && 'HidHide', !s.vigem_ok && 'ViGEmBus'].filter(Boolean).join(t('conj.and')) }), 'warn'];
+    if (s.paused_by) return [t('note.paused', { profile: s.paused_by }), ''];
     if (/no se pudo|error|dañados/i.test(s.message || '')) return [tm(s.message), 'warn']; // la detección va sobre el texto original en español
     if (!s.pad_connected) return [t(s.enabled ? 'note.waitEnabled' : 'note.connect'), ''];
     if (s.input && !s.input.verified && !s.hidden) return [t('note.experimental', { name: tm(s.input.name) }), 'warn'];
@@ -1419,9 +1479,12 @@
     }
 
     const ready = s.pad_connected && s.hidhide_ok && s.vigem_ok;
-    go.disabled = (!ready && !s.enabled) || !!s.crashed;
-    go.setAttribute('aria-pressed', s.enabled ? 'true' : 'false');
-    $('go-t').textContent = t(s.enabled ? (s.auto && s.profile ? 'go.pause' : 'go.off') : 'go.on');
+    // En pausa por un perfil «mando directo»: Cloak sigue pedido (botón pulsado) pero no actúa; se explica en el texto.
+    const paused = !!s.paused_by;
+    go.disabled = (!ready && !s.enabled && !paused) || !!s.crashed;
+    go.setAttribute('aria-pressed', s.enabled || paused ? 'true' : 'false');
+    $('go-t').textContent = paused ? t('go.paused', { profile: s.paused_by }) : t(s.enabled ? (s.auto && s.profile ? 'go.pause' : 'go.off') : 'go.on');
+    go.title = paused ? t('go.pausedtip') : '';
     const [text, cls] = noteFor(s);
     const note = $('note');
     if (note.textContent !== text) note.textContent = text;
@@ -1545,6 +1608,7 @@
   });
   syncLangToNative();
 
+  $('gy-pt-go').onclick = () => setTab('profiles');
   go.onclick = () => call('set_enabled', { on: !(go.getAttribute('aria-pressed') === 'true') });
   $('outsel').onchange = (e) => { call('set_output', { id: e.target.value }); };
   $('devsel').onchange = (e) => call('select_device', { id: e.target.value });

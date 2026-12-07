@@ -64,6 +64,8 @@ struct Status {
     /// Activo por un perfil de juego.
     auto: bool,
     profile: Option<String>,
+    /// Perfil «usar el mando directamente» que pausa Cloak ahora mismo.
+    paused_by: Option<String>,
     hidden: bool,
     virtual_connected: bool,
     xinput_slot: Option<u32>,
@@ -127,6 +129,7 @@ fn get_status(engine: State<Engine>) -> Status {
         manual: s.manual,
         auto: s.auto,
         profile: s.profile,
+        paused_by: s.paused_by,
         hidden: s.hidden,
         virtual_connected: s.virtual_connected,
         xinput_slot: s.xinput_slot,
@@ -285,6 +288,12 @@ fn set_profile_output(id: String, output: Option<String>, engine: State<Engine>)
     engine.update(move |s| if let Some(p) = s.profiles.iter_mut().find(|p| p.id == id) { p.output = output });
 }
 
+/// «Usar el mando directamente (no emular)» para un perfil.
+#[tauri::command]
+fn set_profile_passthrough(id: String, on: bool, engine: State<Engine>) {
+    engine.update(move |s| if let Some(p) = s.profiles.iter_mut().find(|p| p.id == id) { p.passthrough = on });
+}
+
 #[derive(Serialize)]
 struct AppEntry {
     exe: String,
@@ -367,10 +376,12 @@ fn show_window(app: &AppHandle) {
     }
 }
 
+/// «Encendido» para el usuario: activo, o pausado por un perfil «mando directo» (sigue pedido).
+fn cloak_on(s: &cloakpad_core::engine::Snapshot) -> bool { s.enabled || s.paused_by.is_some() }
+
 fn toggle_cloak(app: &AppHandle) {
     let engine = app.state::<Engine>();
-    let on = engine.snapshot().enabled;
-    engine.set_manual(!on);
+    engine.set_manual(!cloak_on(&engine.snapshot()));
 }
 
 /// Entrada «Restaurar mi mando» de la bandeja: en un hilo, porque espera al motor.
@@ -416,8 +427,8 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         loop {
             std::thread::sleep(std::time::Duration::from_millis(500));
             let s = app.state::<Engine>().snapshot();
-            if last != Some(s.enabled) {
-                last = Some(s.enabled);
+            if last != Some(cloak_on(&s)) {
+                last = Some(cloak_on(&s));
                 refresh_tray(&app);
             }
         }
@@ -455,7 +466,7 @@ fn refresh_tray(app: &AppHandle) {
     let Some(items) = app.try_state::<TrayItems>() else { return };
     let lang = TRAY_LANG.lock().map(|l| l.clone()).unwrap_or_default();
     let l = tray_labels(&lang);
-    let on = app.state::<Engine>().snapshot().enabled;
+    let on = cloak_on(&app.state::<Engine>().snapshot());
     let _ = items.open.set_text(l[0]);
     let _ = items.toggle.set_text(if on { l[2] } else { l[1] });
     let _ = items.restore.set_text(l[3]);
@@ -493,7 +504,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_status, set_enabled, set_output, select_device, recalibrate, calibrate_gyro, set_tuning, clear_profile_tuning, export_settings,
             import_settings, set_option, set_rumble_strength, test_rumble,
-            add_profile, remove_profile, set_profile_enabled, set_profile_output, list_apps, diagnose, fix,
+            add_profile, remove_profile, set_profile_enabled, set_profile_output, set_profile_passthrough, list_apps, diagnose, fix,
             get_autostart, set_autostart, close_window, restore_now, dismiss_recovery, open_url, open_game_controllers, set_onboarded,
             set_language
         ])

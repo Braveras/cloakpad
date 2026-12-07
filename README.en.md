@@ -59,5 +59,4 @@ the live monitor and diagnostics, what works).
 
 ## License
 
-**[PENDING]** No license has been chosen yet; until a `LICENSE` file exists, all rights are reserved. Options:
-[docs/LICENCIA-OPCIONES.md](docs/LICENCIA-OPCIONES.md) (Spanish).
+Cloakpad is dual-licensed under **MIT or Apache-2.0, at your option** ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)). The bundled Inter font keeps its own SIL OFL license.

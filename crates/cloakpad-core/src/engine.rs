@@ -74,6 +74,8 @@ pub struct Snapshot {
     /// Activo gracias a un perfil, no al botón.
     pub auto: bool,
     pub profile: Option<String>,
+    /// Perfil «usar el mando directamente» que tiene a Cloak en pausa (ver `policy::Decision::paused_by`).
+    pub paused_by: Option<String>,
     pub hidden: bool,
     pub virtual_connected: bool,
     pub xinput_slot: Option<u32>,
@@ -112,7 +114,7 @@ impl Default for Snapshot {
     fn default() -> Self {
         Self {
             hidhide_ok: false, vigem_ok: false, pad_connected: false, enabled: false, manual: false, auto: false,
-            profile: None, hidden: false, virtual_connected: false, xinput_slot: None, state: None, raw: None, calib: None, battery: None, motion: None, gyro_calib: None, mouse_supported: platform::mouse_supported(), recovery: None, hz: 0.0,
+            profile: None, paused_by: None, hidden: false, virtual_connected: false, xinput_slot: None, state: None, raw: None, calib: None, battery: None, motion: None, gyro_calib: None, mouse_supported: platform::mouse_supported(), recovery: None, hz: 0.0,
             shift_active: false, rumble_supported: false,
             message: String::new(), crashed: false, input: None, devices: vec![], output: OutputKind::Xbox360,
             settings: Settings::default(),
@@ -602,6 +604,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
         s.manual = policy.manual();
         s.auto = decision.auto;
         s.profile = decision.profile.clone();
+        s.paused_by = decision.paused_by.clone();
         s.output = out_kind;
         s.pad_connected = pad.is_some();
         s.battery = pad.as_ref().and_then(|p| p.battery());

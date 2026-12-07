@@ -1,3 +1,5 @@
+> **Decisión tomada (2026-12-07): MIT o Apache-2.0, a elección del usuario.** El resto del documento se conserva como histórico.
+
 # Elegir licencia para Cloakpad
 
 **Pendiente de decisión del dueño.** No hay fichero `LICENSE`: mientras no exista, el código es «todos los derechos

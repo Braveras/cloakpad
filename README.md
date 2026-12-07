@@ -138,13 +138,9 @@ pasar un mando de «experimental» a «verificado».
 
 ## Licencia
 
-<!-- DECISIÓN PENDIENTE DEL DUEÑO: elegir licencia y crear el fichero LICENSE.
-     Opciones con pros y contras en docs/LICENCIA-OPCIONES.md. Mientras no exista LICENSE,
-     legalmente NADIE más puede usar, copiar ni modificar el código. -->
-
-> **[PENDIENTE] Este proyecto todavía no tiene licencia.** El dueño debe elegirla (ver
-> [docs/LICENCIA-OPCIONES.md](docs/LICENCIA-OPCIONES.md)) y añadir el fichero `LICENSE`. Hasta entonces, todos los
-> derechos reservados. La tipografía Inter incluida tiene su propia licencia (SIL OFL, `crates/cloakpad-app/ui/fonts/OFL.txt`).
+Cloakpad se distribuye bajo la licencia **MIT o Apache-2.0, a tu elección** ([LICENSE-MIT](LICENSE-MIT) y
+[LICENSE-APACHE](LICENSE-APACHE)). La tipografía Inter incluida tiene su propia licencia (SIL OFL,
+`crates/cloakpad-app/ui/fonts/OFL.txt`).
 
 Cloakpad no está afiliado a Nintendo, Sony, Microsoft, Valve ni a los autores de HidHide y ViGEmBus; los
 nombres son marcas de sus propietarios y se usan solo para indicar compatibilidad.
