@@ -1,26 +1,37 @@
-use cloakpad_core::{cloak, engine::Engine, hidhide::HidHide, switch};
+use cloakpad_core::{
+    cloak, devices, dualshock,
+    engine::Engine,
+    hidhide::HidHide,
+    output::{self, OutputKind, VirtualPad},
+    pad::{btn, PadState},
+    switch,
+};
 use hidapi::HidApi;
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
 use std::time::{Duration, Instant};
 
 fn main() {
-    let mut args = std::env::args().skip(1);
-    let cmd = args.next();
-    let num: Option<u64> = args.next().and_then(|s| s.parse().ok());
-    match cmd.as_deref() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let num: Option<u64> = args.get(1).and_then(|s| s.parse().ok());
+    let kind = args.iter().find_map(|a| OutputKind::from_id(a)).unwrap_or(OutputKind::Xbox360);
+    match args.first().map(String::as_str) {
         Some("hh-status") => hh_status(),
         Some("hh-restore") => match cloak::restore() {
             Ok(()) => println!("HidHide restaurado (o no había nada que restaurar)."),
             Err(e) => { eprintln!("Error: {e}"); std::process::exit(1) }
         },
-        Some("run") => run(num),
+        Some("list") => list(),
+        Some("run") => run(num, kind),
         Some("selftest") => {
             let ok = selftest();
             println!("{}", if ok { "SELFTEST OK" } else { "SELFTEST FALLO" });
             std::process::exit(if ok { 0 } else { 1 })
         }
         Some("read") | None => read_pad(num.unwrap_or(15)),
-        Some(other) => { eprintln!("Comando desconocido: {other}\nUso: cloakpad-cli [read [s] | run [s] | selftest | hh-status | hh-restore]"); std::process::exit(2) }
+        Some(other) => {
+            eprintln!("Comando desconocido: {other}\nUso: cloakpad-cli [list | read [s] | run [s] [xbox360|ds4] | selftest | hh-status | hh-restore]");
+            std::process::exit(2)
+        }
     }
 }
 
@@ -32,24 +43,39 @@ fn hh_status() {
     println!("Blacklist (dispositivos ocultos): {:#?}", hh.blacklist());
 }
 
+fn list() {
+    let api = HidApi::new().expect("no se pudo iniciar hidapi");
+    let devs = devices::list(&api);
+    if devs.is_empty() { println!("Ningún mando reconocido."); }
+    for d in devs {
+        println!("{} ({:04X}:{:04X}){}\n    id: {}", d.model.name(), d.vid, d.pid, if d.model.verified() { "" } else { "  [experimental: sin verificar con hardware]" }, d.id);
+    }
+}
+
 fn read_pad(secs: u64) {
     let api = HidApi::new().expect("no se pudo iniciar hidapi");
-    let pad = switch::ProController::open(&api).unwrap_or_else(|e| { eprintln!("Error abriendo el Pro Controller: {e}"); std::process::exit(1) });
-    println!("Leyendo {secs}s...");
+    let devs = devices::list(&api);
+    let Some(info) = devs.first() else { eprintln!("Ningún mando reconocido."); std::process::exit(1) };
+    let pad = devices::Input::open(&api, info).unwrap_or_else(|e| { eprintln!("Error abriendo el mando: {e}"); std::process::exit(1) });
+    println!("Leyendo {} durante {secs}s...", info.model.name());
     let end = Instant::now() + Duration::from_secs(secs);
-    let mut last = None;
+    let mut last: Option<PadState> = None;
     while Instant::now() < end {
         if let Ok(Some(s)) = pad.poll() {
-            if last != Some(s) { println!("{}", switch::describe(&s)); last = Some(s); }
+            if last != Some(s) {
+                println!("L=({:6},{:6}) R=({:6},{:6}) LT={:3} RT={:3} {:?}", s.left.0, s.left.1, s.right.0, s.right.1, s.lt, s.rt, s.pressed_names());
+                last = Some(s);
+            }
         }
     }
 }
 
 /// Oculta + emula con el motor del núcleo hasta Ctrl+C o `secs`, imprimiendo el estado cada segundo.
-fn run(secs: Option<u64>) {
+fn run(secs: Option<u64>, kind: OutputKind) {
     let stop = Arc::new(AtomicBool::new(false));
     { let s = stop.clone(); ctrlc::set_handler(move || s.store(true, Ordering::SeqCst)).unwrap(); }
     let engine = Engine::start();
+    engine.set_output(kind);
     engine.set_enabled(true);
     let start = Instant::now();
     let mut last_msg = String::new();
@@ -57,37 +83,97 @@ fn run(secs: Option<u64>) {
         std::thread::sleep(Duration::from_secs(1));
         let s = engine.snapshot();
         if s.message != last_msg { println!("» {}", s.message); last_msg = s.message.clone(); }
-        println!("HidHide={} ViGEm={} mando={} oculto={} virtual={} slot={:?} {:.0} Hz", s.hidhide_ok, s.vigem_ok, s.pad_connected, s.hidden, s.virtual_connected, s.xinput_slot, s.hz);
+        println!("HidHide={} ViGEm={} entrada={} salida={} oculto={} virtual={} slot={:?} {:.0} Hz",
+            s.hidhide_ok, s.vigem_ok, s.input.as_ref().map_or("—", |d| d.name), s.output.name(), s.hidden, s.virtual_connected, s.xinput_slot, s.hz);
     }
     println!("Saliendo (se restaura HidHide)...");
     drop(engine);
 }
 
-/// Autotest sin manos: inyecta estados conocidos en un mando virtual y los lee con XInput.
+/// Autotest sin mando físico: comprueba las dos salidas contra el sistema real.
 fn selftest() -> bool {
-    use vigem_client::{Client, TargetId, XButtons, XGamepad, Xbox360Wired};
+    let a = selftest_xbox();
+    let b = selftest_ds4();
+    a && b
+}
+
+/// Xbox 360: se inyectan estados y se leen con XInput, la API que usan los juegos.
+fn selftest_xbox() -> bool {
     use windows_sys::Win32::UI::Input::XboxController::{XInputGetState, XINPUT_STATE};
-    let mut vpad = Xbox360Wired::new(Client::connect().expect("ViGEmBus no disponible"), TargetId::XBOX360_WIRED);
-    vpad.plugin().expect("plugin");
-    vpad.wait_ready().expect("wait_ready");
-    let slot = vpad.get_user_index().expect("slot");
+    let mut vpad = match VirtualPad::plug(OutputKind::Xbox360) { Ok(v) => v, Err(e) => { println!("[FALLO] Xbox 360: {e}"); return false } };
+    let slot = vpad.xinput_slot().expect("slot");
     std::thread::sleep(Duration::from_millis(300));
-    let cases: [(&str, XGamepad); 3] = [
-        ("A + LB + gatillo izq", XGamepad { buttons: XButtons { raw: XButtons::A | XButtons::LB }, left_trigger: 255, ..Default::default() }),
-        ("stick izq a tope X+, Y-", XGamepad { thumb_lx: 32767, thumb_ly: -32767, ..Default::default() }),
-        ("cruceta arriba + START", XGamepad { buttons: XButtons { raw: XButtons::UP | XButtons::START }, ..Default::default() }),
+    let cases: [(&str, PadState); 3] = [
+        ("S + LB + gatillo izq", PadState { buttons: btn::SOUTH | btn::LB, lt: 255, ..Default::default() }),
+        ("stick izq a tope X+, Y-", PadState { left: (32767, -32767), ..Default::default() }),
+        ("cruceta arriba + START", PadState { buttons: btn::UP | btn::START, ..Default::default() }),
     ];
     let mut ok = true;
-    for (name, g) in cases {
-        vpad.update(&g).unwrap();
+    for (name, p) in cases {
+        let want = output::to_xbox(&p);
+        vpad.update(&p);
         std::thread::sleep(Duration::from_millis(100));
         let mut st: XINPUT_STATE = unsafe { std::mem::zeroed() };
         let r = unsafe { XInputGetState(slot, &mut st) };
-        let gp = st.Gamepad;
-        let good = r == 0 && gp.wButtons == g.buttons.raw && gp.bLeftTrigger == g.left_trigger && gp.sThumbLX == g.thumb_lx && gp.sThumbLY == g.thumb_ly;
-        println!("[{}] {name}: XInput -> botones {:#06X}, LT {}, L=({}, {})", if good { "OK" } else { "FALLO" }, gp.wButtons, gp.bLeftTrigger, gp.sThumbLX, gp.sThumbLY);
+        let g = st.Gamepad;
+        let good = r == 0 && g.wButtons == want.buttons.raw && g.bLeftTrigger == want.left_trigger && g.sThumbLX == want.thumb_lx && g.sThumbLY == want.thumb_ly;
+        println!("[{}] Xbox 360 · {name}: XInput → botones {:#06X}, LT {}, L=({}, {})", if good { "OK" } else { "FALLO" }, g.wButtons, g.bLeftTrigger, g.sThumbLX, g.sThumbLY);
         ok &= good;
     }
-    let _ = vpad.unplug();
+    vpad.unplug();
+    ok
+}
+
+/// DualShock 4: se crea el virtual, se envía un estado conocido y se lee de vuelta por HID,
+/// con el mismo parser que usamos para DualShock reales. También comprueba que el filtro de
+/// mandos virtuales lo reconoce (si no, la app se leería a sí misma en bucle).
+fn selftest_ds4() -> bool {
+    let mut vpad = match VirtualPad::plug(OutputKind::DualShock4) { Ok(v) => v, Err(e) => { println!("[FALLO] DualShock 4: {e}"); return false } };
+    let sent = PadState { buttons: btn::SOUTH | btn::LB | btn::UP | btn::START, lt: 200, left: (32767, 32767), ..Default::default() };
+    let mut ok = true;
+    let mut api = HidApi::new().unwrap();
+    let mut found = None;
+    for _ in 0..30 {
+        std::thread::sleep(Duration::from_millis(200));
+        vpad.update(&sent);
+        let _ = api.refresh_devices();
+        found = api.device_list().find(|d| d.vendor_id() == 0x054C && d.product_id() == 0x05C4).map(|d| d.path().to_owned());
+        if found.is_some() { break; }
+    }
+    let Some(path) = found else { println!("[FALLO] DualShock 4 virtual: no aparece como dispositivo HID"); vpad.unplug(); return false };
+    let id = cloakpad_core::hidhide::instance_id_from_hid_path(&path.to_string_lossy()).unwrap_or_default();
+    let virt = devices::is_virtual(&id);
+    println!("[{}] DualShock 4 virtual detectado como virtual: {virt} ({id})", if virt { "OK" } else { "FALLO" });
+    ok &= virt;
+    let listed = devices::list(&api).iter().any(|d| d.id == id);
+    println!("[{}] y excluido de la lista de mandos físicos: {}", if !listed { "OK" } else { "FALLO" }, !listed);
+    ok &= !listed;
+
+    match api.open_path(&path) {
+        Ok(dev) => {
+            let mut got = None;
+            let end = Instant::now() + Duration::from_secs(3);
+            while Instant::now() < end {
+                vpad.update(&sent);
+                let mut r = [0u8; 96];
+                if let Ok(n) = dev.read_timeout(&mut r, 200) {
+                    if let Some(p) = dualshock::parse_ds4(&r[..n]) { got = Some(p); if p.buttons != 0 { break; } }
+                }
+            }
+            match got {
+                Some(p) => {
+                    // Un DualShock marca L2/R2 digital cuando el gatillo analógico se mueve: se ignora esa diferencia.
+                    let digital = btn::LT | btn::RT;
+                    let good = p.buttons & !digital == sent.buttons & !digital && p.lt == sent.lt && p.left.0 > 32000 && p.left.1 > 32000;
+                    println!("[{}] ida y vuelta por HID: enviado {:?} lt={} → leído {:?} lt={} L=({}, {})", if good { "OK" } else { "FALLO" }, sent.pressed_names(), sent.lt, p.pressed_names(), p.lt, p.left.0, p.left.1);
+                    ok &= good;
+                }
+                None => { println!("[FALLO] no se pudo leer ningún reporte del DualShock 4 virtual"); ok = false; }
+            }
+        }
+        Err(e) => { println!("[FALLO] no se pudo abrir el DualShock 4 virtual: {e}"); ok = false; }
+    }
+    vpad.unplug();
+    let _ = switch::VID;
     ok
 }

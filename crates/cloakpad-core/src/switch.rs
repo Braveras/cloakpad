@@ -95,3 +95,149 @@ pub fn describe(s: &State) -> String {
     if s.buttons >> 23 & 1 == 1 { names.push("ZL"); }
     format!("L=({:4},{:4}) R=({:4},{:4}) bat={} [{}]", s.left.0, s.left.1, s.right.0, s.right.1, s.battery, names.join(" "))
 }
+
+// ───────────────────────── Traducción a PadState ─────────────────────────
+use crate::pad::{btn, PadModel, PadState};
+use std::time::{Duration, Instant};
+
+// Bits de State.buttons (ver BUTTON_NAMES; L y ZL en 22/23)
+const S_Y: u32 = 1 << 0;
+const S_X: u32 = 1 << 1;
+const S_B: u32 = 1 << 2;
+const S_A: u32 = 1 << 3;
+const S_R: u32 = 1 << 6;
+const S_ZR: u32 = 1 << 7;
+const S_MINUS: u32 = 1 << 8;
+const S_PLUS: u32 = 1 << 9;
+const S_R3: u32 = 1 << 10;
+const S_L3: u32 = 1 << 11;
+const S_HOME: u32 = 1 << 12;
+const S_CAP: u32 = 1 << 13;
+const S_DOWN: u32 = 1 << 16;
+const S_UP: u32 = 1 << 17;
+const S_RIGHT: u32 = 1 << 18;
+const S_LEFT: u32 = 1 << 19;
+const S_L: u32 = 1 << 22;
+const S_ZL: u32 = 1 << 23;
+
+/// Calibración simple de un stick: centro medido en reposo y radio útil.
+#[derive(Clone, Copy, Debug)]
+pub struct StickCal {
+    pub cx: f32,
+    pub cy: f32,
+    pub range: f32,
+}
+
+impl StickCal {
+    pub const DEFAULT_RANGE: f32 = 1500.0;
+    pub fn centered(cx: f32, cy: f32) -> Self { Self { cx, cy, range: Self::DEFAULT_RANGE } }
+    fn axis(v: u16, c: f32, range: f32) -> i16 { (((v as f32 - c) / range).clamp(-1.0, 1.0) * 32767.0) as i16 }
+    pub fn apply(&self, raw: (u16, u16)) -> (i16, i16) {
+        (Self::axis(raw.0, self.cx, self.range), Self::axis(raw.1, self.cy, self.range))
+    }
+}
+
+/// Traducción pura (testeable) del estado crudo del Pro Controller al estado canónico.
+pub fn switch_to_pad(s: &State, left: &StickCal, right: &StickCal) -> PadState {
+    const MAP: [(u32, u32); 17] = [
+        (S_B, btn::SOUTH), (S_A, btn::EAST), (S_Y, btn::WEST), (S_X, btn::NORTH),
+        (S_L, btn::LB), (S_R, btn::RB), (S_MINUS, btn::BACK), (S_PLUS, btn::START),
+        (S_HOME, btn::GUIDE), (S_CAP, btn::MISC), (S_L3, btn::LSTICK), (S_R3, btn::RSTICK),
+        (S_UP, btn::UP), (S_DOWN, btn::DOWN), (S_LEFT, btn::LEFT), (S_RIGHT, btn::RIGHT),
+        (S_ZL, btn::LT),
+    ];
+    let mut buttons = MAP.iter().filter(|(sw, _)| s.buttons & sw != 0).fold(0, |a, (_, c)| a | c);
+    if s.buttons & S_ZR != 0 { buttons |= btn::RT; }
+    PadState {
+        buttons,
+        lt: if s.buttons & S_ZL != 0 { 255 } else { 0 },
+        rt: if s.buttons & S_ZR != 0 { 255 } else { 0 },
+        left: left.apply(s.left),
+        right: right.apply(s.right),
+    }
+}
+
+/// Pro Controller listo para usar: handshake hecho y centros de sticks calibrados en reposo.
+pub struct SwitchPad {
+    pad: ProController,
+    left: StickCal,
+    right: StickCal,
+}
+
+impl SwitchPad {
+    pub const MODEL: PadModel = PadModel::SwitchPro;
+
+    pub fn open(api: &hidapi::HidApi) -> HidResult<Self> {
+        let pad = ProController::open(api)?;
+        let (mut n, mut l, mut r) = (0f32, (0f32, 0f32), (0f32, 0f32));
+        let end = Instant::now() + Duration::from_millis(500);
+        while Instant::now() < end {
+            if let Ok(Some(s)) = pad.poll() {
+                n += 1.0;
+                l = (l.0 + s.left.0 as f32, l.1 + s.left.1 as f32);
+                r = (r.0 + s.right.0 as f32, r.1 + s.right.1 as f32);
+            }
+        }
+        let (left, right) = if n == 0.0 {
+            (StickCal::centered(2048.0, 2048.0), StickCal::centered(2048.0, 2048.0))
+        } else {
+            (StickCal::centered(l.0 / n, l.1 / n), StickCal::centered(r.0 / n, r.1 / n))
+        };
+        Ok(Self { pad, left, right })
+    }
+
+    pub fn poll(&self) -> HidResult<Option<PadState>> {
+        Ok(self.pad.poll()?.map(|s| switch_to_pad(&s, &self.left, &self.right)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn st(buttons: u32, left: (u16, u16), right: (u16, u16)) -> State {
+        State { buttons, left, right, battery: 9 }
+    }
+    const CAL: StickCal = StickCal { cx: 2000.0, cy: 2000.0, range: 1500.0 };
+    fn conv(buttons: u32) -> PadState { switch_to_pad(&st(buttons, (2000, 2000), (2000, 2000)), &CAL, &CAL) }
+
+    #[test]
+    fn reposo_da_ceros() {
+        let p = conv(0);
+        assert_eq!((p.buttons, p.lt, p.rt, p.left, p.right), (0, 0, 0, (0, 0), (0, 0)));
+    }
+
+    #[test]
+    fn caras_por_posicion() {
+        assert_eq!(conv(S_B).buttons, btn::SOUTH); // B de Nintendo está abajo
+        assert_eq!(conv(S_A).buttons, btn::EAST);
+        assert_eq!(conv(S_Y).buttons, btn::WEST);
+        assert_eq!(conv(S_X).buttons, btn::NORTH);
+    }
+
+    #[test]
+    fn gatillos_digitales_se_vuelven_analogicos() {
+        let p = conv(S_ZL | S_ZR | S_L | S_R);
+        assert_eq!((p.lt, p.rt), (255, 255));
+        assert_eq!(p.buttons, btn::LB | btn::RB | btn::LT | btn::RT);
+    }
+
+    #[test]
+    fn sticks_saturan_y_conservan_signo() {
+        let p = switch_to_pad(&st(0, (3500, 500), (2000, 2750)), &CAL, &CAL);
+        assert_eq!(p.left, (32767, -32767));
+        assert_eq!(p.right, (0, 16383));
+    }
+
+    #[test]
+    fn todos_los_botones_distintos() {
+        let all = [S_B, S_A, S_Y, S_X, S_L, S_R, S_MINUS, S_PLUS, S_HOME, S_CAP, S_L3, S_R3, S_UP, S_DOWN, S_LEFT, S_RIGHT];
+        let mut seen = 0u32;
+        for b in all {
+            let r = conv(b).buttons;
+            assert_eq!(r.count_ones(), 1, "{b:#x}");
+            assert_eq!(seen & r, 0, "botón duplicado");
+            seen |= r;
+        }
+    }
+}

@@ -10,11 +10,10 @@
     --bg: #07080d; --ink: #eef0f8; --muted: #8a90a8; --dim: #565c74;
     --line: rgba(255,255,255,.07); --glass: rgba(255,255,255,.035);
     --v: #8b7bff; --c: #4de1c8; --bad: #ff6b81; --warn: #ffc65c;
-    --xa: #3fd35f; --xb: #ff5252; --xx: #4a90ff; --xy: #ffcf3d;
   }
   * { box-sizing: border-box; -webkit-user-select: none; user-select: none; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
-    font: 14px/1.45 "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-feature-settings: "cv11", "ss01"; letter-spacing: -.005em; }
+    font: 14px/1.45 "Inter", "Segoe UI Variable Text", "Segoe UI", "Segoe UI Symbol", system-ui, sans-serif; font-feature-settings: "cv11", "ss01"; letter-spacing: -.005em; }
   body { display: flex; flex-direction: column; position: relative; border: 1px solid var(--line); }
 
   /* fondo: aurora */
@@ -33,13 +32,16 @@
   .brand b { background: linear-gradient(90deg, var(--v), var(--c)); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .brand small { color: var(--dim); font-weight: 500; font-size: 11px; margin-left: 2px; }
   .spacer { flex: 1; height: 100%; }
-  .pills { display: flex; gap: 8px; margin-right: 14px; }
+  .pills { display: flex; gap: 8px; margin-right: 14px; align-items: center; }
   .pill { display: flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 99px; background: var(--glass);
     border: 1px solid var(--line); font-size: 12px; color: var(--muted); backdrop-filter: blur(8px); }
-  .pill .d { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+  .pill .d { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex: none; }
   .pill.ok .d { background: var(--c); box-shadow: 0 0 8px var(--c); }
   .pill.bad .d { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
   .pill.ok { color: #cfeee9; }
+  .pill select { background: transparent; border: 0; color: inherit; font: inherit; outline: none; cursor: pointer; max-width: 190px; -webkit-appearance: none; appearance: none; padding-right: 2px; }
+  .pill select option { background: #14161f; color: #eef0f8; }
+  .badge { font-size: 10px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--warn); border: 1px solid rgba(255,198,92,.35); border-radius: 99px; padding: 1px 7px; background: rgba(255,198,92,.08); }
   .wc { display: flex; }
   .wc button { width: 46px; height: 46px; border: 0; background: transparent; color: var(--muted); cursor: default; display: grid; place-items: center; }
   .wc button:hover { background: rgba(255,255,255,.07); color: var(--ink); }
@@ -48,7 +50,7 @@
 
   /* escenario */
   .stage { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 28px 4px; }
-  .padbox { position: relative; width: min(100%, 700px); flex: 1 1 auto; min-height: 0; display: grid; place-items: center; }
+  .padbox { position: relative; width: min(100%, 700px); flex: 1 1 auto; min-height: 0; display: grid; place-items: center; padding-bottom: 44px; }
   .glow { position: absolute; width: 75%; aspect-ratio: 1.5; border-radius: 50%; filter: blur(70px); opacity: .0; transition: opacity .8s;
     background: radial-gradient(closest-side, rgba(139,123,255,.55), rgba(77,225,200,.28) 60%, transparent); }
   body[data-mode="cloak"] .glow { opacity: 1; width: 90%; animation: breathe 4s ease-in-out infinite; }
@@ -68,12 +70,11 @@
   .key.on + .lbl { fill: #06110f !important; }
   .cap.on { stroke: #fff; filter: drop-shadow(0 0 8px var(--c)); }
   .gloss { fill: url(#gGloss); pointer-events: none; }
-  .lbl { fill: #aab0c8; font: 700 17px "Inter", "Segoe UI", sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; transition: fill .3s; }
+  .lbl { fill: #aab0c8; font: 700 17px "Inter", "Segoe UI", "Segoe UI Symbol", sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; transition: fill .3s; }
   .lbl.sm { font-size: 12px; }
   .well { fill: #0b0d15; stroke: rgba(255,255,255,.07); stroke-width: 1.5; }
   .well.on { stroke: var(--c); filter: drop-shadow(0 0 8px var(--c)); }
   .cap { fill: url(#gCap); stroke: rgba(255,255,255,.14); stroke-width: 1.5; }
-  .cap.on { stroke: #fff; }
   .nub { fill: rgba(255,255,255,.14); }
   .scan { fill: url(#gScan); opacity: 0; }
   body.shimmer .scan { animation: scan 1.3s ease-out; }
@@ -81,36 +82,41 @@
   .ghosttxt { opacity: 0; transition: opacity .4s; }
   body[data-mode="nopad"] .ghosttxt { opacity: 1; }
   body[data-mode="nopad"] .parts { opacity: .25; }
-  .pulse { fill: none; stroke: var(--v); stroke-width: 2; opacity: 0; }
+  .pulse { fill: none; stroke: var(--v); stroke-width: 2; opacity: 0; transform-origin: 380px 250px; }
   body[data-mode="nopad"] .pulse { animation: ping 2.6s ease-out infinite; }
   @keyframes ping { 0% { opacity: .55; transform: scale(.6); } 100% { opacity: 0; transform: scale(1.18); } }
-  .pulse { transform-origin: 380px 250px; }
+
+  .maplegend { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; align-items: center; padding: 6px 14px; border-radius: 99px;
+    background: var(--glass); border: 1px solid var(--line); font-size: 12px; color: var(--muted); opacity: 0; transition: opacity .6s .3s; backdrop-filter: blur(8px); white-space: nowrap; }
+  .maplegend .pr { display: inline-flex; gap: 5px; align-items: center; padding: 0 8px; border-left: 1px solid var(--line); }
+  .maplegend span:first-child { padding-right: 6px; }
+  .maplegend b { font-weight: 700; } .maplegend .arr { color: var(--dim); }
+  body[data-mode="cloak"] .maplegend { opacity: 1; }
 
   /* tubería */
   .flow { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 0; padding: 6px 28px 0; flex: none; }
-  .node { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 132px; text-align: center; }
+  .node { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 140px; text-align: center; }
   .node .ic { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--line);
     color: var(--dim); transition: all .5s; backdrop-filter: blur(10px); }
   .node .ic svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .node .t { font-weight: 600; font-size: 12.5px; color: var(--muted); transition: color .5s; }
+  .node .t { font-weight: 600; font-size: 12.5px; color: var(--muted); transition: color .5s; white-space: nowrap; }
   .node .s { font-size: 11.5px; color: var(--dim); margin-top: -6px; min-height: 16px; transition: color .5s; }
   .node.on .ic { color: var(--c); border-color: rgba(77,225,200,.35); background: rgba(77,225,200,.09); box-shadow: 0 0 24px rgba(77,225,200,.22); }
   .node.on .t { color: var(--ink); } .node.on .s { color: #9fe8da; }
   .node.v.on .ic { color: var(--v); border-color: rgba(139,123,255,.45); background: rgba(139,123,255,.12); box-shadow: 0 0 24px rgba(139,123,255,.3); }
   .node.v.on .s { color: #c3bbff; }
-  .link { width: 74px; height: 2px; margin-bottom: 38px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--dim) 0 6px, transparent 6px 12px); opacity: .45; transition: opacity .5s; }
-  .link { position: relative; color: var(--dim); }
+  .link { position: relative; color: var(--dim); width: 68px; height: 2px; margin-bottom: 38px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--dim) 0 6px, transparent 6px 12px); opacity: .45; transition: opacity .5s; }
   .link::after { content: ""; position: absolute; right: -2px; top: -3.5px; border-left: 7px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
   .link.on { opacity: 1; color: var(--c); background: repeating-linear-gradient(90deg, var(--c) 0 6px, transparent 6px 12px); animation: flow .7s linear infinite; }
-  .maplegend { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 6px 14px; border-radius: 99px;
-    background: var(--glass); border: 1px solid var(--line); font-size: 12px; color: var(--muted); opacity: 0; transition: opacity .6s .3s; backdrop-filter: blur(8px); white-space: nowrap; }
-  .maplegend .pr { display: inline-flex; gap: 5px; align-items: center; padding: 0 7px; border-left: 1px solid var(--line); }
-  .maplegend b { font-weight: 700; } .maplegend .arr { color: var(--dim); }
-  body[data-mode="cloak"] .maplegend { opacity: 1; }
   @keyframes flow { to { background-position: 12px 0; } }
 
-  /* botón principal */
-  .actions { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 0 20px; flex: none; }
+  /* acciones */
+  .actions { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 0 18px; flex: none; }
+  .outrow { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 12.5px; }
+  .seg { display: inline-flex; padding: 3px; border-radius: 99px; background: var(--glass); border: 1px solid var(--line); }
+  .seg button { border: 0; background: transparent; color: var(--muted); font: 600 12.5px "Inter", "Segoe UI", sans-serif; padding: 6px 16px; border-radius: 99px; cursor: pointer; transition: all .2s; }
+  .seg button:hover { color: var(--ink); }
+  .seg button.sel { background: rgba(255,255,255,.1); color: var(--ink); box-shadow: 0 0 0 1px rgba(255,255,255,.1) inset; }
   #go { display: flex; align-items: center; gap: 12px; padding: 15px 34px; border-radius: 99px; border: 1px solid rgba(255,255,255,.14);
     background: var(--glass); color: var(--ink); font: 600 15px "Inter", "Segoe UI", sans-serif; cursor: pointer;
     backdrop-filter: blur(10px); transition: transform .12s, box-shadow .3s, background .3s; }
@@ -119,7 +125,7 @@
   #go:active:not(:disabled) { transform: translateY(1px) scale(.99); }
   #go[aria-pressed="true"] { background: linear-gradient(120deg, #6a4cff, #14c9ad); border-color: transparent; box-shadow: 0 8px 36px rgba(106,76,255,.45), 0 0 0 1px rgba(255,255,255,.12) inset; }
   #go:disabled { opacity: .4; cursor: not-allowed; }
-  .note { font-size: 12.5px; color: var(--muted); min-height: 18px; text-align: center; max-width: 640px; transition: color .3s; }
+  .note { font-size: 12.5px; color: var(--muted); min-height: 18px; text-align: center; max-width: 680px; transition: color .3s; }
   .note.warn { color: var(--warn); }
   footer { position: relative; z-index: 1; display: flex; justify-content: space-between; padding: 0 22px 12px; font-size: 11px; color: var(--dim); flex: none; }
   footer span b { color: var(--muted); font-weight: 600; }
@@ -137,6 +143,7 @@
   </div>
   <div class="spacer" data-tauri-drag-region></div>
   <div class="pills">
+    <div class="pill" id="p-dev"><i class="d"></i><select id="devsel" title="Mando de entrada"></select><span class="badge" id="expbadge" hidden>experimental</span></div>
     <div class="pill" id="p-hh"><i class="d"></i>HidHide</div>
     <div class="pill" id="p-vg"><i class="d"></i>ViGEmBus</div>
     <div class="pill" id="p-hz"><i class="d"></i><span id="hz">—</span></div>
@@ -159,76 +166,78 @@
         <linearGradient id="gEdge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7bff"/><stop offset="1" stop-color="#4de1c8"/></linearGradient>
         <linearGradient id="gScan" x1="0" x2="1"><stop offset="0" stop-color="#4de1c8" stop-opacity="0"/><stop offset=".6" stop-color="#8b7bff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>
         <linearGradient id="gGloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".35" stop-color="#fff" stop-opacity=".02"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>
-        <clipPath id="bodyclip"><path id="bodyp" d="M205 112C165 112 133 137 115 187L68 341C54 386 68 436 116 443C156 449 184 421 206 383L221 356C231 339 248 331 268 331H492C512 331 529 339 539 356L554 383C576 421 604 449 644 443C692 436 706 386 692 341L645 187C627 137 595 112 555 112Z"/></clipPath>
+        <clipPath id="bodyclip"><path d="M205 112C165 112 133 137 115 187L68 341C54 386 68 436 116 443C156 449 184 421 206 383L221 356C231 339 248 331 268 331H492C512 331 529 339 539 356L554 383C576 421 604 449 644 443C692 436 706 386 692 341L645 187C627 137 595 112 555 112Z"/></clipPath>
       </defs>
 
       <ellipse class="pulse" cx="380" cy="250" rx="300" ry="200"/>
 
       <g class="parts">
-        <!-- hombros / gatillos -->
-        <rect class="shoulder key" data-b="ZL" x="140" y="44" width="150" height="34" rx="14"/><text class="lbl sm" x="215" y="62">ZL</text>
-        <rect class="shoulder key" data-b="ZR" x="470" y="44" width="150" height="34" rx="14"/><text class="lbl sm" x="545" y="62">ZR</text>
-        <rect class="shoulder key" data-b="L"  x="118" y="82" width="190" height="28" rx="12"/><text class="lbl sm" x="213" y="97">L</text>
-        <rect class="shoulder key" data-b="R"  x="452" y="82" width="190" height="28" rx="12"/><text class="lbl sm" x="547" y="97">R</text>
+        <!-- hombros / gatillos (data-b = botón canónico; data-l = etiqueta según la familia) -->
+        <rect class="shoulder key" data-b="LT" x="140" y="44" width="150" height="34" rx="14"/><text class="lbl sm" data-l="LT" x="215" y="62">ZL</text>
+        <rect class="shoulder key" data-b="RT" x="470" y="44" width="150" height="34" rx="14"/><text class="lbl sm" data-l="RT" x="545" y="62">ZR</text>
+        <rect class="shoulder key" data-b="LB" x="118" y="82" width="190" height="28" rx="12"/><text class="lbl sm" data-l="LB" x="213" y="97">L</text>
+        <rect class="shoulder key" data-b="RB" x="452" y="82" width="190" height="28" rx="12"/><text class="lbl sm" data-l="RB" x="547" y="97">R</text>
 
         <!-- carcasa -->
         <path class="shell" d="M205 112C165 112 133 137 115 187L68 341C54 386 68 436 116 443C156 449 184 421 206 383L221 356C231 339 248 331 268 331H492C512 331 529 339 539 356L554 383C576 421 604 449 644 443C692 436 706 386 692 341L645 187C627 137 595 112 555 112Z"/>
         <path class="gloss" d="M205 112C165 112 133 137 115 187L68 341C54 386 68 436 116 443C156 449 184 421 206 383L221 356C231 339 248 331 268 331H492C512 331 529 339 539 356L554 383C576 421 604 449 644 443C692 436 706 386 692 341L645 187C627 137 595 112 555 112Z"/>
         <path class="rim" d="M210 124C174 124 146 146 130 192L84 342C72 380 82 424 118 430C150 435 174 411 194 376L210 349C224 326 244 318 268 318H492C516 318 536 326 550 349L566 376C586 411 610 435 642 430C678 424 688 380 676 342L630 192C614 146 586 124 550 124Z"/>
-        <!-- barrido de luz al activar -->
         <g clip-path="url(#bodyclip)"><rect class="scan" x="0" y="100" width="140" height="360"/></g>
 
-        <!-- stick izquierdo -->
+        <!-- sticks -->
         <circle class="well" id="lw" cx="222" cy="186" r="50"/>
-        <circle class="cap key-l3" id="lcap" data-b="L3" cx="222" cy="186" r="33"/>
+        <circle class="cap" id="lcap" data-b="L3" cx="222" cy="186" r="33"/>
         <circle class="nub" id="lnub" cx="222" cy="186" r="12"/>
-        <!-- stick derecho -->
         <circle class="well" id="rw" cx="468" cy="282" r="50"/>
-        <circle class="cap key-r3" id="rcap" data-b="R3" cx="468" cy="282" r="33"/>
+        <circle class="cap" id="rcap" data-b="R3" cx="468" cy="282" r="33"/>
         <circle class="nub" id="rnub" cx="468" cy="282" r="12"/>
 
         <!-- cruceta -->
         <g>
-          <rect class="key" data-b="Up"    x="280" y="238" width="26" height="30" rx="6"/>
-          <rect class="key" data-b="Down"  x="280" y="296" width="26" height="30" rx="6"/>
-          <rect class="key" data-b="Left"  x="250" y="268" width="30" height="28" rx="6"/>
-          <rect class="key" data-b="Right" x="306" y="268" width="30" height="28" rx="6"/>
+          <rect class="key" data-b="UP"    x="280" y="238" width="26" height="30" rx="6"/>
+          <rect class="key" data-b="DOWN"  x="280" y="296" width="26" height="30" rx="6"/>
+          <rect class="key" data-b="LEFT"  x="250" y="268" width="30" height="28" rx="6"/>
+          <rect class="key" data-b="RIGHT" x="306" y="268" width="30" height="28" rx="6"/>
           <rect x="280" y="268" width="26" height="28" fill="#1c2033"/>
         </g>
 
-        <!-- botones frontales (el texto cambia a disposición Xbox al activar Cloak) -->
-        <circle class="key face" data-b="X" cx="538" cy="148" r="23" id="fx"/><text class="lbl" id="lx" x="538" y="148">X</text>
-        <circle class="key face" data-b="Y" cx="498" cy="188" r="23" id="fy"/><text class="lbl" id="ly" x="498" y="188">Y</text>
-        <circle class="key face" data-b="A" cx="578" cy="188" r="23" id="fa"/><text class="lbl" id="la" x="578" y="188">A</text>
-        <circle class="key face" data-b="B" cx="538" cy="228" r="23" id="fb"/><text class="lbl" id="lb" x="538" y="228">B</text>
+        <!-- botones frontales: posición fija, el texto cambia con la familia -->
+        <circle class="key face" data-b="N" cx="538" cy="148" r="23"/><text class="lbl" data-l="N" x="538" y="148">X</text>
+        <circle class="key face" data-b="W" cx="498" cy="188" r="23"/><text class="lbl" data-l="W" x="498" y="188">Y</text>
+        <circle class="key face" data-b="E" cx="578" cy="188" r="23"/><text class="lbl" data-l="E" x="578" y="188">A</text>
+        <circle class="key face" data-b="S" cx="538" cy="228" r="23"/><text class="lbl" data-l="S" x="538" y="228">B</text>
 
         <!-- centrales -->
-        <rect class="key" data-b="-"    x="330" y="152" width="34" height="13" rx="6.5"/>
-        <rect class="key" data-b="+"    x="396" y="152" width="34" height="13" rx="6.5"/>
-        <rect class="key" data-b="Cap"  x="338" y="206" width="22" height="22" rx="6"/>
-        <circle class="key" data-b="Home" cx="414" cy="217" r="13"/>
+        <rect class="key" data-b="BACK"  x="330" y="152" width="34" height="13" rx="6.5"/>
+        <rect class="key" data-b="START" x="396" y="152" width="34" height="13" rx="6.5"/>
+        <rect class="key" data-b="MISC"  x="338" y="206" width="22" height="22" rx="6"/>
+        <circle class="key" data-b="GUIDE" cx="414" cy="217" r="13"/>
       </g>
 
       <g class="ghosttxt">
-        <text x="380" y="262" text-anchor="middle" fill="#e9ecf8" font-size="26" font-weight="600" font-family="Segoe UI Variable Display, Segoe UI, sans-serif">Conecta tu mando por USB</text>
-        <text x="380" y="294" text-anchor="middle" fill="#8a90a8" font-size="15" font-family="Segoe UI, sans-serif">Nintendo Switch Pro Controller · más mandos próximamente</text>
+        <text x="380" y="262" text-anchor="middle" fill="#e9ecf8" font-size="26" font-weight="600" font-family="Inter, Segoe UI, sans-serif">Conecta tu mando por USB</text>
+        <text x="380" y="294" text-anchor="middle" fill="#8a90a8" font-size="15" font-family="Inter, Segoe UI, sans-serif">Switch Pro · DualShock 4 · DualSense</text>
       </g>
     </svg>
-    <div class="maplegend"><span>Disposición Xbox por posición</span><span class="arr">·</span><span class="pr"><b style="color:var(--xa)">B</b><span class="arr">→</span><b style="color:var(--xa)">A</b></span><span class="pr"><b style="color:var(--xb)">A</b><span class="arr">→</span><b style="color:var(--xb)">B</b></span><span class="pr"><b style="color:var(--xx)">Y</b><span class="arr">→</span><b style="color:var(--xx)">X</b></span><span class="pr"><b style="color:var(--xy)">X</b><span class="arr">→</span><b style="color:var(--xy)">Y</b></span></div>
+    <div class="maplegend" id="legend"></div>
   </div>
 </div>
 
 <div class="flow">
-  <div class="node" id="n-pad"><div class="ic"><svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.4l-.9 3.2a2.5 2.5 0 0 1-4.2.9L14.5 15h-5l-2.2 2.5a2.5 2.5 0 0 1-4.2-.9l-.9-3.2A5 5 0 0 1 7 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.5" r=".6"/><circle cx="17.5" cy="12" r=".6"/></svg></div><div class="t">Pro Controller</div><div class="s" id="s-pad">Sin mando</div></div>
+  <div class="node" id="n-pad"><div class="ic"><svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.4l-.9 3.2a2.5 2.5 0 0 1-4.2.9L14.5 15h-5l-2.2 2.5a2.5 2.5 0 0 1-4.2-.9l-.9-3.2A5 5 0 0 1 7 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.5" r=".6"/><circle cx="17.5" cy="12" r=".6"/></svg></div><div class="t" id="t-pad">Tu mando</div><div class="s" id="s-pad">Sin mando</div></div>
   <div class="link" id="l1"></div>
   <div class="node v" id="n-cloak"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3 19.5 6v5.5c0 4.4-3 8.1-7.5 9.5-4.5-1.4-7.5-5.1-7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></div><div class="t">Cloak</div><div class="s" id="s-cloak">Visible</div></div>
   <div class="link" id="l2"></div>
-  <div class="node" id="n-x360"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/></svg></div><div class="t">Xbox 360 virtual</div><div class="s" id="s-x360">Inactivo</div></div>
+  <div class="node" id="n-x360"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/></svg></div><div class="t" id="t-out">Mando virtual</div><div class="s" id="s-x360">Inactivo</div></div>
   <div class="link" id="l3"></div>
   <div class="node" id="n-game"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><div class="t">Tus juegos</div><div class="s" id="s-game">Un solo mando</div></div>
 </div>
 
 <div class="actions">
+  <div class="outrow">
+    <span>Los juegos verán un</span>
+    <div class="seg" id="outseg"><button data-o="xbox360">Xbox 360</button><button data-o="ds4">DualShock 4</button></div>
+  </div>
   <button id="go" aria-pressed="false" disabled>
     <svg viewBox="0 0 24 24"><path d="M12 3 19.5 6v5.5c0 4.4-3 8.1-7.5 9.5-4.5-1.4-7.5-5.1-7.5-9.5V6z"/></svg>
     <span id="go-t">Activar Cloak</span>
@@ -242,8 +251,9 @@
   const { invoke } = T.core;
   const $ = (id) => document.getElementById(id);
   const keys = [...document.querySelectorAll('[data-b]')];
+  const labels = [...document.querySelectorAll('[data-l]')];
   const go = $('go');
-  let mode = 'nopad', want = false;
+  let mode = 'nopad', famShown = '', legendKey = '', devKey = '', outSel = '';
 
   // ventana sin marco
   const win = T.window.getCurrentWindow();
@@ -251,36 +261,78 @@
   $('w-max').onclick = () => win.toggleMaximize();
   $('w-x').onclick = () => win.close();
 
-  // etiquetas: Nintendo -> Xbox (disposición posicional)
-  const FACE = {
-    nin: { x: ['X', ''], y: ['Y', ''], a: ['A', ''], b: ['B', ''] },
-    xbox: { x: ['Y', 'var(--xy)'], y: ['X', 'var(--xx)'], a: ['B', 'var(--xb)'], b: ['A', 'var(--xa)'] },
+  // Nombres de botón por familia y colores de las caras.
+  const FAM = {
+    nintendo:    { S: 'B', E: 'A', W: 'Y', N: 'X', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR' },
+    xbox:        { S: 'A', E: 'B', W: 'X', N: 'Y', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT' },
+    playstation: { S: '✕', E: '○', W: '□', N: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2' },
   };
-  function faceLabels(isXbox) {
-    const set = isXbox ? FACE.xbox : FACE.nin;
-    for (const k of ['x', 'y', 'a', 'b']) {
-      const [txt, col] = set[k];
-      const l = $('l' + k); l.textContent = txt; l.style.fill = col || '';
-      $('f' + k).style.color = col || ''; // para el brillo (currentColor)
-      $('f' + k).style.setProperty('--fc', col || '');
+  const COL = {
+    nintendo: {},
+    xbox: { S: '#3fd35f', E: '#ff5252', W: '#4a90ff', N: '#ffcf3d' },
+    playstation: { S: '#6ea8ff', E: '#ff6b7a', W: '#f08bd9', N: '#4fe3a8' },
+  };
+  const FACES = ['S', 'E', 'W', 'N'];
+
+  function applyFamily(fam) {
+    if (fam === famShown) return;
+    famShown = fam;
+    for (const l of labels) {
+      const b = l.dataset.l;
+      l.textContent = FAM[fam][b];
+      l.style.fill = COL[fam][b] || '';
     }
+  }
+
+  function renderLegend(inFam, outFam) {
+    const key = inFam + '>' + outFam;
+    if (key === legendKey) return;
+    legendKey = key;
+    if (inFam === outFam) { $('legend').innerHTML = '<span>Misma disposición de botones: sin traducción</span>'; return; }
+    const pr = FACES.map(f => {
+      const c = COL[outFam][f] || 'var(--ink)';
+      return `<span class="pr"><b>${FAM[inFam][f]}</b><span class="arr">→</span><b style="color:${c}">${FAM[outFam][f]}</b></span>`;
+    }).join('');
+    $('legend').innerHTML = '<span>Por posición</span>' + pr;
   }
 
   function pill(id, ok) { $(id).className = 'pill ' + (ok ? 'ok' : 'bad'); }
   function setNode(id, on, sub, text) { $(id).classList.toggle('on', on); if (sub) $(sub).textContent = text; }
 
+  function renderDevices(s) {
+    const key = JSON.stringify(s.devices.map(d => d.id)) + (s.input ? s.input.id : '');
+    if (key !== devKey) {
+      devKey = key;
+      const sel = $('devsel');
+      sel.innerHTML = '';
+      if (!s.devices.length) { const o = document.createElement('option'); o.textContent = 'Sin mando'; sel.appendChild(o); sel.disabled = true; }
+      else {
+        sel.disabled = s.devices.length < 2;
+        for (const d of s.devices) { const o = document.createElement('option'); o.value = d.id; o.textContent = d.name; if (s.input && s.input.id === d.id) o.selected = true; sel.appendChild(o); }
+      }
+    }
+    $('p-dev').className = 'pill' + (s.pad_connected ? ' ok' : '');
+    $('expbadge').hidden = !(s.input && !s.input.verified);
+  }
+
   function render(s) {
+    const inFam = s.input ? s.input.family : 'nintendo';
+    const outFam = s.output.family;
     const next = !s.pad_connected ? 'nopad' : s.hidden ? 'cloak' : 'idle';
     if (next !== mode) {
       if (next === 'cloak') { document.body.classList.remove('shimmer'); void document.body.offsetWidth; document.body.classList.add('shimmer'); }
-      mode = next; document.body.dataset.mode = mode; faceLabels(mode === 'cloak');
+      mode = next; document.body.dataset.mode = mode;
     }
+    // en reposo se ve el mando físico; con Cloak activo, lo que ven los juegos
+    const showFam = mode === 'cloak' ? outFam : inFam;
+    applyFamily(showFam);
+    renderLegend(inFam, outFam);
+
     const pressed = new Set(s.pressed);
     for (const k of keys) {
-      const on = pressed.has(k.dataset.b);
+      const b = k.dataset.b, on = pressed.has(b);
       k.classList.toggle('on', on);
-      if (k.classList.contains('face') && mode === 'cloak') { k.style.fill = on ? (k.style.color || '') : ''; }
-      else if (k.classList.contains('face')) k.style.fill = '';
+      if (k.classList.contains('face')) { const col = COL[showFam][b] || ''; k.style.color = col; k.style.fill = on && col ? col : ''; }
     }
     $('lw').classList.toggle('on', pressed.has('L3')); $('rw').classList.toggle('on', pressed.has('R3'));
     const mv = (cap, nub, base, v) => {
@@ -290,14 +342,19 @@
     };
     mv($('lcap'), $('lnub'), [222, 186], s.left); mv($('rcap'), $('rnub'), [468, 282], s.right);
 
+    renderDevices(s);
     pill('p-hh', s.hidhide_ok); pill('p-vg', s.vigem_ok);
     $('p-hz').className = 'pill' + (s.pad_connected ? ' ok' : ''); $('hz').textContent = s.pad_connected ? Math.round(s.hz) + ' Hz' : '— Hz';
 
+    $('t-pad').textContent = s.input ? s.input.name : 'Tu mando';
+    $('t-out').textContent = s.output.name + ' virtual';
     setNode('n-pad', s.pad_connected, 's-pad', s.pad_connected ? 'Conectado' : 'Sin mando');
     setNode('n-cloak', s.hidden, 's-cloak', s.hidden ? 'Oculto' : 'Visible');
-    setNode('n-x360', s.virtual_connected, 's-x360', s.virtual_connected ? 'XInput ' + ((s.xinput_slot ?? 0) + 1) : 'Inactivo');
+    setNode('n-x360', s.virtual_connected, 's-x360', s.virtual_connected ? (s.xinput_slot != null ? 'XInput ' + (s.xinput_slot + 1) : 'Conectado') : 'Inactivo');
     setNode('n-game', s.virtual_connected, 's-game', s.virtual_connected ? 'Ven 1 mando' : 'Ven el físico');
     $('l1').classList.toggle('on', s.pad_connected); $('l2').classList.toggle('on', s.virtual_connected); $('l3').classList.toggle('on', s.virtual_connected);
+
+    if (outSel !== s.output.id) { outSel = s.output.id; for (const b of document.querySelectorAll('#outseg button')) b.classList.toggle('sel', b.dataset.o === outSel); }
 
     const ready = s.pad_connected && s.hidhide_ok && s.vigem_ok;
     go.disabled = !ready && !s.enabled;
@@ -306,17 +363,19 @@
     const note = $('note');
     if (!s.hidhide_ok || !s.vigem_ok) { note.textContent = 'Faltan drivers: instala ' + [!s.hidhide_ok && 'HidHide', !s.vigem_ok && 'ViGEmBus'].filter(Boolean).join(' y ') + ' para continuar.'; note.className = 'note warn'; }
     else if (!s.pad_connected) { note.textContent = 'Conecta el mando con un cable USB que transmita datos.'; note.className = 'note'; }
-    else { note.textContent = s.message || (s.hidden ? 'Los juegos ven un único mando de Xbox 360.' : 'Listo. Activa Cloak para ocultar el mando físico.'); note.className = 'note'; }
+    else if (s.input && !s.input.verified && !s.hidden) { note.textContent = s.input.name + ': soporte experimental, aún sin probar con un mando real.'; note.className = 'note warn'; }
+    else { note.textContent = s.message || (s.hidden ? 'Los juegos ven un único mando virtual.' : 'Listo. Activa Cloak para ocultar el mando físico.'); note.className = 'note'; }
   }
 
-  go.onclick = () => { want = !(go.getAttribute('aria-pressed') === 'true'); invoke('set_enabled', { on: want }); };
+  go.onclick = () => invoke('set_enabled', { on: !(go.getAttribute('aria-pressed') === 'true') });
+  for (const b of document.querySelectorAll('#outseg button')) b.onclick = () => invoke('set_output', { id: b.dataset.o });
+  $('devsel').onchange = (e) => invoke('select_device', { id: e.target.value });
   window.__render = render; // para capturas y demos
 
   async function tick() {
     try { render(await invoke('get_status')); } catch (e) { $('note').textContent = 'Error: ' + e; }
     setTimeout(tick, 33);
   }
-  faceLabels(false);
   if (!location.search.includes('demo')) tick();
 </script>
 </body>
