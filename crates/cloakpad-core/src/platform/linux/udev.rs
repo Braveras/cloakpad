@@ -3,7 +3,7 @@
 //! de error de E/S, así que se prueban sin tocar `/dev`.
 use std::io::ErrorKind;
 
-/// Contenido de `packaging/linux/99-cloakpad.rules` (la misma regla que se documenta en docs/PLATAFORMAS.md).
+/// Contenido de `packaging/linux/99-cloakpad.rules` (la misma regla que se documenta en docs/PLATFORMS.md).
 pub const UDEV_RULES: &str = include_str!("../../../../../packaging/linux/99-cloakpad.rules");
 
 pub const RULES_HOWTO: &str = "Instala la regla udev de Cloakpad: sudo cp packaging/linux/99-cloakpad.rules /etc/udev/rules.d/ \

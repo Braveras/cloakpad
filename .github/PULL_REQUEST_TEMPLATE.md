@@ -1,18 +1,18 @@
-## Qué cambia y por qué
+## What changes and why
 
-<!-- Describe el cambio en pocas líneas. -->
+<!-- Describe the change in a few lines. -->
 
-## Cómo se ha probado
+## How it was tested
 
 - [ ] `cargo test --workspace`
-- [ ] `cargo clippy --workspace` sin avisos nuevos
-- [ ] Probado a mano en Windows (indica con qué mando, o «sin hardware»)
+- [ ] `cargo clippy --workspace` with no new warnings
+- [ ] Tested by hand on Windows (say with which controller, or "no hardware")
 
-## Lista de comprobación
+## Checklist
 
-- [ ] Si toco texto de la UI: añadidas las claves a **los 8** idiomas (`ui/i18n`) y `I18N.selfTest()` da `ok`
-- [ ] Si cambio un mensaje de Rust: actualizada su clave `m.*`/`d.*` en todos los idiomas
-- [ ] Si añado un mando: está marcado como experimental hasta probarlo con hardware real
-- [ ] No añade telemetría ni peticiones de red
-- [ ] Documentación actualizada si procede
-- [ ] Si añado o cambio un perfil de `profiles/`: `cargo test -p cloakpad-core library` pasa, `verified: true` solo si lo he probado de verdad (y `notes` dice qué y con qué mando), `match` en minúsculas y comprobado en el Administrador de tareas
+- [ ] If I touch UI text: keys added to **all 8** languages (`ui/i18n`) and `I18N.selfTest()` returns `ok`
+- [ ] If I change a Rust message: its `m.*`/`d.*` key updated in every language
+- [ ] If I add a controller: it is marked experimental until tested with real hardware
+- [ ] No telemetry or network requests added
+- [ ] Documentation updated where relevant
+- [ ] If I add or change a profile in `profiles/`: `cargo test -p cloakpad-core library` passes, `verified: true` only if I really tested it (and `notes` says what and with which controller), `match` is lowercase and checked in Task Manager

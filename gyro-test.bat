@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-echo Asistente de prueba del giroscopio - Cloakpad
+echo Gyroscope test wizard - Cloakpad
 echo.
 if exist "target\release\cloakpad-cli.exe" (
   "target\release\cloakpad-cli.exe" gyro-test %*
@@ -12,5 +12,5 @@ if exist "target\release\cloakpad-cli.exe" (
   cargo run -q -p cloakpad-cli -- gyro-test %*
 )
 echo.
-echo Los resultados quedan en la carpeta logs\ (envia el .txt y el .csv mas recientes si algo falla).
+echo Results are saved in the logs\ folder (send the most recent .txt and .csv if something fails).
 pause

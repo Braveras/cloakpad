@@ -6,7 +6,7 @@
 //! * Restauración: soltar el agarre. No hay estado persistente que restaurar: si Cloakpad muere
 //!   (incluso con `kill -9`), el kernel cierra sus descriptores y libera el agarre solo. Es una ventaja
 //!   frente a HidHide, cuya configuración queda modificada tras un cierre brusco.
-//! * LÍMITES (documentados en docs/PLATAFORMAS.md): el agarre no quita el dispositivo de la lista ni
+//! * LÍMITES (documentados en docs/PLATFORMS.md): el agarre no quita el dispositivo de la lista ni
 //!   bloquea `/dev/hidraw*`; programas que lean el mando por hidraw (SDL con HIDAPI, Steam Input)
 //!   pueden seguir viéndolo.
 use super::abi::EVIOCGRAB;

@@ -1,8 +1,8 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-echo Prueba corta del giroscopio: solo el giro sobre la mesa (2 movimientos, 1 minuto) - Cloakpad
-echo Cierra Cloakpad antes de empezar.
+echo Short gyroscope test: only the on-the-table turn (2 movements, 1 minute) - Cloakpad
+echo Close Cloakpad before starting.
 echo.
 if exist "target\release\cloakpad-cli.exe" (
   "target\release\cloakpad-cli.exe" gyro-test --pasos 2 %*
@@ -12,5 +12,5 @@ if exist "target\release\cloakpad-cli.exe" (
   cargo run -q -p cloakpad-cli -- gyro-test --pasos 2 %*
 )
 echo.
-echo Los resultados quedan en la carpeta logs\ (envia el .txt y el .csv mas recientes).
+echo Results are saved in the logs\ folder (send the most recent .txt and .csv).
 pause

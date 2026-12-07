@@ -1,7 +1,7 @@
 name: Release
 
-# Al empujar una etiqueta vX.Y.Z: compila, empaqueta (NSIS + zip portable), calcula SHA-256, firma con SignPath
-# SOLO si existe el secreto SIGNPATH_API_TOKEN, y publica la release. Pasos y cuentas: docs/RELEASE.md.
+# On pushing a vX.Y.Z tag: build, package (NSIS + portable zip), compute SHA-256, sign with SignPath
+# ONLY if the SIGNPATH_API_TOKEN secret exists, and publish the release. Steps and accounts: docs/RELEASE.md.
 on:
   push:
     tags: ['v*']
@@ -13,16 +13,16 @@ jobs:
   release:
     runs-on: windows-latest
     env:
-      # Vacío si no hay secreto; los pasos de firma se saltan solos (no se puede usar `secrets` directamente en `if`).
+      # Empty if there is no secret; the signing steps skip themselves (`secrets` cannot be used directly in `if`).
       SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: La etiqueta coincide con la versión
+      - name: The tag matches the version
         shell: pwsh
         run: |
           $v = (Get-Content crates/cloakpad-app/tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "La etiqueta $env:GITHUB_REF_NAME no coincide con la versión $v de tauri.conf.json" }
+          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match version $v in tauri.conf.json" }
           "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - uses: dtolnay/rust-toolchain@stable
@@ -31,32 +31,32 @@ jobs:
         with:
           node-version: 20
 
-      - name: Pruebas
+      - name: Tests
         run: |
           cargo test --workspace
           node tools/check-i18n.js
 
-      - name: Compilar CLI
+      - name: Build CLI
         run: cargo build --release -p cloakpad-cli
 
-      - name: Instalar tauri-cli
+      - name: Install tauri-cli
         run: cargo install tauri-cli --version "^2" --locked
 
-      - name: Instalador NSIS (cargo tauri build)
+      - name: NSIS installer (cargo tauri build)
         working-directory: crates/cloakpad-app
         run: cargo tauri build
 
-      - name: Reunir artefactos
+      - name: Collect artifacts
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist, stage | Out-Null
           Copy-Item "target/release/bundle/nsis/Cloakpad_${env:VERSION}_x64-setup.exe" dist/
-          # Zip portable (Scoop y quien no quiera instalador): app + CLI + licencias
+          # Portable zip (Scoop and anyone who does not want an installer): app + CLI + licenses
           Copy-Item target/release/cloakpad-app.exe, target/release/cloakpad-cli.exe, LICENSE-MIT, LICENSE-APACHE stage/
           Compress-Archive -Path stage/* -DestinationPath "dist/Cloakpad-portable-x64-${env:VERSION}.zip"
 
-      # ── Firma opcional con SignPath (solo si hay secreto) ──
-      - name: Subir sin firmar (SignPath)
+      # ── Optional signing with SignPath (only if the secret exists) ──
+      - name: Upload unsigned (SignPath)
         if: ${{ env.SIGNPATH_API_TOKEN != '' }}
         id: unsigned
         uses: actions/upload-artifact@v4
@@ -64,7 +64,7 @@ jobs:
           name: installer-unsigned
           path: dist/Cloakpad_${{ env.VERSION }}_x64-setup.exe
 
-      - name: Firmar con SignPath
+      - name: Sign with SignPath
         if: ${{ env.SIGNPATH_API_TOKEN != '' }}
         uses: signpath/github-action-submit-signing-request@v1
         with:
@@ -76,18 +76,18 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: signed
 
-      - name: Usar el instalador firmado
+      - name: Use the signed installer
         if: ${{ env.SIGNPATH_API_TOKEN != '' }}
         shell: pwsh
         run: |
           $f = Get-ChildItem signed -Filter '*.exe' | Select-Object -First 1
-          if (-not $f) { throw 'SignPath no devolvió ningún .exe' }
+          if (-not $f) { throw 'SignPath did not return any .exe' }
           Copy-Item $f.FullName "dist/Cloakpad_${env:VERSION}_x64-setup.exe" -Force
           $sig = Get-AuthenticodeSignature "dist/Cloakpad_${env:VERSION}_x64-setup.exe"
-          Write-Host "Firma: $($sig.Status) — $($sig.SignerCertificate.Subject)"
-          if ($sig.Status -ne 'Valid') { throw 'El instalador firmado no tiene una firma válida' }
+          Write-Host "Signature: $($sig.Status) — $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne 'Valid') { throw 'The signed installer does not have a valid signature' }
 
-      - name: SHA256SUMS y manifiestos winget/Scoop
+      - name: SHA256SUMS and winget/Scoop manifests
         shell: pwsh
         run: |
           $lines = @(Get-ChildItem dist -File | Where-Object Name -ne 'SHA256SUMS.txt' | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name })
@@ -95,7 +95,7 @@ jobs:
           Get-Content dist/SHA256SUMS.txt
           ./tools/render-manifests.ps1 -Version $env:VERSION -Dist dist -Out manifests
 
-      - name: Publicar la release
+      - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:
           files: |
@@ -105,7 +105,7 @@ jobs:
           generate_release_notes: true
           prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
 
-      - name: Manifiestos listos para winget y Scoop (artefacto del workflow)
+      - name: Manifests ready for winget and Scoop (workflow artifact)
         uses: actions/upload-artifact@v4
         with:
           name: manifests

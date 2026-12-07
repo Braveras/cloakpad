@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   windows:
-    name: Tests y compilación (Windows)
+    name: Tests and build (Windows)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,11 +22,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: cargo test
         run: cargo test --workspace
-      - name: cargo build (CLI y app)
+      - name: cargo build (CLI and app)
         run: cargo build --release -p cloakpad-cli -p cloakpad-app
 
   i18n:
-    name: Comprobación de i18n
+    name: i18n check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -249,7 +249,7 @@ pub fn parse_standard(r: &[u8]) -> Option<State> {
 //   acelerómetro (3×i16), «coeficiente de sensibilidad» del acelerómetro (3×i16), origen del giro (3×i16) y
 //   coeficiente del giro (3×i16).
 //
-// Conversión usada, contrastada con el mando real de este proyecto (ver docs/FUNCIONES.md):
+// Conversión usada, contrastada con el mando real de este proyecto (ver docs/FEATURES.md):
 // * Acelerómetro:  g = raw · 4 / coef   (coef = 16384 → 1/4096 g/LSB). El «origen» NO se resta: con este mando,
 //   restarlo daba |a| = 0,89 g en reposo (error del 11 %) y sin restarlo 1,02 g.
 // * Giroscopio:  °/s = (raw − origen) · 936 / (coef − origen). El mando entrega coef = 15335 y
@@ -334,7 +334,7 @@ pub fn parse_spi_reply(r: &[u8], addr: u32, len: u8) -> Option<Vec<u8>> {
 }
 
 /// Cambio de ejes de sensor a ejes canónicos del mando (`pad::Motion`: x derecha, y delante, z arriba).
-/// Determinado con el mando real y el acelerómetro (prueba del 2026-12-07, logs de `probar-giroscopio`): plano
+/// Determinado con el mando real y el acelerómetro (prueba del 2026-12-07, logs de `gyro-test.bat`): plano
 /// la gravedad cae en +z; de pie sobre el morro, en +x del sensor; de canto con el lado derecho arriba, en
 /// −y del sensor. Por tanto morro = x del sensor, derecha = −y del sensor, arriba = z. El giroscopio comparte
 /// marco con el acelerómetro (verificado: la gravedad medida gira como predice el giro integrado), así que

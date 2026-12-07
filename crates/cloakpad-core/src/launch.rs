@@ -49,7 +49,7 @@ mod tests {
             assert!(!url_allowed(bad), "{bad}");
             assert!(open_url(bad).is_err());
         }
-        assert!(url_allowed("https://github.com/Braveras/cloakpad/issues/new?template=informe_app.yml&title=Hola"));
-        assert!(!url_allowed("https://github.com/Braveras/cloakpad/issues/new?template=informe_app.yml&title=Hola mundo"));
+        assert!(url_allowed("https://github.com/Braveras/cloakpad/issues/new?template=app_report.yml&title=Hola"));
+        assert!(!url_allowed("https://github.com/Braveras/cloakpad/issues/new?template=app_report.yml&title=Hola mundo"));
     }
 }

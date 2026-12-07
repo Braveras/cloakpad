@@ -86,7 +86,7 @@ pub fn detection_summary(d: &DeviceLine) -> String {
     )
 }
 
-/// Informe de compatibilidad de un mando: texto de vista previa y campos para la plantilla `mando_nuevo.yml`.
+/// Informe de compatibilidad de un mando: texto de vista previa y campos para la plantilla `new_controller.yml`.
 pub struct Compat {
     pub preview: String,
     pub title: String,
@@ -97,12 +97,12 @@ pub struct Compat {
 pub fn compat(d: &DeviceLine, out_name: &str, version: &str, os: &str, red: &Redactor) -> Compat {
     let vidpid = format!("{:04X}:{:04X}", d.vid, d.pid);
     // valores EXACTOS de las opciones del desplegable de la plantilla
-    let conexion = match d.bus.as_str() { "usb" => Some("Cable USB directo"), "bluetooth" => Some("Bluetooth"), _ => None };
+    let conexion = match d.bus.as_str() { "usb" => Some("Direct USB cable"), "bluetooth" => Some("Bluetooth"), _ => None };
     let detect = detection_summary(d);
     let ver = format!("Cloakpad {version} · {os}");
     let mut preview = String::new();
     let _ = writeln!(preview, "=== Informe de compatibilidad de mando ===");
-    let _ = writeln!(preview, "(Generado en tu equipo y NO enviado a ningún sitio. Se usará para rellenar la plantilla «Mando nuevo / probado» de GitHub.)
+    let _ = writeln!(preview, "(Generado en tu equipo y NO enviado a ningún sitio. Se usará para rellenar la plantilla «New / tested controller» de GitHub.)
 ");
     let _ = writeln!(preview, "Modelo del mando: {}
 VID:PID: {vidpid}
@@ -113,16 +113,16 @@ Qué detecta Cloakpad: {detect}", d.name, conexion.unwrap_or("desconocida (indí
     let _ = writeln!(preview, "
 En GitHub tendrás que completar: qué funciona y qué no, la captura del Monitor en vivo y la del diagnóstico.");
     let mut fields: Vec<(&'static str, String)> = vec![
-        ("modelo", d.name.clone()),
+        ("model", d.name.clone()),
         ("vidpid", vidpid),
         ("version", ver),
-        ("salida", out_name.to_string()),
-        ("funciona", format!("Lo que detecta Cloakpad: {detect}
+        ("output", out_name.to_string()),
+        ("works", format!("Lo que detecta Cloakpad: {detect}
 
 Funciona: …
 No funciona o está mal: …")),
     ];
-    if let Some(c) = conexion { fields.push(("conexion", c.to_string())); }
+    if let Some(c) = conexion { fields.push(("connection", c.to_string())); }
     Compat { preview: red.apply(&preview), title: red.apply(&format!("[Mando] {}", d.name)), fields: fields.into_iter().map(|(k, v)| (k, red.apply(&v))).collect() }
 }
 
@@ -288,17 +288,17 @@ mod tests {
         let f: Vec<(&str, &str)> = c.fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
         let get = |k: &str| f.iter().find(|(n, _)| *n == k).map(|(_, v)| *v);
         assert_eq!(get("vidpid"), Some("054C:0CE6"));
-        assert_eq!(get("conexion"), Some("Cable USB directo")); // texto exacto de la opción de mando_nuevo.yml
-        assert_eq!(get("salida"), Some("Xbox 360"));
-        assert_eq!(get("modelo"), Some("DualSense"));
-        assert!(get("version").unwrap().contains("Windows 11 Pro") && get("funciona").unwrap().contains("DualSense"));
-        assert!(c.preview.contains("054C:0CE6") && c.preview.contains("Cable USB directo"));
-        let url = crate::issue::new_issue_url("mando_nuevo.yml", &c.title, &f).unwrap();
-        assert!(crate::issue::is_allowed(&url) && url.contains("vidpid=054C%3A0CE6") && url.contains("conexion=Cable%20USB%20directo"), "{url}");
+        assert_eq!(get("connection"), Some("Direct USB cable")); // texto exacto de la opción de new_controller.yml
+        assert_eq!(get("output"), Some("Xbox 360"));
+        assert_eq!(get("model"), Some("DualSense"));
+        assert!(get("version").unwrap().contains("Windows 11 Pro") && get("works").unwrap().contains("DualSense"));
+        assert!(c.preview.contains("054C:0CE6") && c.preview.contains("Direct USB cable"));
+        let url = crate::issue::new_issue_url("new_controller.yml", &c.title, &f).unwrap();
+        assert!(crate::issue::is_allowed(&url) && url.contains("vidpid=054C%3A0CE6") && url.contains("connection=Direct%20USB%20cable"), "{url}");
         let mut bt = dev(); bt.bus = "bluetooth".into();
-        assert_eq!(compat(&bt, "DualShock 4", "0.1.0", "W", &Redactor::default()).fields.iter().find(|(k, _)| *k == "conexion").map(|x| x.1.as_str()), Some("Bluetooth"));
+        assert_eq!(compat(&bt, "DualShock 4", "0.1.0", "W", &Redactor::default()).fields.iter().find(|(k, _)| *k == "connection").map(|x| x.1.as_str()), Some("Bluetooth"));
         let mut unk = dev(); unk.bus = "unknown".into();
-        assert!(!compat(&unk, "Xbox 360", "0.1.0", "W", &Redactor::default()).fields.iter().any(|(k, _)| *k == "conexion"));
+        assert!(!compat(&unk, "Xbox 360", "0.1.0", "W", &Redactor::default()).fields.iter().any(|(k, _)| *k == "connection"));
     }
 
     #[test]

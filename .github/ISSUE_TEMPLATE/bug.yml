@@ -1,19 +1,19 @@
-name: Error / bug
-description: Algo no funciona como debería. / Something is broken.
+name: Bug report
+description: Something is not working as it should.
 title: "[Bug] "
 labels: ["bug"]
 body:
   - type: textarea
-    id: que
+    id: what
     attributes:
-      label: Qué ocurre
-      description: Qué esperabas y qué pasó en realidad. Si tu mando físico quedó oculto, dilo (¿funcionó «Restaurar»?).
+      label: What happens
+      description: What you expected and what actually happened. If your physical controller ended up hidden, say so (did "Restore" work?).
     validations:
       required: true
   - type: textarea
-    id: pasos
+    id: steps
     attributes:
-      label: Pasos para reproducirlo
+      label: Steps to reproduce
       placeholder: |
         1. …
         2. …
@@ -22,24 +22,24 @@ body:
   - type: input
     id: version
     attributes:
-      label: Versión de Cloakpad
+      label: Cloakpad version
       placeholder: "0.1.0"
     validations:
       required: true
   - type: input
-    id: windows
+    id: os
     attributes:
-      label: Versión de Windows
+      label: Windows version
       placeholder: "Windows 11 23H2"
     validations:
       required: true
   - type: input
-    id: mando
+    id: controller
     attributes:
-      label: Mando y salida virtual
+      label: Controller and virtual output
       placeholder: "Switch Pro (057E:2009) → Xbox 360"
   - type: textarea
-    id: diag
+    id: diagnostics
     attributes:
-      label: Diagnóstico
-      description: Resultado de Ajustes → Experto → Ejecutar diagnóstico (captura o texto). Mensajes de error, capturas…
+      label: Diagnostics
+      description: Result of Settings → Expert → Run diagnostics (screenshot or text). Error messages, screenshots…

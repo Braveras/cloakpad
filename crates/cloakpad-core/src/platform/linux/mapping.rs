@@ -39,7 +39,7 @@
 //! | `lt` / `rt`                | `ABS_RX` / `ABS_RY`           | 0..255 (L2 / R2 analógicos)             |
 //!
 //! NOTA: la tabla del DualShock 4 está escrita a partir del driver `hid-sony` y NO se ha contrastado
-//! con un dispositivo real (ver docs/PLATAFORMAS.md).
+//! con un dispositivo real (ver docs/PLATFORMS.md).
 use super::abi::*;
 use crate::output::OutputKind;
 use crate::pad::{btn, PadState};

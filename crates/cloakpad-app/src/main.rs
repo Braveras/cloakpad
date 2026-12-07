@@ -563,7 +563,7 @@ fn main() {
         return;
     };
 
-    // Registro local (sin red) e informe de cierre inesperado: ver docs/FEEDBACK-Y-PRIVACIDAD.md.
+    // Registro local (sin red) e informe de cierre inesperado: ver docs/FEEDBACK-AND-PRIVACY.md.
     applog::init();
     applog::install_panic_hook(env!("CARGO_PKG_VERSION"));
     applog::begin_session(env!("CARGO_PKG_VERSION"));

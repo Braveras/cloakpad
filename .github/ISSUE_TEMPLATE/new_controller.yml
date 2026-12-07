@@ -1,0 +1,85 @@
+name: New / tested controller
+description: Tell us how a controller works (or does not). It helps move it from "experimental" to "verified".
+title: "[Controller] "
+labels: ["controller"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. The more real data, the better.
+        The **VID:PID** is in Device Manager → your controller → Properties → Details → *Hardware Ids*
+        (for example `VID_057E&PID_2009` is 057E:2009), or in Cloakpad's Live monitor (Settings → Expert).
+  - type: input
+    id: model
+    attributes:
+      label: Controller model
+      placeholder: "E.g. white DualSense, 8BitDo Pro 2 in Switch mode…"
+    validations:
+      required: true
+  - type: input
+    id: vidpid
+    attributes:
+      label: VID:PID
+      placeholder: "E.g. 054C:0CE6"
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How you connect it
+      options:
+        - Direct USB cable
+        - USB cable through a hub
+        - Wireless receiver / dongle
+        - Bluetooth
+        - Other (explain below)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Cloakpad and Windows version
+      placeholder: "Cloakpad 0.1.0 · Windows 11 23H2"
+    validations:
+      required: true
+  - type: dropdown
+    id: output
+    attributes:
+      label: Virtual output used
+      options:
+        - Xbox 360
+        - DualShock 4
+        - I tried both
+    validations:
+      required: true
+  - type: textarea
+    id: works
+    attributes:
+      label: What works and what does not
+      description: Sticks, triggers, D-pad, each button, battery, calibration, duplicate visible controller…
+      placeholder: |
+        Works: …
+        Does not work or is wrong: …
+    validations:
+      required: true
+  - type: textarea
+    id: monitor
+    attributes:
+      label: Live monitor screenshot
+      description: Settings → Expert → Live monitor, with a button and a stick pressed. Drag the image here.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics screenshot and/or exported configuration
+      description: Settings → Expert → Run diagnostics (screenshot of the list). Optional: "Export" under Share configuration and paste the text (it contains no personal data).
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmations
+      options:
+        - label: I tested on Windows with HidHide and ViGEmBus installed.
+          required: true
