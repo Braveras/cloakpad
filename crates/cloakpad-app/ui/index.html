@@ -255,6 +255,10 @@
   .stickcol h4 { margin: 0 0 6px; font-size: 13px; }
   canvas.sv { width: 100%; max-width: 210px; aspect-ratio: 1; display: block; border-radius: 12px; background: rgba(0,0,0,.25); border: 1px solid var(--line); }
   .readout { font: 500 11.5px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); margin: 6px 0 4px; min-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gyh { margin: 18px 0 2px; font-size: 11.5px; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .range[hidden], .shiftbar[hidden] { display: none; }
+  .tabpane[data-pane=gyro] .range { grid-template-columns: 1fr 86px; }
+  .shiftbar.wide select.sel { max-width: 78%; min-width: 0; text-overflow: ellipsis; }
   .legend2 { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--dim); margin: 6px 0 2px; }
   .legend2 i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
   .drift { padding: 10px 12px; margin-top: 12px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line); font-size: 12.5px; }
@@ -594,16 +598,52 @@
         <div id="gy-box">
           <div class="shiftbar"><label for="gy-axes" data-i18n="gy.axes">Cómo sostienes el mando</label><select class="sel" id="gy-axes"></select></div>
           <p class="hint" id="gy-axes-d" data-i18n="gy.axes.d" style="margin-top:2px"></p>
-          <p class="hint" id="gy-axes-d" data-i18n="gy.axes.d" style="margin-top:2px"></p>
-          <div class="range"><label for="gy-sens" data-i18n="gy.sens">Sensibilidad</label><input type="range" id="gy-sens" min="1" max="100" step="1"><output id="gy-sens-o">1,0</output></div>
+
+          <h4 class="gyh" data-i18n="gy2.h.sens">Sensibilidad</h4>
+          <div class="shiftbar wide"><label for="gy-units" data-i18n="gy2.units">Unidades de sensibilidad</label><select class="sel" id="gy-units"></select></div>
+          <p class="hint" id="gy-units-d" style="margin-top:2px"></p>
+          <div class="range" id="gy-turn-r"><label for="gy-turn" data-i18n="gy2.turn">Giro de muñeca para una vuelta completa del juego</label><input type="range" id="gy-turn" min="20" max="720" step="5"><output id="gy-turn-o">180°</output></div>
+          <div class="range" id="gy-real-r"><label for="gy-real" data-i18n="gy2.real">Calibración real (1,0 = 1:1)</label><input type="range" id="gy-real" min="1" max="100" step="1"><output id="gy-real-o">1,0</output></div>
+          <div class="range" id="gy-sens-r"><label for="gy-sens" id="gy-sens-l" data-i18n="gy.sens">Sensibilidad</label><input type="range" id="gy-sens" min="1" max="100" step="1"><output id="gy-sens-o">1,0</output></div>
+          <div class="range" id="gy-sdps-r"><label for="gy-sdps" data-i18n="gy2.sdps">Velocidad de giro del juego con el stick al tope</label><input type="range" id="gy-sdps" min="20" max="1000" step="10"><output id="gy-sdps-o">180 °/s</output></div>
+          <div class="range" id="gy-px-r"><label for="gy-px" data-i18n="gy2.px">Píxeles de ratón para una vuelta completa del juego</label><input type="range" id="gy-px" min="500" max="40000" step="100"><output id="gy-px-o">8000 px</output></div>
+          <p class="hint" id="gy-game-d" style="margin-top:2px"></p>
+
+          <h4 class="gyh" data-i18n="gy2.h.filter">Filtros y respuesta</h4>
           <div class="range"><label for="gy-dz" data-i18n="gy.dz">Umbral antijitter (ignora temblores)</label><input type="range" id="gy-dz" min="0" max="40" step="1"><output id="gy-dz-o">2 °/s</output></div>
+          <div class="range"><label for="gy-win" data-i18n="gy2.win">Suavizado por ventana corta</label><input type="range" id="gy-win" min="0" max="100" step="1"><output id="gy-win-o">0 ms</output></div>
+          <div class="range" id="gy-winthr-r"><label for="gy-winthr" data-i18n="gy2.winthr">El suavizado desaparece por encima de (0 = nunca)</label><input type="range" id="gy-winthr" min="0" max="300" step="5"><output id="gy-winthr-o">30 °/s</output></div>
           <div class="range"><label for="gy-smooth" data-i18n="gy.smooth">Suavizado</label><input type="range" id="gy-smooth" min="0" max="100" step="1"><output id="gy-smooth-o">0%</output></div>
+          <div class="range"><label for="gy-accel" data-i18n="gy2.accel">Aceleración por velocidad (ganancia extra)</label><input type="range" id="gy-accel" min="0" max="40" step="1"><output id="gy-accel-o">0</output></div>
+          <div class="range" id="gy-accelspd-r"><label for="gy-accelspd" data-i18n="gy2.accelspd">Velocidad de muñeca con la aceleración máxima</label><input type="range" id="gy-accelspd" min="20" max="600" step="10"><output id="gy-accelspd-o">150 °/s</output></div>
           <div class="range"><label for="gy-limit" data-i18n="gy.limit">Tope (máximo que suma al stick)</label><input type="range" id="gy-limit" min="10" max="100" step="1"><output id="gy-limit-o">100%</output></div>
           <label class="row"><span data-i18n="gy.invx">Invertir horizontal</span><input type="checkbox" class="sw" id="gy-invx"></label>
           <label class="row"><span data-i18n="gy.invy">Invertir vertical</span><input type="checkbox" class="sw" id="gy-invy"></label>
-          <div class="shiftbar"><label for="gy-btn" data-i18n="gy.btn">Botón de activación</label><select class="sel" id="gy-btn"></select></div>
-          <div class="shiftbar" id="gy-gate-box"><label for="gy-gate" data-i18n="gy.gate">Cómo actúa el botón</label><select class="sel" id="gy-gate"></select></div>
+          <canvas id="gy-curve" class="gv" width="640" height="220" role="img" data-i18n-aria="gy2.curve"></canvas>
+          <p class="hint" data-i18n="gy2.curve.hint" style="margin-top:6px">Velocidad de la vista según la velocidad de tu muñeca.</p>
+
+          <h4 class="gyh" data-i18n="gy2.h.act">Activación y ratchet</h4>
+          <div class="shiftbar wide"><label for="gy-act" data-i18n="gy2.act">Cuándo actúa el giroscopio</label><select class="sel" id="gy-act"></select></div>
+          <div class="shiftbar" id="gy-btn-box"><label for="gy-btn" data-i18n="gy.btn">Botón de activación</label><select class="sel" id="gy-btn"></select></div>
+          <div class="shiftbar"><label for="gy-rat" data-i18n="gy2.rat">Botón de ratchet (pausa el giro)</label><select class="sel" id="gy-rat"></select></div>
+          <p class="hint" data-i18n="gy2.rat.d" style="margin-top:2px">Mientras lo mantienes, el giro se pausa para recolocar la mano.</p>
+
+          <h4 class="gyh" data-i18n="gy2.h.flick">Flick stick</h4>
+          <label class="row"><span data-i18n="gy2.flick">Activar flick stick</span><input type="checkbox" class="sw" id="gy-flick"></label>
+          <div id="gy-flick-box">
+            <p class="hint" data-i18n="gy2.flick.d" style="margin-top:2px">Empuja el stick derecho más allá del umbral y la vista gira de golpe hacia esa dirección.</p>
+            <div class="range"><label for="gy-fthr" data-i18n="gy2.fthr">Umbral del stick</label><input type="range" id="gy-fthr" min="50" max="100" step="1"><output id="gy-fthr-o">90%</output></div>
+            <div class="range"><label for="gy-ftime" data-i18n="gy2.ftime">Duración del giro</label><input type="range" id="gy-ftime" min="20" max="500" step="10"><output id="gy-ftime-o">100 ms</output></div>
+            <div class="range"><label for="gy-fsmooth" data-i18n="gy2.fsmooth">Suavizado del barrido</label><input type="range" id="gy-fsmooth" min="0" max="300" step="10"><output id="gy-fsmooth-o">0 ms</output></div>
+            <p class="hint" id="gy-flick-note" style="margin-top:2px"></p>
+          </div>
         </div>
+      </section>
+      <section>
+        <h3 data-i18n="gy2.live">Salida resultante en vivo</h3>
+        <p data-i18n="gy2.live.hint" class="hint">Lo que el giroscopio y el flick stick están enviando ahora.</p>
+        <canvas id="gy-out" class="gv" width="640" height="250" role="img" data-i18n-aria="gy2.live"></canvas>
+        <div class="chips" id="gy-chips"></div>
       </section>
       <section>
         <h3 data-i18n="gy.live">Visor en vivo</h3>
@@ -742,6 +782,7 @@
 <script src="i18n/ja.js"></script>
 <script src="i18n/zh-Hans.js"></script>
 <script src="i18n/install.js"></script>
+<script src="i18n/gyro2.js"></script><!-- giroscopio avanzado: textos gy2.* en 8 idiomas -->
 <script src="feedback.js"></script>
 <script>
   const T = window.__TAURI__;
@@ -811,7 +852,9 @@
   const DT = { swap_ab: false, swap_xy: false, swap_sticks: false, swap_triggers_bumpers: false, deadzone_left: 0, deadzone_right: 0,
     outer_left: 0, outer_right: 0, curve_left: 'linear', curve_right: 'linear', invert_lx: false, invert_ly: false, invert_rx: false, invert_ry: false, remap: {},
     shift_button: null, shift_remap: {}, turbo_buttons: [], turbo_hz: 10, turbo_mode: 'hold',
-    gyro: { mode: 'off', axes: 'turn', sensitivity: 1, deadzone: 2, smoothing: 0, invert_x: false, invert_y: false, limit: 100, button: null, gate: 'hold' } };
+    gyro: { mode: 'off', axes: 'turn', sensitivity: 1, deadzone: 2, smoothing: 0, invert_x: false, invert_y: false, limit: 100, button: null, gate: 'hold',
+      units: 'turn', turn_deg: 180, real_world: 1, stick_turn_dps: 180, mouse_px_360: 8000, ratchet_button: null, smooth_window_ms: 0, smooth_threshold: 30,
+      accel: 0, accel_speed: 150, flick: false, flick_threshold: 90, flick_time_ms: 100, flick_smooth_ms: 0 } };
   const DEF_SETTINGS = { output: 'xbox360', auto_enable_on_launch: false, keep_in_tray_when_active: true, auto_center: true, rumble_enabled: true, rumble_strength: 100, tuning: DT, profiles: [] };
 
   function tuningOf(st) {
@@ -1147,11 +1190,26 @@
   // ── giroscopio ──
   const GY_MODES = [['off', 'gy.mode.off'], ['stick', 'gy.mode.stick'], ['mouse', 'gy.mode.mouse']];
   const GY_AXES = [['turn', 'gy.axes.turn'], ['tilt', 'gy.axes.tilt']];
-  const GY_GATES = [['hold', 'gy.gate.hold'], ['disable', 'gy.gate.disable']];
+  const GY_UNITS = [['turn', 'gy2.units.turn'], ['real', 'gy2.units.real'], ['legacy', 'gy2.units.legacy']];
+  const GY_ACTS = [['always', 'gy2.act.always'], ['hold', 'gy2.act.hold'], ['disable', 'gy2.act.disable']];
   const gyEdit = (fn) => { edit((t) => { t.gyro = Object.assign({}, DT.gyro, t.gyro); fn(t.gyro); }); if (local) syncGyro(local); }; // repinta ya: syncTuning no toca los controles mientras se edita
+  const gyClamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  // Factores de conversión de unidades: los mismos que gyro::scale en Rust (grados de vista por grado de muñeca,
+  // °/s de vista con el stick al tope y píxeles de ratón por grado de vista).
+  function gyScale(g) {
+    if (g.units === 'legacy') return { ratio: g.sensitivity, sdps: 100, ppd: 4 };
+    const sdps = g.stick_turn_dps, ppd = g.mouse_px_360 / 360;
+    return g.units === 'real' ? { ratio: g.real_world * g.sensitivity, sdps, ppd } : { ratio: 360 / g.turn_deg, sdps, ppd };
+  }
+  // Velocidad de la vista (°/s) para una velocidad de muñeca x (°/s): zona muerta radial, aceleración y relación de unidades.
+  function gyCurveY(g, x) {
+    const sp = x <= g.deadzone ? 0 : x - g.deadzone;
+    const u = Math.min(1, sp / Math.max(1, g.accel_speed));
+    return sp * gyScale(g).ratio * (g.accel > 0 ? 1 + g.accel * u * u * (3 - 2 * u) : 1);
+  }
   let gyKey = '';
   function buildGyro() {
-    for (const [id, list] of [['gy-mode', GY_MODES], ['gy-axes', GY_AXES], ['gy-gate', GY_GATES]]) {
+    for (const [id, list] of [['gy-mode', GY_MODES], ['gy-axes', GY_AXES], ['gy-units', GY_UNITS], ['gy-act', GY_ACTS]]) {
       const el = $(id); el.textContent = '';
       for (const [v, k] of list) el.append(h('option', { value: v }, t(k)));
     }
@@ -1161,41 +1219,101 @@
   I18N.onChange(buildGyro);
   $('gy-mode').onchange = (e) => gyEdit((g) => { g.mode = e.target.value; });
   $('gy-axes').onchange = (e) => gyEdit((g) => { g.axes = e.target.value; });
-  $('gy-gate').onchange = (e) => gyEdit((g) => { g.gate = e.target.value; });
+  // Al cambiar de unidades se convierte conservando la sensación (de las antiguas, exacto; hacia las antiguas, aproximado).
+  $('gy-units').onchange = (e) => gyEdit((g) => {
+    const from = g.units, to = e.target.value;
+    if (from === to) return;
+    const sc = gyScale(g);
+    if (from === 'legacy') { g.stick_turn_dps = 100; g.mouse_px_360 = 1440; }
+    if (to === 'turn') g.turn_deg = gyClamp(Math.round(360 / sc.ratio), 20, 1440);
+    else if (to === 'real') { g.real_world = 1; g.sensitivity = gyClamp(Math.round(sc.ratio * 10) / 10, 0.1, 10); }
+    else g.sensitivity = gyClamp(Math.round((g.mode === 'mouse' ? sc.ratio * sc.ppd / 4 : sc.ratio * 100 / sc.sdps) * 10) / 10, 0.1, 10);
+    g.units = to;
+  });
+  // Cuándo actúa: siempre (sin botón) | solo mientras se mantiene el botón | desactivado mientras se mantiene.
+  $('gy-act').onchange = (e) => gyEdit((g) => {
+    const v = e.target.value;
+    if (v === 'always') { g.button = null; return; }
+    g.gate = v;
+    if (!g.button) g.button = 'LT';
+  });
   $('gy-btn').onchange = (e) => gyEdit((g) => { g.button = e.target.value || null; });
-  $('gy-sens').oninput = (e) => { const v = parseInt(e.target.value, 10) / 10; $('gy-sens-o').textContent = I18N.num(v, 1); gyEdit((g) => { g.sensitivity = v; }); };
-  $('gy-dz').oninput = (e) => { const v = parseInt(e.target.value, 10) / 2; $('gy-dz-o').textContent = t('gy.dps', { n: I18N.num(v, 1) }); gyEdit((g) => { g.deadzone = v; }); };
-  $('gy-smooth').oninput = (e) => { $('gy-smooth-o').textContent = e.target.value + '%'; gyEdit((g) => { g.smoothing = parseInt(e.target.value, 10); }); };
-  $('gy-limit').oninput = (e) => { $('gy-limit-o').textContent = e.target.value + '%'; gyEdit((g) => { g.limit = parseInt(e.target.value, 10); }); };
+  $('gy-rat').onchange = (e) => gyEdit((g) => { g.ratchet_button = e.target.value || null; });
+  const gyRange = (id, out, fmt, set) => { $(id).oninput = (e) => { const v = parseFloat(e.target.value); $(out).textContent = fmt(v); gyEdit((g) => { set(g, v); }); }; };
+  const gyDeg = (v) => t('gy2.deg', { n: I18N.num(v, 0) });
+  const gyMs = (v) => t('gy2.ms', { n: I18N.num(v, 0) });
+  const gyDps = (v) => t('gy.dps', { n: I18N.num(v, 1) });
+  gyRange('gy-turn', 'gy-turn-o', gyDeg, (g, v) => { g.turn_deg = v; });
+  gyRange('gy-real', 'gy-real-o', (v) => I18N.num(v / 10, 1), (g, v) => { g.real_world = v / 10; });
+  gyRange('gy-sens', 'gy-sens-o', (v) => I18N.num(v / 10, 1), (g, v) => { g.sensitivity = v / 10; });
+  gyRange('gy-sdps', 'gy-sdps-o', (v) => t('gy.dps', { n: I18N.num(v, 0) }), (g, v) => { g.stick_turn_dps = v; });
+  gyRange('gy-px', 'gy-px-o', (v) => t('gy2.px.val', { n: I18N.num(v, 0) }), (g, v) => { g.mouse_px_360 = v; });
+  gyRange('gy-dz', 'gy-dz-o', (v) => gyDps(v / 2), (g, v) => { g.deadzone = v / 2; });
+  gyRange('gy-win', 'gy-win-o', gyMs, (g, v) => { g.smooth_window_ms = v; });
+  gyRange('gy-winthr', 'gy-winthr-o', (v) => (v ? t('gy.dps', { n: I18N.num(v, 0) }) : t('gy2.never')), (g, v) => { g.smooth_threshold = v; });
+  gyRange('gy-smooth', 'gy-smooth-o', (v) => v + '%', (g, v) => { g.smoothing = v; });
+  gyRange('gy-accel', 'gy-accel-o', (v) => (v ? '+' + I18N.num(v / 10, 1) : t('gy2.off')), (g, v) => { g.accel = v / 10; });
+  gyRange('gy-accelspd', 'gy-accelspd-o', (v) => t('gy.dps', { n: I18N.num(v, 0) }), (g, v) => { g.accel_speed = v; });
+  gyRange('gy-limit', 'gy-limit-o', (v) => v + '%', (g, v) => { g.limit = v; });
+  gyRange('gy-fthr', 'gy-fthr-o', (v) => v + '%', (g, v) => { g.flick_threshold = v; });
+  gyRange('gy-ftime', 'gy-ftime-o', gyMs, (g, v) => { g.flick_time_ms = v; });
+  gyRange('gy-fsmooth', 'gy-fsmooth-o', gyMs, (g, v) => { g.flick_smooth_ms = v; });
   $('gy-invx').onchange = (e) => gyEdit((g) => { g.invert_x = e.target.checked; });
   $('gy-invy').onchange = (e) => gyEdit((g) => { g.invert_y = e.target.checked; });
+  $('gy-flick').onchange = (e) => gyEdit((g) => { g.flick = e.target.checked; });
   $('gy-cal').onclick = () => { call('calibrate_gyro'); };
+  const gyChipState = h('span', { class: 'chip' }, ''), gyChipFlick = h('span', { class: 'chip' }, '');
+  $('gy-chips').append(gyChipState, gyChipFlick);
   function syncGyro(tu) {
     const g = Object.assign({}, DT.gyro, tu.gyro || {});
     const inFam = last && last.input ? last.input.family : 'nintendo';
     const key = inFam + I18N.lang;
     if (key !== gyKey) {
       gyKey = key;
-      const sel = $('gy-btn'); sel.textContent = '';
-      sel.append(h('option', { value: '' }, I18N.t('gy.btn.none')));
-      for (const b of ORDER) sel.append(h('option', { value: b }, fullname(inFam, b)));
+      for (const [id, none] of [['gy-btn', false], ['gy-rat', true]]) {
+        const sel = $(id); sel.textContent = '';
+        if (none) sel.append(h('option', { value: '' }, I18N.t('gy2.rat.none')));
+        for (const b of ORDER) sel.append(h('option', { value: b }, fullname(inFam, b)));
+      }
     }
     const setSel = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
-    setSel('gy-mode', g.mode); setSel('gy-axes', g.axes); setSel('gy-gate', g.gate); setSel('gy-btn', g.button || '');
+    setSel('gy-mode', g.mode); setSel('gy-axes', g.axes); setSel('gy-units', g.units); setSel('gy-act', g.button ? g.gate : 'always');
+    setSel('gy-btn', g.button || 'LT'); setSel('gy-rat', g.ratchet_button || '');
     const mouseOk = !last || last.mouse_supported !== false;
     $('gy-mode').querySelector('option[value=mouse]').disabled = !mouseOk;
     const desc = g.mode === 'mouse' && !mouseOk ? I18N.t('gy.mouse.na') : I18N.t('gy.mode.' + g.mode + '.d');
     $('gy-mode-d').textContent = desc;
     $('gy-box').hidden = g.mode === 'off';
-    $('gy-gate-box').hidden = !g.button;
     const sl = (id, v, o, f) => { const el = $(id); if (document.activeElement !== el) el.value = v; $(o).textContent = f(parseFloat(el.value)); };
+    sl('gy-turn', Math.round(g.turn_deg), 'gy-turn-o', gyDeg);
+    sl('gy-real', Math.round(g.real_world * 10), 'gy-real-o', (v) => I18N.num(v / 10, 1));
     sl('gy-sens', Math.round(g.sensitivity * 10), 'gy-sens-o', (v) => I18N.num(v / 10, 1));
-    sl('gy-dz', Math.round(g.deadzone * 2), 'gy-dz-o', (v) => I18N.t('gy.dps', { n: I18N.num(v / 2, 1) }));
+    sl('gy-sdps', Math.round(g.stick_turn_dps), 'gy-sdps-o', (v) => I18N.t('gy.dps', { n: I18N.num(v, 0) }));
+    sl('gy-px', Math.round(g.mouse_px_360), 'gy-px-o', (v) => I18N.t('gy2.px.val', { n: I18N.num(v, 0) }));
+    sl('gy-dz', Math.round(g.deadzone * 2), 'gy-dz-o', (v) => gyDps(v / 2));
+    sl('gy-win', g.smooth_window_ms, 'gy-win-o', gyMs);
+    sl('gy-winthr', Math.round(g.smooth_threshold), 'gy-winthr-o', (v) => (v ? I18N.t('gy.dps', { n: I18N.num(v, 0) }) : I18N.t('gy2.never')));
     sl('gy-smooth', g.smoothing, 'gy-smooth-o', (v) => v + '%');
+    sl('gy-accel', Math.round(g.accel * 10), 'gy-accel-o', (v) => (v ? '+' + I18N.num(v / 10, 1) : I18N.t('gy2.off')));
+    sl('gy-accelspd', Math.round(g.accel_speed), 'gy-accelspd-o', (v) => I18N.t('gy.dps', { n: I18N.num(v, 0) }));
     sl('gy-limit', g.limit, 'gy-limit-o', (v) => v + '%');
-    setChecked('gy-invx', g.invert_x); setChecked('gy-invy', g.invert_y);
+    sl('gy-fthr', g.flick_threshold, 'gy-fthr-o', (v) => v + '%');
+    sl('gy-ftime', g.flick_time_ms, 'gy-ftime-o', gyMs);
+    sl('gy-fsmooth', g.flick_smooth_ms, 'gy-fsmooth-o', gyMs);
+    setChecked('gy-invx', g.invert_x); setChecked('gy-invy', g.invert_y); setChecked('gy-flick', g.flick);
+    // qué controles tienen sentido con estas unidades, esta salida y estos valores
+    const legacy = g.units === 'legacy', stick = g.mode === 'stick', mouse = g.mode === 'mouse';
+    $('gy-units-d').textContent = I18N.t('gy2.units.' + g.units + '.d');
+    $('gy-turn-r').hidden = g.units !== 'turn'; $('gy-real-r').hidden = g.units !== 'real'; $('gy-sens-r').hidden = g.units === 'turn';
+    $('gy-sens-l').textContent = I18N.t(g.units === 'real' ? 'gy2.sens.mult' : 'gy.sens');
+    $('gy-sdps-r').hidden = legacy || !stick; $('gy-px-r').hidden = legacy || !mouse;
+    $('gy-game-d').textContent = legacy ? '' : I18N.t(mouse ? 'gy2.game.mouse' : 'gy2.game.stick');
+    $('gy-winthr-r').hidden = !g.smooth_window_ms; $('gy-accelspd-r').hidden = !g.accel;
+    $('gy-btn-box').hidden = !g.button;
+    $('gy-flick-box').hidden = !g.flick;
+    $('gy-flick-note').textContent = I18N.t(mouse ? 'gy2.flick.note.mouse' : 'gy2.flick.note.stick');
     // el tope solo tiene sentido al sumar al stick; la sensibilidad del ratón se nota igual
-    $('gy-limit').closest('.range').hidden = g.mode !== 'stick';
+    $('gy-limit').closest('.range').hidden = !stick;
   }
   // Ángulo acumulado: integra la velocidad de giro que llega con cada consulta (aproximado; sirve para comprobar la escala).
   const gyAng = { v: [0, 0, 0], t: 0 };
@@ -1232,6 +1350,74 @@
     drawBars(g, W, 148, t('gy.accel') + '  ±1,5', ac, 1.5, 'g', '#4de1c8');
     $('gy-ro').textContent = t('gy.mag', { a: I18N.num(Math.hypot(ac[0], ac[1], ac[2]), 3), r: I18N.num(Math.hypot(gy[0], gy[1], gy[2]), 1) });
     $('gy-ang').textContent = t('gy.angle', { x: I18N.num(gyAng.v[0], 1), y: I18N.num(gyAng.v[1], 1), z: I18N.num(gyAng.v[2], 1) });
+    drawGyroOut(s); drawGyroCurve(s);
+  }
+  // Curva de respuesta: velocidad de la vista (°/s) según la velocidad de la muñeca (°/s), con zona muerta, aceleración,
+  // relación de unidades y (en salida a stick) el tope del stick. El punto es el movimiento actual.
+  function drawGyroCurve(s) {
+    const c = $('gy-curve'), g = c.getContext('2d'), W = c.width, H = c.height;
+    const tu = local || tuningOf(s.settings || DEF_SETTINGS), gt = Object.assign({}, DT.gyro, tu.gyro || {});
+    g.clearRect(0, 0, W, H);
+    const L = 62, R = 14, T = 26, B = 30, X = 300, stick = gt.mode === 'stick';
+    const cap = stick ? gyScale(gt).sdps * gt.limit / 100 : Infinity;
+    const yEnd = gyCurveY(gt, X);
+    const nice = (v) => { const p = Math.pow(10, Math.floor(Math.log10(Math.max(v, 1)))); for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= v) return m * p; return 10 * p; };
+    const ymax = nice(stick ? Math.min(yEnd, cap * 1.3) : yEnd), px = (x) => L + x / X * (W - L - R), py = (y) => H - B - Math.min(1.04, y / ymax) * (H - T - B);
+    g.font = '600 12px ui-monospace, Consolas, monospace'; g.fillStyle = 'rgba(255,255,255,.45)'; g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) { const y = ymax * i / 4; g.beginPath(); g.moveTo(L, py(y)); g.lineTo(W - R, py(y)); g.stroke(); g.textAlign = 'right'; g.fillText(I18N.num(y, y < 10 ? 1 : 0), L - 6, py(y) + 4); }
+    for (let x = 0; x <= X; x += 100) { g.textAlign = 'center'; g.fillText(String(x), px(x), H - B + 15); }
+    g.textAlign = 'right'; g.fillText(t('gy2.curve.x'), W - R, H - 4); g.textAlign = 'left'; g.fillText(t('gy2.curve.y'), L, 14);
+    if (stick && cap < ymax * 1.04) { g.strokeStyle = 'rgba(255,198,92,.7)'; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(L, py(cap)); g.lineTo(W - R, py(cap)); g.stroke(); g.setLineDash([]); }
+    g.strokeStyle = '#8b7bff'; g.lineWidth = 2.5; g.beginPath();
+    for (let i = 0; i <= 120; i++) { const x = X * i / 120, y = Math.min(gyCurveY(gt, x), stick ? cap : Infinity); i ? g.lineTo(px(x), py(y)) : g.moveTo(px(x), py(y)); }
+    g.stroke();
+    const gy = s.gyro || [0, 0, 0];
+    const sp = gt.axes === 'tilt' ? Math.hypot(gy[1], gy[0]) : Math.hypot(gy[2], gy[0]);
+    if (sp > 0.2) { const x = Math.min(X, sp), y = Math.min(gyCurveY(gt, x), stick ? cap : Infinity); g.fillStyle = '#4de1c8'; g.beginPath(); g.arc(px(x), py(y), 5, 0, 6.2832); g.fill(); }
+  }
+
+  // Salida resultante en vivo: stick (aporte del giro + flick), ratón (px/s) y flick stick (stick físico y ángulo detectado).
+  function drawGyroOut(s) {
+    const c = $('gy-out'), g = c.getContext('2d'), W = c.width, H = c.height;
+    const tu = local || tuningOf(s.settings || DEF_SETTINGS), gt = Object.assign({}, DT.gyro, tu.gyro || {});
+    const o = s.gyro_out || { stick: [0, 0], mouse_rate: [0, 0] };
+    g.clearRect(0, 0, W, H);
+    const R = 74, cy = 118, cxs = [W * 0.17, W * 0.5, W * 0.83];
+    const title = (i, txt, on) => { g.fillStyle = on ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.3)'; g.font = '600 13px "Segoe UI", sans-serif'; g.textAlign = 'center'; g.fillText(txt, cxs[i], 22); };
+    const ring = (i, on) => {
+      g.strokeStyle = on ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.1)'; g.lineWidth = 2; g.beginPath(); g.arc(cxs[i], cy, R, 0, 6.2832); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 1; g.beginPath(); g.moveTo(cxs[i] - R, cy); g.lineTo(cxs[i] + R, cy); g.moveTo(cxs[i], cy - R); g.lineTo(cxs[i], cy + R); g.stroke();
+    };
+    const val = (i, txt) => { g.fillStyle = 'rgba(255,255,255,.65)'; g.font = '600 12.5px ui-monospace, Consolas, monospace'; g.textAlign = 'center'; g.fillText(txt, cxs[i], cy + R + 26); };
+    const stickOn = gt.mode === 'stick', mouseOn = gt.mode === 'mouse', flickOn = gt.mode !== 'off' && gt.flick;
+    // 1. stick resultante
+    title(0, t('gy2.out.stick'), stickOn); ring(0, stickOn);
+    const sx = o.stick[0], sy = o.stick[1];
+    g.strokeStyle = '#8b7bff'; g.lineWidth = 3; g.beginPath(); g.moveTo(cxs[0], cy); g.lineTo(cxs[0] + sx * R, cy - sy * R); g.stroke();
+    g.fillStyle = '#8b7bff'; g.beginPath(); g.arc(cxs[0] + sx * R, cy - sy * R, 7, 0, 6.2832); g.fill();
+    val(0, 'x ' + (sx * 100).toFixed(0) + '%  y ' + (sy * 100).toFixed(0) + '%');
+    // 2. ratón (flecha proporcional a la velocidad, con un tope visual de 2000 px/s)
+    title(1, t('gy2.out.mouse'), mouseOn); ring(1, mouseOn);
+    const mx = o.mouse_rate[0], my = o.mouse_rate[1], mag = Math.hypot(mx, my), k = mag > 0 ? Math.min(1, mag / 2000) / mag : 0;
+    g.strokeStyle = '#4de1c8'; g.lineWidth = 3; g.beginPath(); g.moveTo(cxs[1], cy); g.lineTo(cxs[1] + mx * k * R, cy + my * k * R); g.stroke();
+    g.fillStyle = '#4de1c8'; g.beginPath(); g.arc(cxs[1] + mx * k * R, cy + my * k * R, 7, 0, 6.2832); g.fill();
+    val(1, t('gy2.out.mouse.val', { x: I18N.num(mx, 0), y: I18N.num(my, 0) }));
+    // 3. flick stick: stick derecho físico (punto naranja) y dirección detectada (línea verde)
+    title(2, t('gy2.out.flick'), flickOn); ring(2, flickOn);
+    const thr = gt.flick_threshold / 100;
+    g.strokeStyle = 'rgba(255,198,92,.45)'; g.setLineDash([4, 4]); g.lineWidth = 1.5; g.beginPath(); g.arc(cxs[2], cy, R * thr, 0, 6.2832); g.stroke(); g.setLineDash([]);
+    const rr = s.raw_right || [0, 0];
+    if (o.flick_angle != null && flickOn) {
+      const a = o.flick_angle * Math.PI / 180;
+      g.strokeStyle = o.flick_down ? '#4de1c8' : 'rgba(77,225,200,.35)'; g.lineWidth = 3; g.beginPath(); g.moveTo(cxs[2], cy); g.lineTo(cxs[2] + Math.sin(a) * R, cy - Math.cos(a) * R); g.stroke();
+    }
+    g.fillStyle = '#ffc65c'; g.beginPath(); g.arc(cxs[2] + rr[0] * R, cy - rr[1] * R, 6, 0, 6.2832); g.fill();
+    val(2, flickOn && o.flick_angle != null ? t('gy2.out.angle', { a: I18N.num(o.flick_angle, 0) }) : t('gy2.out.noflick'));
+    // estado
+    const state = gt.mode === 'off' ? 'off' : (o.ratchet ? 'ratchet' : (!o.gate_open ? 'gate' : 'on'));
+    gyChipState.textContent = t('gy2.chip.' + state); gyChipState.className = 'chip' + (state === 'on' ? ' raw' : '') + (state === 'ratchet' || state === 'gate' ? ' fin' : '');
+    gyChipFlick.textContent = !flickOn ? t('gy2.chip.flick.off') : (o.flick_down ? t('gy2.chip.flick.down') : (o.flick_active ? t('gy2.chip.flick.turn') : t('gy2.chip.flick.idle')));
+    gyChipFlick.className = 'chip' + (flickOn && (o.flick_down || o.flick_active) ? ' raw' : '');
   }
 
   // ── vibración de vuelta al mando físico ──
