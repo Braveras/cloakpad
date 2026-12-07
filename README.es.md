@@ -51,7 +51,9 @@ DualShock 4 virtual** con tus ajustes aplicados. Usa un Switch Pro en juegos que
 ## Primeros pasos
 
 1. Descarga el instalador de la [última versión](https://github.com/Braveras/cloakpad/releases/latest)
-   (por usuario, sin permisos de administrador). *Hasta que haya versión publicada puedes [compilarlo](CONTRIBUTING.md).*
+   (por usuario, sin permisos de administrador), o usa Scoop:
+   `scoop bucket add braveras https://github.com/Braveras/scoop-bucket` y `scoop install cloakpad`
+   (winget llegará pronto: el paquete está en revisión). También puedes [compilarlo](CONTRIBUTING.md).
 2. Al abrirlo por primera vez, el asistente detecta [HidHide](https://github.com/nefarius/HidHide) y
    [ViGEmBus](https://github.com/nefarius/ViGEmBus) y ofrece **Instalar por mí** lo que falte.
 3. Conecta o empareja tu mando, elige lo que verán los juegos y pulsa **Activar**.

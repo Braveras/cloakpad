@@ -51,7 +51,9 @@ twice" problem, and get per-game profiles, gyro aiming, remapping and rumble, al
 ## Get started
 
 1. Download the installer from the [latest release](https://github.com/Braveras/cloakpad/releases/latest)
-   (per-user, no administrator rights). *Until a release is published you can [build from source](CONTRIBUTING.md).*
+   (per-user, no administrator rights), or use Scoop:
+   `scoop bucket add braveras https://github.com/Braveras/scoop-bucket` then `scoop install cloakpad`
+   (winget is coming: the package is under review). You can also [build from source](CONTRIBUTING.md).
 2. On first launch the wizard checks for [HidHide](https://github.com/nefarius/HidHide) and
    [ViGEmBus](https://github.com/nefarius/ViGEmBus) and offers **Install for me** for whatever is missing.
 3. Plug in or pair your controller, pick what games should see, press **Turn on**.
