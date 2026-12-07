@@ -10,7 +10,7 @@ Windows" opens *Game Controllers*, which must list the virtual controller. Some 
 launch: start them after turning Cloak on.
 
 **My real controller shows up nowhere, not even in Windows.** Settings → General → **Restore my controller now**.
-If Cloakpad will not open: `cloakpad-cli hh-restore` (command-line tool in this repository) or, by hand, untick your
+If Cloakpad will not open: `cloakpad-cli hh-restore` (the command-line tool, included in the portable zip and the Scoop package; not in the installer) or, by hand, untick your
 controller in the *Devices* tab of HidHide Configuration Client and turn off *Enable device hiding*.
 
 **Windows SmartScreen warns when running the installer.** Normal for installers without a signing certificate;

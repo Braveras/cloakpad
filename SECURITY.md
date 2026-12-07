@@ -1,8 +1,12 @@
 # Security
 
-Cloakpad is a Windows desktop application that **makes no network requests**, but it interacts with two drivers
-(HidHide and ViGEmBus) and modifies HidHide's list of hidden devices, so a bug could leave a controller hidden or
-allow that list to be abused.
+Cloakpad is a Windows desktop application that **makes no network requests except the opt-in "Install for me"
+download** (see [docs/PRIVACY.md](docs/PRIVACY.md)), but it interacts with two drivers (HidHide and ViGEmBus) and
+modifies HidHide's list of hidden devices, so a bug could leave a controller hidden or allow that list to be abused.
+
+Also in scope: the **local control pipe** (a Windows named pipe, **off by default**, restricted to the current user, used by
+`cloakpad-cli` and the MCP server; see [docs/automation.md](docs/automation.md)). It has no network listener, but a flaw
+that let another user, a remote client or a process without the right to do so drive Cloakpad through it is a vulnerability.
 
 ## Supported versions
 

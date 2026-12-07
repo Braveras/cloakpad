@@ -195,8 +195,9 @@ server's `instructions` ask the model to confirm with the user before turning Cl
 `docs/schema/` holds `settings.json`, `profile.json`, `library-entry.json` (generated from the Rust types with `schemars`,
 so they can not drift: a test compares them) and `control.json` (hand-written). `cloakpad-cli schema <name>` prints them.
 After changing a type, regenerate with `UPDATE_SCHEMAS=1 cargo test -p cloakpad-cli --test schemas`. The same tests
-validate every `profiles/*.json`, default settings and every protocol message against the schemas. (Per-field descriptions are
-omitted; see the doc comments in the Rust types.)
+validate every `profiles/*.json`, default settings and every protocol message against the schemas. (Per-field `description` annotations are
+deliberately stripped from the generated schemas to keep them compact; the field meanings are documented in this file and in
+the doc comments of the Rust types, which are in English.)
 
 ## 5. Testing without touching your controller
 

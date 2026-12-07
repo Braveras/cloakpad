@@ -5,7 +5,7 @@ installer**, and macOS is **neither supported nor distributed**.
 
 | System | Status | Distribution | Hiding the physical controller | Virtual controller |
 |---|---|---|---|---|
-| Windows 10/11 | Supported and tested (Switch Pro verified; every other controller experimental) | NSIS installer (see [RELEASE.md](RELEASE.md)) | HidHide (IOCTL) | ViGEmBus |
+| Windows 10/11 | Supported, verified on Windows 11 (Switch Pro verified; every other controller experimental) | NSIS installer (see [RELEASE.md](RELEASE.md)) | HidHide (IOCTL) | ViGEmBus |
 | Linux | **Experimental**: ported and checked with `cargo check`, **never run against the kernel or with real controllers** (see "What still needs verifying") | **No binaries**: source only, at your own risk | evdev `EVIOCGRAB` | uinput (`/dev/uinput`) |
 | macOS | **Not supported** (the code compiles, but everything returns a clear error) | **Not distributed** | — | — |
 

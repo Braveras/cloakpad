@@ -19,12 +19,12 @@ DualShock 4 virtual** con tus ajustes aplicados. Usa un Switch Pro en juegos que
 «veo mi mando duplicado» y ten perfiles por juego, apuntado con giroscopio, remapeo y vibración en un solo sitio.
 
 > **Estado: v0.1, pre-release.** Verificado con hardware real con un **mando Nintendo Switch Pro (USB y Bluetooth)** en
-> Windows 11. DualShock 4, DualSense y mandos HID genéricos están implementados pero son **experimentales**
-> (ver [mandos soportados](docs/CONTROLLERS.md)).
+> Plataforma: **Windows 10/11 (verificado en Windows 11)**. DualShock 4, DualSense y mandos HID genéricos están
+> implementados pero son **experimentales** (ver [mandos soportados](docs/CONTROLLERS.md)).
 
 ## Demo
 
-<p align="center"><img src="docs/media/cloakpad-demo.webp" width="90%" alt="Cloakpad demo: a controller is hidden and replaced by a virtual Xbox 360 or DualShock 4"></p>
+<p align="center"><img src="docs/media/cloakpad-demo.webp" width="90%" alt="Demo de Cloakpad: un mando se oculta y se sustituye por un Xbox 360 o un DualShock 4 virtual"></p>
 <p align="center"><sub>Recorrido de 20 segundos (animado). [Descarga el MP4](docs/media/cloakpad-trailer.mp4) para compartir.</sub></p>
 
 ## Cómo funciona
@@ -50,8 +50,8 @@ DualShock 4 virtual** con tus ajustes aplicados. Usa un Switch Pro en juegos que
 
 ## Primeros pasos
 
-1. Descarga el instalador de la [última versión](https://github.com/Braveras/cloakpad/releases/latest)
-   (por usuario, sin permisos de administrador), o usa Scoop:
+1. Descarga el instalador desde la [página de versiones](https://github.com/Braveras/cloakpad/releases) (Cloakpad aún es
+   una pre-release; por usuario, sin permisos de administrador), o usa Scoop:
    `scoop bucket add braveras https://github.com/Braveras/scoop-bucket` y `scoop install cloakpad`
    (winget llegará pronto: el paquete está en revisión). También puedes [compilarlo](CONTRIBUTING.md).
 2. Al abrirlo por primera vez, el asistente detecta [HidHide](https://github.com/nefarius/HidHide) y
@@ -59,17 +59,18 @@ DualShock 4 virtual** con tus ajustes aplicados. Usa un Switch Pro en juegos que
 3. Conecta o empareja tu mando, elige lo que verán los juegos y pulsa **Activar**.
 
 Más en [docs/INSTALL.md](docs/INSTALL.md) (requisitos, SmartScreen, nota sobre ViGEmBus archivado; en inglés).
+La herramienta de línea de comandos y el servidor MCP (`cloakpad-cli`) vienen en el zip portable y en el paquete de Scoop, no en el instalador.
 
 ## Lo principal
 
 - 🎮 Salida **Xbox 360 o DualShock 4 virtual**, con tu mando real oculto para el resto de programas.
 - 🧭 **Perfiles por juego** que se activan solos mientras el juego está abierto, más una **biblioteca de perfiles de la comunidad**.
-- 🎯 **Apuntado con giroscopio** (Switch Pro): sensibilidad real, ratchet, activar manteniendo un botón, flick stick, vista previa en vivo.
+- 🎯 **Apuntado con giroscopio** (Switch Pro): sensibilidad real, ratchet, activar manteniendo un botón, flick stick, vista previa en vivo. Las opciones avanzadas (flick stick, ratchet, aceleración, unidades) se han probado solo con entrada sintética, aún no en juegos reales.
 - 🔧 Zonas muertas y curvas, **remapeo** completo, **turbo**, **capas Shift**, intercambios rápidos, detector de drift.
 - 📳 **Vibración de vuelta** al mando, nivel de batería, USB y Bluetooth.
-- 🛟 **Restauración garantizada**: si algo falla, tu mando vuelve. Diagnóstico integrado para el problema del mando doble.
+- 🛟 **Restauración integrada**: se restaura al desactivar Cloak o al cerrar, automáticamente en el siguiente arranque tras un cierre inesperado, y siempre a un clic (*Restaurar mi mando ahora*). Diagnóstico integrado para el problema del mando doble.
 - 🌍 **8 idiomas**, 🔒 **sin telemetría ni cuentas**, código abierto (MIT o Apache-2.0).
-- 🤖 **Automatizable**: CLI con JSON, canal de control local y servidor MCP para agentes de IA ([docs/automation.md](docs/automation.md)).
+- 🤖 **Automatizable**: CLI con JSON, canal de control local y servidor MCP para agentes de IA ([docs/automation.md](docs/automation.md)); la CLI/MCP viene en el zip portable y en Scoop, no en el instalador.
 
 Todo el detalle: [docs/FEATURES.md](docs/FEATURES.md).
 
@@ -88,7 +89,8 @@ Tabla completa y diagnóstico: [docs/CONTROLLERS.md](docs/CONTROLLERS.md). **¿H
 
 Sin telemetría, sin cuentas, sin actualizaciones automáticas, y Cloakpad nunca envía nada por sí mismo. La única conexión de
 red que puede hacer es el botón opcional **Instalar por mí** (instaladores oficiales de HidHide/ViGEmBus desde GitHub, con la
-firma comprobada). Los registros se quedan en tu PC; los informes de problemas son manuales, con vista previa y los pegas tú.
+firma comprobada). Los registros se quedan en tu PC; los informes de problemas son manuales, con vista previa y los pegas tú. Si falta WebView2, el instalador (no la
+aplicación) descarga el bootstrapper de WebView2 de Microsoft.
 Detalles: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Ayuda y documentación

@@ -1,7 +1,8 @@
 # Feedback, logs and privacy
 
-**Cloakpad has no telemetry and makes no network requests.** Everything in this document happens on your computer; the
-only thing that can leave it is what you decide to copy and paste into a GitHub issue, after seeing all of it.
+**Cloakpad has no telemetry and makes no network requests except the opt-in "Install for me" download** (see
+[PRIVACY.md](PRIVACY.md)). Everything in this document happens on your computer; the only thing that can leave it is what
+you decide to copy and paste into a GitHub issue, after seeing all of it.
 
 ## What is logged and where
 
@@ -63,7 +64,8 @@ language the interface uses.)
 
 ## Why this is not telemetry
 
-* Cloakpad includes no network library or code. The interface can only open a closed list of addresses in the browser
+* Cloakpad includes no network library. The only network code is `install.rs`, which runs Windows' own `curl.exe` against a
+  closed list of addresses, and only when you press "Install for me" in the setup wizard. The interface can only open a closed list of addresses in the browser
   (`launch::ALLOWED_URLS` and `issue::is_allowed`): the two download pages for HidHide and ViGEmBus, and
   `github.com/Braveras/cloakpad/issues/new?template=…` with a template and fields from a fixed list, encoded values and
   bounded length. Any other address is rejected (there are tests).

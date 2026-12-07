@@ -44,7 +44,7 @@ pub fn device_json(d: &DeviceView) -> Value {
 }
 
 /// Stable machine-readable status (see `docs/automation.md`). `message` is free text meant for people
-/// (it is the same text the UI shows, currently in Spanish) and must not be parsed.
+/// (an English sentence, the same text the UI translates) and must not be parsed.
 pub fn status_json(s: &Snapshot, host: &str) -> Value {
     json!({
         "protocol": super::PROTOCOL_VERSION,

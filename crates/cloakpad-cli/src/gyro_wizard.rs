@@ -203,7 +203,7 @@ fn run_gesture(c: &mut Ctx, idx: usize, label: &str) -> Result<(), String> {
         println!("   GO! Move the controller ({}).", m.name);
         let Some(seg) = c.capture()? else {
             c.add(label, Verdict::Warn, format!("inconclusive: no movement was detected in {} s (the controller did not move or the gyro did not arrive).", n(c.o.wait, 0)));
-            c.todo("No movement was detected in some test: repeat it moving the controller decisively (more than 20 deg/s) and check that it is still connected over USB.".into());
+            c.todo("No movement was detected in some test: repeat it moving the controller decisively (more than 20 deg/s) and check that it is still connected (USB cable or Bluetooth).".into());
             if c.retry() { continue; }
             return Ok(());
         };
@@ -260,7 +260,7 @@ fn step_rest(c: &mut Ctx) -> Result<(), String> {
     let detail = if r.issues.is_empty() { format!("noise {} deg/s, |a| = {} g.", n(r.noise.iter().cloned().fold(0.0, f32::max), 3), n(r.accel_mag, 3)) } else { r.issues.join("; ") + "." };
     if r.verdict != Verdict::Pass {
         c.todo(match matches!(cal, GyroCalOutcome::NoData { .. }) {
-            true => "The controller delivers no IMU data: close Steam/other programs that use it, unplug and replug the USB cable and repeat.".into(),
+            true => "The controller delivers no IMU data: close Steam/other programs that use it, reconnect it (USB cable or Bluetooth) and repeat.".into(),
             false => "Repeat step 1 with the controller completely still on a firm surface (no vibrations).".into(),
         });
     }
@@ -470,7 +470,7 @@ fn run_inner(o: &Opts) -> i32 {
         c.lost = true;
         println!("\n   [FAIL] Communication with the controller was lost: {e}");
         c.rows.push(Row { name: "Connection during the test".into(), verdict: Verdict::Fail, detail: format!("read error: {e}") });
-        c.todo("The connection was cut: check the USB cable and repeat the test.".into());
+        c.todo("The connection was cut: check the connection (USB cable or Bluetooth) and repeat the test.".into());
     }
     if want(5) && !c.lost { step_output(&mut c); }
 

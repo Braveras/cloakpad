@@ -4,9 +4,9 @@
 |---|---|---|
 | Nintendo Switch Pro (USB) | **Verified** with real hardware | Automatic stick-centre calibration |
 | Nintendo Switch Pro (Bluetooth) | **Verified** with real hardware | Detection, buttons, gyro, rumble and automatic reconnection checked on a real pad |
-| DualShock 4 (USB) | Experimental, **never tested with real hardware** | Written from the Linux driver documentation |
-| DualSense and DualSense Edge (USB) | Experimental, **never tested with real hardware** | Same |
-| DualShock 4 and DualSense (Bluetooth) | Experimental, **no hardware** | Reports 0x11 / 0x31 with CRC32, following `hid-sony` / `hid-playstation`; rumble disabled |
+| DualShock 4 (USB) | Experimental, **never tested with real hardware** | Written from the Linux driver documentation. Rumble is not forwarded and the gyro is not read |
+| DualSense and DualSense Edge (USB) | Experimental, **never tested with real hardware** | Same: rumble is not forwarded and the gyro is not read |
+| DualShock 4 and DualSense (Bluetooth) | Experimental, **no hardware** | Reports 0x11 / 0x31 with CRC32, following `hid-sony` / `hid-playstation`; rumble not forwarded, gyro not read |
 | Other generic HID gamepads | Experimental, **never tested with real hardware** | Parsed from the HID descriptor: d-pad, sticks and buttons 1-11 in the usual DirectInput order. Synthetic reports only |
 | Joy-Con, GameCube adapter, Switch 2, DualShock 3, Steam Controller / Steam Deck | **Not supported** | Proprietary protocols; deliberately ignored |
 | Xbox pads (XInput) | Not supported as input | Games already understand them; they are not detected |

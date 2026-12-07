@@ -21,10 +21,11 @@ installer and the `.exe` name carry), `crates/cloakpad-app/Cargo.toml` and, in t
 cargo test --workspace
 cargo clippy --workspace
 node tools/check-i18n.js
+node tools/check-links.js
 ```
 
-(CI, `.github/workflows/ci.yml`, runs `cargo test` + `cargo build` on Windows and the i18n check with node
-on every push and PR.) And by hand, with a real controller: enable, check that the game / "Game Controllers" sees only the virtual one,
+(CI, `.github/workflows/ci.yml`, runs `cargo test` + `cargo build` on Windows and, with node, the i18n check and the
+link check on every push and PR.) And by hand, with a real controller: enable, check that the game / "Game Controllers" sees only the virtual one,
 disable and check that the real one comes back; force-close the app while it is active and check that it restores on reopening.
 
 ## 3. Building the installer
@@ -49,7 +50,7 @@ Verified configuration (actually tested with a silent install and uninstall, see
 | Icon | the exe's (`icons/icon.ico`) and, since this version, also the installer's own (`installerIcon`) | yes |
 | Uninstaller | `uninstall.exe` + entry in "Apps" (name, version 0.1.0, publisher "Cloakpad", icon, path) | yes |
 | Languages | selector (es, en, pt-BR, fr, de, it, ja, zh-Hans) | by configuration |
-| Contents | only `cloakpad-app.exe` (with the UI embedded) and the uninstaller; **not** the CLI, scripts, `packaging/` or source code | yes |
+| Contents | only `cloakpad-app.exe` (with the UI embedded) and the uninstaller; **not** the CLI (`cloakpad-cli`, which ships in the portable zip and the Scoop package), scripts, `packaging/` or source code | yes |
 
 Fixed finding: Tauri's uninstaller **left behind `HKCU\Software\Cloakpad\Cloakpad`** (the install folder)
 unless "delete application data" was ticked. `crates/cloakpad-app/installer-hooks.nsh` was added
@@ -94,8 +95,9 @@ Get-FileHash .\target\release\bundle\nsis\Cloakpad_*_x64-setup.exe -Algorithm SH
 ## 6. Automation: CI and release
 
 * `.github/workflows/ci.yml`: on every push to `main` and on every PR, on Windows `cargo test --workspace` +
-  `cargo build --release -p cloakpad-cli -p cloakpad-app`; and `node tools/check-i18n.js` (loads `core.js`, the eight
-  languages and `install.js` as `index.html` does and runs `I18N.selfTest()`).
+  `cargo build --release -p cloakpad-cli -p cloakpad-app`; `node tools/check-i18n.js` (loads `core.js`, the eight
+  languages, `install.js`, `control.js`, `gyro2.js` and `library.js` as `index.html` does, runs `I18N.selfTest()` and checks the Rust
+  messages against `en.js`); and `node tools/check-links.js` (relative links in every `.md` file and `llms.txt`).
 * `.github/workflows/release.yml`: when a `v*` tag is pushed: checks that the tag matches the version, runs
   the tests, builds the CLI, installs `tauri-cli`, runs `cargo tauri build` (NSIS), assembles the portable zip
   (`Cloakpad-portable-x64-<ver>.zip` with app + CLI + licenses), **signs with SignPath only if the secret
@@ -108,7 +110,7 @@ Get-FileHash .\target\release\bundle\nsis\Cloakpad_*_x64-setup.exe -Algorithm SH
 
 ## 7. Which accounts and secrets are needed (steps for you)
 
-None of this is done; the repository does not request signatures, submit to winget or create releases on its own.
+Status: the `Braveras/scoop-bucket` repository exists and the winget PR is open (section below). Code signing is not set up. The repository code does not request signatures, submit to winget or create releases on its own.
 
 **Publishing a release (GitHub account only, no secrets)**
 
@@ -136,7 +138,8 @@ None of this is done; the repository does not request signatures, submit to wing
    SmartScreen reputation is built with downloads (OV signing removes the "unknown publisher" warning, not
    necessarily the "not commonly downloaded" one).
 
-**winget** (GitHub account; each version is a PR to `microsoft/winget-pkgs`)
+**winget** (GitHub account; each version is a PR to `microsoft/winget-pkgs`). Status: the first PR for 0.1.0 is open and
+under review ([#499353](https://github.com/microsoft/winget-pkgs/pull/499353)); the package is not installable yet.
 
 1. Download the `manifests` artifact from the release workflow (or run `tools/render-manifests.ps1`).
 2. Validate and test: `winget validate --manifest <folder>`; in Windows Sandbox `winget settings --enable
@@ -150,10 +153,12 @@ None of this is done; the repository does not request signatures, submit to wing
 
 **Scoop** (no separate account; a bucket repository is needed)
 
-1. Create the `Braveras/scoop-bucket` repository on GitHub, copy the filled-in JSON to `bucket/cloakpad.json` and push it.
+1. The `Braveras/scoop-bucket` repository **already exists** with `bucket/cloakpad.json` for 0.1.0. For a new version, copy the filled-in JSON over it and push (or let the bucket's autoupdate workflow do it).
 2. Users: `scoop bucket add braveras https://github.com/Braveras/scoop-bucket` and `scoop install cloakpad`
    (installs the portable zip, creates the shortcut and exposes `cloakpad-cli`). `checkver`/`autoupdate` are already in the JSON
-   (Scoop's bucket template ships the workflow that updates it automatically). Getting into the official *Extras* bucket requires
+   (Scoop's bucket template ships the workflow that updates it automatically). `checkver` reads the releases list
+   (`$[0].tag_name`) rather than `"github"`, because the `github` shorthand uses the *latest release* API, which ignores
+   pre-releases (every `v0.x` is one). Getting into the official *Extras* bucket requires
    meeting its popularity criteria: later.
 
 ## 8. Code signing and SmartScreen

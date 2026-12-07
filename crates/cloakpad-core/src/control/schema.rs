@@ -10,7 +10,7 @@ const DRAFT: &str = "https://json-schema.org/draft/2020-12/schema";
 /// Names accepted by `cloakpad-cli schema`.
 pub const NAMES: &[&str] = &["settings", "profile", "library-entry", "control"];
 
-/// Removes `description` annotations (the doc comments of the types are written in Spanish) and sets title/description.
+/// Removes the per-field `description` annotations (the types' doc comments are developer notes, not API docs; stripping them keeps the schemas compact and stable) and sets title/description.
 #[cfg(feature = "schema")]
 fn finish(mut v: Value, id: &str, title: &str, description: &str) -> Value {
     fn strip(v: &mut Value) {

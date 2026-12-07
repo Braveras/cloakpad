@@ -38,9 +38,9 @@ I18N.add('fr', {
 });
 I18N.add('de', {
   'ctl.title': 'Lokale Steuerung (CLI und KI-Assistenten)',
-  'ctl.hint': 'Erlaubt anderen Programmen Ihres Windows-Kontos (der Cloakpad-CLI oder einem KI-Assistenten über MCP), den Status abzufragen, Cloak ein- oder auszuschalten, die Ausgabe zu ändern, Profile aus der Bibliothek hinzuzufügen und die Diagnose auszuführen. Es wird nur eine lokale benannte Windows-Pipe verwendet (kein Netzwerk), die nur Ihr Benutzer öffnen kann; es können keine Programme gestartet und keine Dateien gelesen werden, und jeder Befehl wird im Protokoll festgehalten. Standardmäßig aus.',
+  'ctl.hint': 'Erlaubt anderen Programmen deines Windows-Kontos (der Cloakpad-CLI oder einem KI-Assistenten über MCP), den Status abzufragen, Cloak ein- oder auszuschalten, die Ausgabe zu ändern, Profile aus der Bibliothek hinzuzufügen und die Diagnose auszuführen. Es wird nur eine lokale benannte Windows-Pipe verwendet (kein Netzwerk), die nur dein Benutzer öffnen kann; es können keine Programme gestartet und keine Dateien gelesen werden, und jeder Befehl wird im Protokoll festgehalten. Standardmäßig aus.',
   'ctl.on': 'Lokale Steuerung zulassen (CLI/MCP)',
-  'ctl.on.s': 'Solange aktiviert, kann jedes Programm, das unter Ihrem Benutzer läuft, Cloakpad steuern',
+  'ctl.on.s': 'Solange aktiviert, kann jedes Programm, das unter deinem Benutzer läuft, Cloakpad steuern',
   'ctl.running': 'Lauscht auf {pipe}',
   'ctl.off': 'Aus: keine Pipe geöffnet.',
   'ctl.err': 'Lokale Steuerung konnte nicht aktiviert werden: {err}',

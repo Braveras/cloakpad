@@ -450,7 +450,7 @@
       </g>
 
       <g class="ghosttxt">
-        <text data-i18n="ghost.title" x="380" y="262" text-anchor="middle" fill="#e9ecf8" font-size="26" font-weight="600" font-family="Inter, Segoe UI, sans-serif">Connect your controller with a USB cable</text>
+        <text data-i18n="ghost.title" x="380" y="262" text-anchor="middle" fill="#e9ecf8" font-size="26" font-weight="600" font-family="Inter, Segoe UI, sans-serif">Connect your controller (USB or Bluetooth)</text>
         <text x="380" y="294" text-anchor="middle" fill="#8a90a8" font-size="15" font-family="Inter, Segoe UI, sans-serif">Switch Pro · DualShock 4 · DualSense</text>
       </g>
     </svg>
@@ -1053,7 +1053,7 @@
         for (const d of s.devices) { const o = h('option', { value: d.id }, tm(d.name)); if (s.input && s.input.id === d.id) o.selected = true; sel.append(o); }
       }
     }
-    // Bluetooth: Switch Pro implemented but pending verification with a real controller; DualShock 4 / DualSense without hardware.
+    // Experimental badge: shown for anything not verified on real hardware. Switch Pro is verified over USB and Bluetooth; DualShock 4 / DualSense and generic pads are experimental.
     $('expbadge').hidden = !(s.input && !s.input.verified);
     { const bb = $('busbadge'), bus = s.input && s.input.bus; bb.hidden = !(bus === 'usb' || bus === 'bluetooth'); if (!bb.hidden) { bb.textContent = t('in.bus.' + bus); bb.dataset.bus = bus; } }
     $('recal').disabled = !s.pad_connected;

@@ -23,10 +23,21 @@ On first launch a wizard walks you through installing whatever is missing.
 
 ## Installation
 
-There is no published release yet: for now, build from source (see [CONTRIBUTING.md](../CONTRIBUTING.md)). Once there is
-one, the installer will be an `.exe` that installs **without administrator rights**, for your user only (it downloads
-WebView2 if it is missing), and the release will also be offered through `winget` and `scoop`. Every release will
-publish a `SHA256SUMS.txt`; see [RELEASE.md](RELEASE.md).
+Pick one, all from the [releases page](https://github.com/Braveras/cloakpad/releases) (Cloakpad is still a pre-release):
+
+* **Installer**: `Cloakpad_<version>_x64-setup.exe`. It installs **without administrator rights**, for your user only
+  (it downloads Microsoft's WebView2 bootstrapper if WebView2 is missing).
+* **Portable zip**: `Cloakpad-portable-x64-<version>.zip`. Unzip anywhere and run `cloakpad-app.exe`.
+* **Scoop**: `scoop bucket add braveras https://github.com/Braveras/scoop-bucket` then `scoop install cloakpad`
+  (installs the portable zip, adds a Start menu shortcut and puts `cloakpad-cli` on your `PATH`).
+* **winget**: not available yet; the package is under review
+  ([microsoft/winget-pkgs#499353](https://github.com/microsoft/winget-pkgs/pull/499353)).
+* You can also build from source (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
+
+Every release publishes a `SHA256SUMS.txt` so you can verify the download; see [RELEASE.md](RELEASE.md).
+
+`cloakpad-cli` (the JSON command-line tool, the headless daemon and the MCP server, see [automation.md](automation.md))
+ships in the **portable zip and the Scoop package**, not in the installer, which contains only the app.
 
 On first launch the wizard checks for HidHide and ViGEmBus and offers **Install for me** for whatever is missing (see
 [Privacy](PRIVACY.md) for exactly what that does).

@@ -18,8 +18,10 @@
   copy the text, or open a pre-filled GitHub issue page **in your browser** (only `github.com/Braveras/cloakpad`
   issue templates are allowed) and paste it yourself. Details: [FEEDBACK-AND-PRIVACY.md](FEEDBACK-AND-PRIVACY.md).
 * The window uses Microsoft WebView2 (a Windows component); its own network behaviour is outside Cloakpad's control.
+  If WebView2 is missing, the **installer** (not the app) downloads Microsoft's WebView2 bootstrapper during setup
+  (`webviewInstallMode` in `tauri.conf.json`); the portable zip and Scoop package do not do this.
 * Settings are stored locally in `%APPDATA%\cloakpad`.
 * What it does do, inherent to what it is: it reads your controller, lists running processes (for per-game profiles)
-  and edits HidHide's hidden-device list. It always restores it when turned off.
+  and edits HidHide's hidden-device list. It restores it when you turn Cloak off or quit, and at next launch after a crash.
 
 See also [FEEDBACK-AND-PRIVACY.md](FEEDBACK-AND-PRIVACY.md) for exactly what the local log and the problem reports contain.

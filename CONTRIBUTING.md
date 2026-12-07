@@ -13,6 +13,9 @@ cargo run -p cloakpad-cli -- list                       # detected controllers
 cargo run -p cloakpad-cli -- selftest                   # creates virtual Xbox 360 and DS4 pads (no controller needed)
 ```
 
+`selftest` creates virtual pads and `run` / `hh-restore` change HidHide's state: do **not** run them on your real machine
+if you rely on it for gaming (use a spare PC or a VM). AI agents must never run them (see [AGENTS.md](AGENTS.md)).
+
 Installer (NSIS) with [`tauri-cli`](https://tauri.app): `cargo install tauri-cli --version "^2" --locked`, then
 `cargo tauri build` inside `crates/cloakpad-app`. Full process in [docs/RELEASE.md](docs/RELEASE.md).
 
@@ -28,7 +31,7 @@ or real controllers: those are tested by hand. In the UI, `I18N.selfTest()` in t
 ## Structure
 
 * `crates/cloakpad-core`: engine and platform layer (`platform/windows`, `platform/linux`).
-* `crates/cloakpad-cli`: command-line tool (diagnostics, `hh-restore`).
+* `crates/cloakpad-cli`: JSON command-line tool, headless daemon and MCP server (diagnostics, `hh-restore`; see [docs/automation.md](docs/automation.md)). Ships in the portable zip and the Scoop package, not in the installer.
 * `crates/cloakpad-app`: Tauri application; the interface lives in `ui/` (dependency-free HTML/JS).
 
 ## Adding a language

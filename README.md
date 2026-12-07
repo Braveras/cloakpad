@@ -19,8 +19,8 @@ with your settings applied. Use a Switch Pro in games that only understand Xbox 
 twice" problem, and get per-game profiles, gyro aiming, remapping and rumble, all in one place.
 
 > **Status: v0.1, pre-release.** Verified on real hardware with a **Nintendo Switch Pro controller (USB and Bluetooth)**
-> on Windows 11. DualShock 4, DualSense and generic HID pads are implemented but **experimental**
-> (see [supported controllers](docs/CONTROLLERS.md)).
+> Platform: **Windows 10/11 (verified on Windows 11)**. DualShock 4, DualSense and generic HID pads are implemented but
+> **experimental** (see [supported controllers](docs/CONTROLLERS.md)).
 
 ## Demo
 
@@ -50,8 +50,8 @@ twice" problem, and get per-game profiles, gyro aiming, remapping and rumble, al
 
 ## Get started
 
-1. Download the installer from the [latest release](https://github.com/Braveras/cloakpad/releases/latest)
-   (per-user, no administrator rights), or use Scoop:
+1. Download the installer from the [releases page](https://github.com/Braveras/cloakpad/releases) (Cloakpad is still a
+   pre-release; per-user, no administrator rights), or use Scoop:
    `scoop bucket add braveras https://github.com/Braveras/scoop-bucket` then `scoop install cloakpad`
    (winget is coming: the package is under review). You can also [build from source](CONTRIBUTING.md).
 2. On first launch the wizard checks for [HidHide](https://github.com/nefarius/HidHide) and
@@ -59,17 +59,18 @@ twice" problem, and get per-game profiles, gyro aiming, remapping and rumble, al
 3. Plug in or pair your controller, pick what games should see, press **Turn on**.
 
 More in [docs/INSTALL.md](docs/INSTALL.md) (requirements, SmartScreen, a note on ViGEmBus being archived).
+The command-line tool and MCP server (`cloakpad-cli`) ship in the portable zip and the Scoop package, not in the installer.
 
 ## Highlights
 
 - 🎮 **Virtual Xbox 360 or DualShock 4** output, with your real pad hidden from every other program.
 - 🧭 **Per-game profiles** that switch on by themselves while the game runs, plus a **community profile library**.
-- 🎯 **Gyro aiming** (Switch Pro): real-world sensitivity, ratchet, hold-to-activate, flick stick, live preview.
+- 🎯 **Gyro aiming** (Switch Pro): real-world sensitivity, ratchet, hold-to-activate, flick stick, live preview. The advanced options (flick stick, ratchet, acceleration, units) were tested with synthetic input only, not yet in real games.
 - 🔧 Dead zones and curves, full **remapping**, **turbo**, **Shift layers**, quick swaps, drift detector.
 - 📳 **Rumble sent back** to your controller, battery level, USB and Bluetooth.
-- 🛟 **Guaranteed restore**: if anything goes wrong, your controller comes back. Built-in diagnostics for the double-controller problem.
+- 🛟 **Restore built in**: restored when you turn Cloak off or quit, automatically at next launch after a crash, and always one click away (*Restore my controller now*). Built-in diagnostics for the double-controller problem.
 - 🌍 **8 languages**, 🔒 **no telemetry, no accounts**, open source (MIT or Apache-2.0).
-- 🤖 **Scriptable**: JSON CLI, local control channel and an MCP server for AI agents ([docs/automation.md](docs/automation.md)).
+- 🤖 **Scriptable**: JSON CLI, local control channel and an MCP server for AI agents ([docs/automation.md](docs/automation.md)); the CLI/MCP ships in the portable zip and Scoop, not the installer.
 
 Everything in detail: [docs/FEATURES.md](docs/FEATURES.md).
 
@@ -88,7 +89,8 @@ Full table and diagnostics: [docs/CONTROLLERS.md](docs/CONTROLLERS.md). **Tried 
 
 No telemetry, no accounts, no auto-update, and Cloakpad never sends anything by itself. The only network connection it
 can make is the optional **Install for me** button (official HidHide/ViGEmBus installers from GitHub, signature-checked).
-Logs stay on your PC; problem reports are manual, previewed and pasted by you.
+Logs stay on your PC; problem reports are manual, previewed and pasted by you. If WebView2 is missing, the installer
+(not the app) downloads Microsoft's WebView2 bootstrapper.
 Details: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Help and docs
