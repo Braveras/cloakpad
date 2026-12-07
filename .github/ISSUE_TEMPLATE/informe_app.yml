@@ -1,0 +1,54 @@
+name: Informe desde la app
+description: Lo genera Cloakpad (Ajustes → Experto → Ayuda y comentarios → Informar de un problema). / Bug report created from the app.
+title: "[App] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Esta incidencia viene del botón **Informar de un problema** de Cloakpad. Cloakpad no ha enviado nada por sí mismo:
+        el informe lo has revisado tú en pantalla y lo copiaste al portapapeles. **Pégalo (Ctrl+V) en el último campo.**
+        Se han quitado automáticamente tu nombre de usuario, el nombre del equipo, rutas de tu carpeta de usuario y correos;
+        aun así, léelo antes de enviar y borra lo que no quieras compartir. *(English is fine too.)*
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué ocurre
+      description: Qué esperabas y qué pasó en realidad (puedes dejar o borrar el resumen automático).
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducirlo
+      description: Si sabes cómo provocarlo. Si no, déjalo vacío.
+      placeholder: |
+        1. …
+        2. …
+  - type: input
+    id: version
+    attributes:
+      label: Versión de Cloakpad
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Sistema operativo
+      placeholder: "Windows 11 Pro 24H2 (build 26100.1234)"
+    validations:
+      required: true
+  - type: input
+    id: mando
+    attributes:
+      label: Mando y salida virtual
+      placeholder: "Switch Pro (057E:2009) → Xbox 360"
+  - type: textarea
+    id: informe
+    attributes:
+      label: Paquete de informe (pega aquí lo que copiaste desde Cloakpad)
+      description: Ajustes → Experto → Ayuda y comentarios → Informar de un problema → Copiar, y aquí Ctrl+V.
+      render: text
+    validations:
+      required: true

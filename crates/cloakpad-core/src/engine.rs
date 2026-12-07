@@ -5,7 +5,7 @@
 //! hilo, y la
 //! interfaz se comunica con él por un canal, así que no hay candados que se puedan envenenar.
 use crate::{
-    cloak,
+    applog, cloak,
     devices::{self, DeviceInfo, Input},
     diag::{self, Check},
     output::OutputKind,
@@ -28,6 +28,8 @@ use std::time::{Duration, Instant};
 pub struct DeviceView {
     pub id: String,
     pub name: String,
+    pub vid: u16,
+    pub pid: u16,
     pub family: &'static str,
     pub verified: bool,
     /// El mando entrega movimiento (giroscopio + acelerómetro).
@@ -38,7 +40,7 @@ pub struct DeviceView {
 
 impl From<&DeviceInfo> for DeviceView {
     fn from(d: &DeviceInfo) -> Self {
-        Self { id: d.id.clone(), name: d.name.clone(), family: d.model.family().id(), verified: d.model.verified(), has_motion: d.model.has_motion(), bus: d.bus.id() }
+        Self { id: d.id.clone(), name: d.name.clone(), vid: d.vid, pid: d.pid, family: d.model.family().id(), verified: d.model.verified(), has_motion: d.model.has_motion(), bus: d.bus.id() }
     }
 }
 
@@ -162,6 +164,11 @@ impl Engine {
         let (mut settings, warn) = Settings::load();
         settings = settings.sanitized();
         let mut msg = warn.unwrap_or_default();
+        if !msg.is_empty() { applog::warn(format!("Ajustes: {msg}")); }
+        applog::info(format!(
+            "Ajustes cargados: salida {}, {} perfil(es), vibración {}, giroscopio {:?}",
+            settings.output, settings.profiles.len(), settings.rumble_enabled, settings.tuning.gyro.mode
+        ));
         let mut recovery = None;
         // Si una sesión anterior murió sin restaurar HidHide, lo arreglamos antes de nada.
         if cloak::has_pending_backup() {
@@ -169,6 +176,7 @@ impl Engine {
                 Ok(()) => ("Se restauró la configuración de HidHide de una sesión anterior.".to_string(), true),
                 Err(e) => (format!("No se pudo restaurar HidHide de una sesión anterior: {e}"), false),
             };
+            if ok { applog::warn(format!("Restauración al arrancar: {r}")); } else { applog::error(format!("Restauración al arrancar: {r}")); }
             recovery = Some(Recovery {
                 ok,
                 text: if ok { "Cloakpad se cerró mal la última vez; tu mando se ha restaurado.".into() }
@@ -185,6 +193,7 @@ impl Engine {
         let thread = std::thread::spawn(move || {
             let r = catch_unwind(AssertUnwindSafe(|| worker(&s, rx, settings)));
             if r.is_err() {
+                applog::error("El hilo del motor terminó por un error interno (pánico); se muestra el aviso en la interfaz.");
                 // Al desenrollar se soltaron la emulación y el guard: HidHide ya está restaurado.
                 let mut sn = lock(&s.snap);
                 sn.crashed = true;
@@ -241,12 +250,28 @@ impl Engine {
     /// Detiene el hilo y espera a que restaure HidHide. Idempotente.
     pub fn shutdown(&self) {
         self.shared.quit.store(true, std::sync::atomic::Ordering::SeqCst);
-        if let Some(t) = lock(&self.thread).take() { let _ = t.join(); }
+        if let Some(t) = lock(&self.thread).take() {
+            let _ = t.join();
+            applog::info("Motor detenido (HidHide restaurado).");
+        }
     }
 }
 
 impl Drop for Engine {
     fn drop(&mut self) { self.shutdown(); }
+}
+
+/// «DualSense 054C:0CE6 (usb)»: modelo, VID:PID y conexión (sin identificadores del equipo).
+fn describe_device(d: &DeviceInfo) -> String {
+    format!("{} {:04X}:{:04X} ({}, modelo {})", d.name, d.vid, d.pid, d.bus.id(), d.model.id())
+}
+
+/// Anota en el registro los mandos que aparecen o desaparecen respecto a la última vez.
+fn log_device_changes(devices: &[DeviceInfo], logged: &mut Vec<String>) {
+    let now: Vec<String> = devices.iter().map(describe_device).collect();
+    for d in &now { if !logged.contains(d) { applog::info(format!("Mando detectado: {d}")); } }
+    for d in logged.iter() { if !now.contains(d) { applog::info(format!("Mando ya no detectado: {d}")); } }
+    *logged = now;
 }
 
 fn output_of(id: &str) -> OutputKind { OutputKind::from_id(id).unwrap_or(OutputKind::Xbox360) }
@@ -316,6 +341,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
     let mut api = match HidApi::new() {
         Ok(a) => a,
         Err(e) => {
+            applog::error(format!("No se pudo iniciar el acceso a mandos (HID): {e}"));
             let mut sn = lock(&sh.snap);
             sn.crashed = true;
             sn.message = format!("No se pudo iniciar el acceso a mandos (HID): {e}. Reinicia Cloakpad.");
@@ -347,6 +373,11 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
     let mut test_until: Option<u64> = None;
     let mut tstate = TuningState::default();
     let (mut emu_prev, mut shift_now, mut rumble_failed) = (false, false, false);
+    // Estado ya anotado en el registro (solo se escriben los cambios, nunca una línea por ciclo).
+    let mut logged_devs: Vec<String> = Vec::new();
+    let mut logged_drivers: Option<(bool, bool)> = None;
+    let mut logged_emu: Option<(OutputKind, String)> = None;
+    let mut last_start_err = String::new();
 
     while !sh.quit.load(Ordering::SeqCst) {
         // 1. Órdenes de la interfaz.
@@ -359,7 +390,10 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     f(&mut settings);
                     settings.device_model = device_model; // lo gestiona el motor
                     settings = settings.sanitized();
-                    if let Err(e) = settings.save() { say(format!("No se pudieron guardar los ajustes: {e}")); }
+                    if let Err(e) = settings.save() {
+                        applog::error(format!("No se pudieron guardar los ajustes: {e}"));
+                        say(format!("No se pudieron guardar los ajustes: {e}"));
+                    }
                     if settings.auto_center != auto_before {
                         // la medida del centro tarda 0,5 s: que el mando virtual no se quede con el último frame
                         if let Some(e) = emu.as_mut() { e.vpad.update(&PadState::default()); }
@@ -394,7 +428,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                             if let Some(e) = emu.as_mut() { e.vpad.update(&PadState::default()); }
                             match p.recalibrate() {
                                 Some(r) if r.left_ok && r.right_ok => set("done", r.describe()),
-                                Some(r) => set("warn", r.describe()),
+                                Some(r) => { applog::warn(format!("Calibración de sticks dudosa: {}", r.describe())); set("warn", r.describe()) }
                                 None => set("na", "Este mando no necesita calibración.".into()),
                             }
                         }
@@ -414,8 +448,11 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                                     let n = noise.iter().cloned().fold(0.0f32, f32::max);
                                     set("done", format!("Giroscopio calibrado: sesgo ({:.2}, {:.2}, {:.2}) °/s, ruido {:.2} °/s.", bias[0], bias[1], bias[2], n));
                                 }
-                                Some(O::NoData { .. }) => set("error", "No llegaron lecturas de movimiento del mando.".into()),
-                                Some(O::Moved { .. }) => set("warn", "El mando se movió durante la calibración del giroscopio; se mantiene el sesgo anterior. Déjalo quieto sobre la mesa y repite.".into()),
+                                Some(O::NoData { .. }) => { applog::error("Calibración del giroscopio fallida: no llegaron lecturas de movimiento."); set("error", "No llegaron lecturas de movimiento del mando.".into()) }
+                                Some(O::Moved { .. }) => {
+                                    applog::warn("Calibración del giroscopio fallida: el mando se movió; se mantiene el sesgo anterior.");
+                                    set("warn", "El mando se movió durante la calibración del giroscopio; se mantiene el sesgo anterior. Déjalo quieto sobre la mesa y repite.".into())
+                                }
                                 None => set("na", "Este mando no tiene giroscopio compatible.".into()),
                             }
                         }
@@ -447,6 +484,10 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                         Ok(false) => Ok(format!("Listo: Cloak está desactivado y no había nada pendiente en {HIDER_NAME}; tu mando físico está visible.")),
                         Err(e) => Err(format!("No se pudo restaurar {HIDER_NAME}: {e}. Comprueba que {HIDER_NAME} esté instalado y reinicia el equipo si acabas de instalarlo.")),
                     };
+                    match &r {
+                        Ok(m) => applog::info(format!("Restaurar mi mando: {m}")),
+                        Err(m) => applog::error(format!("Restaurar mi mando: {m}")),
+                    }
                     if r.is_ok() {
                         if let Some(rc) = lock(&sh.snap).recovery.as_mut() { rc.ok = true; }
                     }
@@ -457,8 +498,8 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                 Cmd::Fix(what) => {
                     if what == "restore" && emu.is_none() {
                         say(match cloak::restore() {
-                            Ok(()) => "Configuración de HidHide restaurada.".into(),
-                            Err(e) => format!("No se pudo restaurar HidHide: {e}"),
+                            Ok(()) => { applog::info("Diagnóstico → Arreglar: configuración de HidHide restaurada."); "Configuración de HidHide restaurada.".into() }
+                            Err(e) => { applog::error(format!("Diagnóstico → Arreglar: no se pudo restaurar HidHide: {e}")); format!("No se pudo restaurar HidHide: {e}") }
                         });
                     }
                 }
@@ -483,17 +524,30 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
             last_scan = Some(Instant::now());
             let _ = api.refresh_devices();
             devices = devices::list(&api);
+            log_device_changes(&devices, &mut logged_devs);
             if pad.is_none() {
                 let pick = pick_device(&devices, sel.as_deref(), settings.device_model.as_deref()).cloned();
                 if let Some(d) = pick {
                     match Input::open(&api, &d, settings.auto_center) {
-                        Ok(p) => { rdrv = RumbleDriver::new(d.model, EXPERIMENTAL_PS_RUMBLE); pad = Some(p); cur = Some(d); }
-                        Err(e) => say(format!("No se pudo abrir {}: {e}", d.model.name())),
+                        Ok(p) => {
+                            applog::info(format!("Mando abierto para lectura: {}", describe_device(&d)));
+                            rdrv = RumbleDriver::new(d.model, EXPERIMENTAL_PS_RUMBLE); pad = Some(p); cur = Some(d);
+                        }
+                        Err(e) => {
+                            applog::error(format!("No se pudo abrir {}: {e}", describe_device(&d)));
+                            say(format!("No se pudo abrir {}: {e}", d.model.name()))
+                        }
                     }
                 }
             }
             hidhide_ok = platform::hider_ready();
             vigem_ok = platform::virtual_ready();
+            if logged_drivers != Some((hidhide_ok, vigem_ok)) {
+                logged_drivers = Some((hidhide_ok, vigem_ok));
+                let st = |b: bool| if b { "disponible" } else { "NO disponible" };
+                let line = format!("Componentes: {} {}, mando virtual {}", HIDER_NAME, st(hidhide_ok), st(vigem_ok));
+                if hidhide_ok && vigem_ok { applog::info(line); } else { applog::warn(line); }
+            }
         }
 
         // 4. Activar / desactivar / cambiar de salida.
@@ -504,13 +558,18 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                 match start_emulation(&c, out_kind) {
                     Ok(e) => {
                         failed_at = None;
+                        last_start_err.clear();
                         emu = Some(e);
                         say(match &decision.profile {
                             Some(p) => format!("Perfil «{p}»: emulando {} desde {}.", out_kind.name(), c.name),
                             None => format!("Emulando {} desde {}.", out_kind.name(), c.name),
                         });
                     }
-                    Err(m) => { failed_at = Some(Instant::now()); say(m); }
+                    Err(m) => {
+                        failed_at = Some(Instant::now());
+                        if m != last_start_err { applog::error(format!("No se pudo activar Cloak: {m}")); last_start_err = m.clone(); }
+                        say(m);
+                    }
                 }
             } else if !want && emu.is_some() {
                 emu = None;
@@ -526,13 +585,14 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
             restore_at = Some(Instant::now());
             match cloak::restore() {
                 Ok(()) => {
+                    applog::info("Reintento de restauración de HidHide: correcto.");
                     if let Some(rc) = lock(&sh.snap).recovery.as_mut() {
                         rc.ok = true;
                         rc.text = "Cloakpad se cerró mal la última vez; tu mando se ha restaurado.".into();
                     }
                     say("Se restauró HidHide: el mando físico vuelve a estar visible.".into())
                 }
-                Err(e) => say(format!("No se pudo restaurar HidHide (se reintentará): {e}")),
+                Err(e) => { applog::error(format!("No se pudo restaurar HidHide (se reintentará): {e}")); say(format!("No se pudo restaurar HidHide (se reintentará): {e}")) }
             }
         }
 
@@ -562,7 +622,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     if let Some(e) = emu.as_mut() { e.vpad.update(&st); }
                 }
                 Ok(None) => {}
-                Err(_) => lost = true,
+                Err(e) => { applog::warn(format!("Error de lectura del mando: {e}")); lost = true }
             }
         } else {
             std::thread::sleep(Duration::from_millis(50));
@@ -582,7 +642,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     match p.send_report(&rep) {
                         Ok(()) => rumble_failed = false,
                         // se avisa una vez por racha de fallos, no en cada informe
-                        Err(e) if !rumble_failed => { rumble_failed = true; say(format!("No se pudo enviar la vibración al mando: {e}")); }
+                        Err(e) if !rumble_failed => { rumble_failed = true; applog::warn(format!("Error al escribir la vibración en el mando: {e}")); say(format!("No se pudo enviar la vibración al mando: {e}")); }
                         Err(_) => {}
                     }
                 }
@@ -594,9 +654,23 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
             pad = None;
             rdrv = None;
             shift_now = false;
-            cur = None;
+            if let Some(c) = cur.take() { applog::info(format!("Mando desconectado o ilegible: {}", describe_device(&c))); }
             last_scan = None;
             say("Mando desconectado.".into());
+        }
+
+        // 5c. Registro de Cloak activado / desactivado (solo transiciones).
+        let emu_now = emu.as_ref().map(|e| (e.kind, cur.as_ref().map(describe_device).unwrap_or_default()));
+        if emu_now != logged_emu {
+            match (&emu_now, &logged_emu) {
+                (Some((k, d)), _) => applog::info(format!(
+                    "Cloak activado: emulando {} desde {}{}", k.name(), d,
+                    decision.profile.as_deref().map(|p| format!(" · perfil {}", applog::proc_tag(p))).unwrap_or_default()
+                )),
+                (None, Some(_)) => applog::info("Cloak desactivado: mando físico visible de nuevo."),
+                (None, None) => {}
+            }
+            logged_emu = emu_now;
         }
 
         // 6. Publicar.

@@ -1,7 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod feedback;
+
 use cloakpad_core::{
-    autostart,
+    applog, autostart,
     diag::{self, Check},
     engine::{DeviceView, Engine},
     lock::{self, InstanceLock},
@@ -501,6 +503,16 @@ fn main() {
         return;
     };
 
+    // Registro local (sin red) e informe de cierre inesperado: ver docs/FEEDBACK-Y-PRIVACIDAD.md.
+    applog::init();
+    applog::install_panic_hook(env!("CARGO_PKG_VERSION"));
+    applog::begin_session(env!("CARGO_PKG_VERSION"));
+    applog::info(format!(
+        "Cloakpad {} arrancado · {} · {}{}",
+        env!("CARGO_PKG_VERSION"), cloakpad_core::report::os_description(), if cfg!(debug_assertions) { "compilación debug" } else { "compilación release" },
+        if minimized { " · --minimized" } else { "" }
+    ));
+
     tauri::Builder::default()
         .manage(Engine::start())
         .invoke_handler(tauri::generate_handler![
@@ -508,7 +520,7 @@ fn main() {
             import_settings, set_option, set_rumble_strength, test_rumble,
             add_profile, remove_profile, set_profile_enabled, set_profile_output, set_profile_passthrough, list_apps, diagnose, fix,
             get_autostart, set_autostart, close_window, restore_now, dismiss_recovery, open_url, open_game_controllers, set_onboarded,
-            set_language
+            set_language, feedback::feedback_state, feedback::feedback_prepare, feedback::open_logs_folder
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
@@ -538,6 +550,7 @@ fn main() {
                 // Al cerrar: detener el motor, que restaura las listas de HidHide.
                 app.state::<Engine>().shutdown();
                 lock::clear_pid_file();
+                applog::end_session();
             }
         });
 }

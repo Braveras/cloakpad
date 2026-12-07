@@ -290,6 +290,7 @@
   .banner { position: relative; z-index: 6; display: flex; align-items: center; gap: 12px; margin: 0 20px 4px; padding: 9px 14px; border-radius: 12px; flex: none; font-size: 12.5px;
     background: rgba(77,225,200,.08); border: 1px solid rgba(77,225,200,.35); color: #cfeee9; }
   .banner[hidden] { display: none; }
+  .row[hidden] { display: none; }
   .banner.warn { background: rgba(255,198,92,.08); border-color: rgba(255,198,92,.45); color: var(--warn); }
   .banner span { flex: 1; }
   .banner:focus-within, .banner button:focus-visible { outline: none; }
@@ -359,7 +360,13 @@
 
 <div class="banner" id="recbanner" role="alert" hidden>
   <span id="rectext"></span>
+  <button data-i18n="fb.report.link" class="btn sm" id="recreport">Informar de lo ocurrido</button>
   <button data-i18n="rec.ok" class="btn sm" id="recdismiss">Entendido</button>
+</div>
+<div class="banner warn" id="crashbanner" role="alert" hidden>
+  <span data-i18n="fb.crash.text">Cloakpad se cerró mal la última vez. Si quieres, un informe nos ayuda a corregirlo: tú ves y decides qué se comparte.</span>
+  <button data-i18n="fb.report.link" class="btn sm" id="crashreport">Informar de lo ocurrido</button>
+  <button data-i18n="rec.ok" class="btn sm" id="crashdismiss">Entendido</button>
 </div>
 
 <div class="stage">
@@ -688,9 +695,39 @@
         <textarea class="tx" id="exp-tx" spellcheck="false" data-i18n-ph="ex.tx.ph" placeholder="Aquí aparece la configuración exportada. Para importar, pega aquí un JSON y pulsa «Importar lo pegado»."></textarea>
         <div class="sysmsg" id="expmsg" style="color:var(--muted)"></div>
       </section>
+      <section id="fb-section">
+        <h3 data-i18n="fb.title">Ayuda y comentarios</h3>
+        <p data-i18n="fb.hint" class="hint">Cloakpad no tiene telemetría y no envía nada por sí mismo. Aquí preparas un informe, lo ves completo y decides si lo copias o abres una incidencia en GitHub (en tu navegador).</p>
+        <div class="inline">
+          <button data-i18n="fb.bug" class="btn" id="fb-bug">Informar de un problema</button>
+          <button data-i18n="fb.compat" class="btn" id="fb-compat">Informar de compatibilidad de mi mando</button>
+          <button data-i18n="fb.logs" class="btn" id="fb-logs">Abrir carpeta de registros</button>
+        </div>
+        <p data-i18n="fb.local" class="hint" style="margin-top:8px">El registro de eventos se guarda solo en tu equipo (%APPDATA%\cloakpad\logs) y no contiene pulsaciones ni títulos de ventanas.</p>
+        <div class="sysmsg" id="fbmsg" style="color:var(--muted)"></div>
+      </section>
     </div>
   </div>
 </aside>
+
+<div class="modal" id="fbdialog" hidden>
+  <div class="wiz" role="dialog" aria-modal="true" aria-labelledby="fb-dtitle" style="width:min(660px,100%)">
+    <header>
+      <span class="step" id="fb-dtitle">Informe</span>
+      <button class="dclose" id="fb-dclose" data-i18n-title="fb.close" title="Cerrar (Esc)" data-i18n-aria="fb.close" aria-label="Cerrar">✕</button>
+    </header>
+    <p data-i18n="fb.d.hint" style="margin-top:8px">Esto es EXACTAMENTE lo que se copiaría. No se ha enviado nada. Se quitan automáticamente tu nombre de usuario, el del equipo, rutas de tu carpeta personal y correos; léelo igualmente antes de compartirlo.</p>
+    <textarea class="tx" id="fb-prev" readonly spellcheck="false" style="min-height:250px" data-i18n-aria="fb.d.prevaria" aria-label="Vista previa del informe"></textarea>
+    <label class="row" id="fb-procrow"><span><span data-i18n="fb.d.proc">Incluir nombres de procesos y perfiles</span><small data-i18n="fb.d.proc.s">Por defecto se omiten: pueden revelar qué juegos usas.</small></span><input type="checkbox" class="sw" id="fb-proc"></label>
+    <p id="fb-steps" style="margin:6px 0 0"></p>
+    <div class="sysmsg" id="fb-msg" style="color:var(--muted)"></div>
+    <footer>
+      <button data-i18n="fb.close" class="btn" id="fb-close">Cerrar</button>
+      <button data-i18n="fb.copy" class="btn" id="fb-copy">Copiar al portapapeles</button>
+      <button data-i18n="fb.open" class="btn primary" id="fb-open">Abrir incidencia en GitHub</button>
+    </footer>
+  </div>
+</div>
 
 <script src="i18n/core.js"></script>
 <script src="i18n/es.js"></script>
@@ -701,6 +738,7 @@
 <script src="i18n/it.js"></script>
 <script src="i18n/ja.js"></script>
 <script src="i18n/zh-Hans.js"></script>
+<script src="feedback.js"></script>
 <script>
   const T = window.__TAURI__;
   const { invoke } = T.core;
