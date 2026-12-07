@@ -35,6 +35,7 @@ fn main() {
     let num: Option<u64> = args.get(1).and_then(|s| s.parse().ok());
     let kind = args.iter().find_map(|a| OutputKind::from_id(a)).unwrap_or(OutputKind::Xbox360);
     match args.first().map(String::as_str) {
+        Some("install-check") => std::process::exit(install_check(args.get(1).map(String::as_str).unwrap_or(""))),
         Some("hh-status") => hh_status(),
         Some("hh-restore") => { let _lock = exclusive(); match cloak::restore() {
             Ok(()) => println!("{} restaurado (o no había nada que restaurar).", platform::HIDER_NAME),
@@ -53,9 +54,19 @@ fn main() {
         }
         Some("read") | None => read_pad(num.unwrap_or(15)),
         Some(other) => {
-            eprintln!("Comando desconocido: {other}\nUso: cloakpad-cli [list | pad-info [--probe] | read [s] | imu [s] | gyro-test [--auto] | gyro-analyze <datos.csv> | run [s] [xbox360|ds4] | selftest | hh-status | hh-restore]");
+            eprintln!("Comando desconocido: {other}\nUso: cloakpad-cli [list | pad-info [--probe] | read [s] | imu [s] | gyro-test [--auto] | gyro-analyze <datos.csv> | run [s] [xbox360|ds4] | selftest | hh-status | hh-restore | install-check <hidhide|vigem>]");
             std::process::exit(2)
         }
+    }
+}
+
+/// Prueba de «Instalar por mí» SIN ejecutar nada: descarga el instalador oficial a una carpeta temporal,
+/// comprueba firma y hash, muestra el resultado y lo borra. (No existe forma de ejecutarlo desde aquí.)
+fn install_check(id: &str) -> i32 {
+    let Some(c) = cloakpad_core::install::Component::from_id(id) else { eprintln!("Uso: cloakpad-cli install-check <hidhide|vigem>"); return 2 };
+    match cloakpad_core::install::install(c, true, &|s| eprintln!("[{s}]")) {
+        Ok(o) => { println!("OK (simulación): {} {} firmado por «{}», SHA-256 {}; ya instalado y listo: {}", c.repo(), o.tag, o.signer, o.sha256, o.ready); 0 }
+        Err(e) => { eprintln!("ERROR {}: {}", e.code(), e.detail()); 1 }
     }
 }
 

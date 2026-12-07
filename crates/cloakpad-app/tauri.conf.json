@@ -37,6 +37,7 @@
       "icons/icon.ico"
     ],
     "publisher": "Cloakpad",
+    "copyright": "Copyright (c) Cloakpad contributors",
     "category": "Utility",
     "shortDescription": "Oculta tu mando físico y emula un mando Xbox 360 o DualShock 4 para cualquier juego",
     "longDescription": "Cloakpad oculta tu mando físico con HidHide y emite un mando virtual Xbox 360 o DualShock 4 (ViGEmBus) para que los juegos vean un único mando, sin duplicados. Incluye ajustes de sticks, remapeo de botones y perfiles por juego.",
@@ -46,6 +47,8 @@
       },
       "nsis": {
         "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "installer-hooks.nsh",
         "displayLanguageSelector": true,
         "compression": "lzma",
         "languages": [

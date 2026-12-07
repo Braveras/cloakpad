@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+# Marcador a sustituir por el de la release real: <INSTALLER_SHA256> (SHA-256 del setup). Si cambia la versión,
+# todas las apariciones de 0.1.0. tools/render-manifests.ps1 lo hace solo.
+PackageIdentifier: Braveras.Cloakpad
+PackageVersion: 0.1.0
+InstallerType: nullsoft
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+InstallerSwitches:
+  Silent: /S
+  SilentWithProgress: /S
+UpgradeBehavior: install
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/Braveras/cloakpad/releases/download/v0.1.0/Cloakpad_0.1.0_x64-setup.exe
+    InstallerSha256: <INSTALLER_SHA256>
+ManifestType: installer
+ManifestVersion: 1.6.0
