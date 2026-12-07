@@ -334,9 +334,12 @@ pub fn parse_spi_reply(r: &[u8], addr: u32, len: u8) -> Option<Vec<u8>> {
 }
 
 /// Cambio de ejes de sensor a ejes canónicos del mando (`pad::Motion`: x derecha, y delante, z arriba).
-/// Determinado con el mando real (acelerómetro en reposo, ver docs/FUNCIONES.md); se aplica igual al
-/// acelerómetro y al giroscopio porque comparten marco.
-pub fn imu_axes(v: [f32; 3]) -> [f32; 3] { v }
+/// Determinado con el mando real y el acelerómetro (prueba del 2026-12-07, logs de `probar-giroscopio`): plano
+/// la gravedad cae en +z; de pie sobre el morro, en +x del sensor; de canto con el lado derecho arriba, en
+/// −y del sensor. Por tanto morro = x del sensor, derecha = −y del sensor, arriba = z. El giroscopio comparte
+/// marco con el acelerómetro (verificado: la gravedad medida gira como predice el giro integrado), así que
+/// se aplica igual a los dos.
+pub fn imu_axes(v: [f32; 3]) -> [f32; 3] { [-v[1], v[0], v[2]] }
 
 /// Media de las 3 muestras de un informe, convertida y en ejes canónicos (el sesgo del giro NO está restado).
 pub fn motion_from_raw(cal: &ImuCal, raw: &[[i16; 6]; 3]) -> crate::pad::Motion {
@@ -730,7 +733,24 @@ mod tests {
         assert_eq!((r[0][0], r[0][5], r[1][3], r[2][1]), (4096, -300, 500, -1));
         // la media de las 3 muestras
         let m = motion_from_raw(&ImuCal::THEORETICAL, &[[3 * 4096, 0, 0, 0, 0, 0], [0; 6], [0; 6]]);
-        assert!((m.accel[0] - 1.0).abs() < 1e-5, "{m:?}");
+        assert!((m.accel[1] - 1.0).abs() < 1e-5, "{m:?}"); // x del sensor = morro = y canónico
+    }
+
+    /// Posturas medidas con el mando real (prueba del 2026-12-07): la gravedad que lee el sensor debe acabar
+    /// en el eje canónico «arriba» (z) cuando está plano, en y (morro) cuando está de pie sobre el morro y en
+    /// x (derecha) cuando está de canto con el lado derecho hacia arriba.
+    #[test]
+    fn ejes_canonicos_con_las_posturas_medidas() {
+        let plano = imu_axes([-0.17, 0.0, 1.0]);
+        assert!(plano[2] > 0.99 && plano[0].abs() < 0.01 && plano[1].abs() < 0.2, "{plano:?}");
+        let de_pie = imu_axes([0.99, -0.01, 0.12]);
+        assert!(de_pie[1] > 0.98, "{de_pie:?}");
+        let canto = imu_axes([-0.21, -0.98, 0.0]);
+        assert!(canto[0] > 0.97, "{canto:?}");
+        // proper: no es una reflexión (determinante +1) → el giro no cambia de sentido
+        let (x, y, z) = (imu_axes([1.0, 0.0, 0.0]), imu_axes([0.0, 1.0, 0.0]), imu_axes([0.0, 0.0, 1.0]));
+        let det = x[0] * (y[1] * z[2] - y[2] * z[1]) - x[1] * (y[0] * z[2] - y[2] * z[0]) + x[2] * (y[0] * z[1] - y[1] * z[0]);
+        assert!((det - 1.0).abs() < 1e-6, "det {det}");
     }
 
     // ── Bluetooth ──
@@ -779,7 +799,7 @@ mod tests {
         assert_eq!((raw[0][2], raw[0][3], raw[1], raw[2]), (4096, 100, [0; 6], [0; 6]));
         let m = motion_from_raw(&ImuCal::THEORETICAL, &raw);
         assert!((m.accel[2] - 1.0 / 3.0).abs() < 1e-4, "{m:?}"); // la media de las 3 muestras
-        assert!(m.gyro[0] > 1.9 && m.gyro[0] < 2.1, "{m:?}"); // 100·0,061/3 ≈ 2,03 °/s
+        assert!(m.gyro[1] > 1.9 && m.gyro[1] < 2.1, "{m:?}"); // 100·0,061/3 ≈ 2,03 °/s (x del sensor = y canónico)
         // un informe sin IMU (corto) sigue dando botones
         assert!(parse_standard(&bt_0x30()[..12]).unwrap().imu.is_none());
     }

@@ -36,12 +36,12 @@ pub struct Movement {
 }
 
 pub const MOVEMENTS: [Movement; 6] = [
-    Movement { id: "izq", name: "girar 90° a la izquierda (visto desde arriba)", axis: 2, sign: 1.0, degrees: 90.0 },
-    Movement { id: "der", name: "girar 90° a la derecha (visto desde arriba)", axis: 2, sign: -1.0, degrees: 90.0 },
+    Movement { id: "izq", name: "girar 90° a la izquierda: el morro (ZL/ZR) se va hacia TU izquierda, sin levantar el mando de la mesa", axis: 2, sign: 1.0, degrees: 90.0 },
+    Movement { id: "der", name: "girar 90° a la derecha: el morro (ZL/ZR) se va hacia TU derecha, sin levantar el mando de la mesa", axis: 2, sign: -1.0, degrees: 90.0 },
     Movement { id: "sube", name: "subir el morro 90°", axis: 0, sign: 1.0, degrees: 90.0 },
     Movement { id: "baja", name: "bajar el morro 90°", axis: 0, sign: -1.0, degrees: 90.0 },
-    Movement { id: "incd", name: "inclinar a la derecha 90°", axis: 1, sign: 1.0, degrees: 90.0 },
-    Movement { id: "incz", name: "inclinar a la izquierda 90°", axis: 1, sign: -1.0, degrees: 90.0 },
+    Movement { id: "incd", name: "inclinar a la derecha 90°: el lado DERECHO baja hacia la mesa (el mando queda de canto sobre su lado derecho)", axis: 1, sign: 1.0, degrees: 90.0 },
+    Movement { id: "incz", name: "inclinar a la izquierda 90°: el lado IZQUIERDO baja hacia la mesa (el mando queda de canto sobre su lado izquierdo)", axis: 1, sign: -1.0, degrees: 90.0 },
 ];
 
 // ---------------------------------------------------------------------------------------------------------

@@ -448,12 +448,12 @@ fn run_inner(o: &Opts) -> i32 {
     if want(1) && res.is_ok() { res = step_rest(&mut c); }
     if want(2) && res.is_ok() {
         println!("\n== Paso 2: giro a izquierda y derecha ==");
-        println!("   Mando en la postura estándar. «Izquierda» = como girar un volante hacia la izquierda, visto desde arriba.");
+        println!("   Mando en la postura estándar. «Izquierda» = el morro (ZL/ZR) se va hacia TU izquierda, como un coche que gira a la izquierda visto desde arriba (sentido antihorario).");
         for (i, l) in [(0, "2. Girar a la izquierda (z +90°)"), (1, "2. Girar a la derecha (z -90°)")] { if res.is_ok() { res = run_gesture(&mut c, i, l); } }
     }
     if want(3) && res.is_ok() {
         println!("\n== Paso 3: cabeceo (morro arriba/abajo) y alabeo (inclinar a los lados) ==");
-        println!("   Cabeceo: levanta el morro (ZL/ZR) hacia el techo. Alabeo: hunde el lado derecho (o el izquierdo).");
+        println!("   Cabeceo: levanta el morro (ZL/ZR) hacia el techo. Alabeo: «derecha» = el lado DERECHO baja hacia la mesa (queda de canto sobre ese lado); «izquierda» = baja el izquierdo.");
         for (i, l) in [(2, "3. Subir el morro (x +90°)"), (3, "3. Bajar el morro (x -90°)"), (4, "3. Inclinar a la derecha (y +90°)"), (5, "3. Inclinar a la izquierda (y -90°)")] { if res.is_ok() { res = run_gesture(&mut c, i, l); } }
     }
     if want(4) && res.is_ok() { res = step_posture(&mut c); }
