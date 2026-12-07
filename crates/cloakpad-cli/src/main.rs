@@ -45,6 +45,7 @@ fn take_flag(args: &mut Vec<String>, names: &[&str]) -> bool {
 const USAGE: &str = "Usage: cloakpad-cli [--json] [--yes] <command>
   Queries (accept --json):  status | list | pad-info | diag | profiles list | library list | library search <text> [--verified] | library show <id>
                             schema <settings|profile|library-entry|control> | hh-status | install-check <hidhide|vigem>
+                            update-check (asks GitHub for the newest release; changes nothing)
   Actions:                  hh-restore | run [secs] [xbox360|ds4] | daemon [--simulate] [--seconds N] | ctl <command> [json-args] | mcp
   Tools and tests:          read [secs] | imu [secs] | gyro-test [--auto] | gyro-analyze <data.csv> | selftest
   Exit codes: 0 ok | 1 error | 2 usage | 3 not found / no controller | 4 access denied | 5 busy | 6 no running instance
@@ -61,6 +62,7 @@ fn main() {
     let kind = args.iter().find_map(|a| OutputKind::from_id(a)).unwrap_or(OutputKind::Xbox360);
     match args.first().map(String::as_str) {
         Some("install-check") => std::process::exit(install_check(args.get(1).map(String::as_str).unwrap_or(""))),
+        Some("update-check") => std::process::exit(update_check()),
         Some("hh-status") => std::process::exit(hh_status()),
         Some("hh-restore") => { let _lock = exclusive(); std::process::exit(match cloak::restore() {
             Ok(()) => out::ok(json!({ "restored": true, "hider": platform::HIDER_NAME }), || format!("{} restored (or there was nothing to restore).", platform::HIDER_NAME)),
@@ -104,6 +106,22 @@ fn install_check(id: &str) -> i32 {
         Ok(o) => out::ok(
             json!({ "dry_run": true, "component": c.id(), "repo": c.repo(), "tag": o.tag, "signer": o.signer, "sha256": o.sha256, "already_installed_and_ready": o.ready }),
             || format!("OK (dry run): {} {} signed by \"{}\", SHA-256 {}; already installed and ready: {}", c.repo(), o.tag, o.signer, o.sha256, o.ready)),
+        Err(e) => out::fail(e.code(), &e.detail(), exit::ERROR),
+    }
+}
+
+/// Explicit user command: asks GitHub for the newest release and compares it with this build. Same logic and limits as
+/// the app's optional check (`cloakpad_core::update`), but it runs whatever the app's setting says and stores nothing.
+/// It only reports: the installer download exists only behind the app's Update button.
+fn update_check() -> i32 {
+    match cloakpad_core::update::check_now() {
+        Ok(r) => out::ok(
+            json!({ "current": r.current, "latest": r.latest, "update_available": r.update_available, "prerelease": r.prerelease, "url": r.url }),
+            || match (&r.latest, r.update_available) {
+                (Some(l), true) => format!("Version {l} is available (you have {}): {}", r.current, r.url.as_deref().unwrap_or("")),
+                (Some(l), false) => format!("You are up to date (you have {}, newest release {l}).", r.current),
+                (None, _) => format!("No release found (you have {}).", r.current),
+            }),
         Err(e) => out::fail(e.code(), &e.detail(), exit::ERROR),
     }
 }

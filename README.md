@@ -87,10 +87,14 @@ Full table and diagnostics: [docs/CONTROLLERS.md](docs/CONTROLLERS.md). **Tried 
 
 ## Privacy
 
-No telemetry, no accounts, no auto-update, and Cloakpad never sends anything by itself. The only network connection it
-can make is the optional **Install for me** button (official HidHide/ViGEmBus installers from GitHub, signature-checked).
-Logs stay on your PC; problem reports are manual, previewed and pasted by you. If WebView2 is missing, the installer
-(not the app) downloads Microsoft's WebView2 bootstrapper.
+No telemetry, no accounts, no auto-update, and Cloakpad never sends anything about you. The only network uses are:
+the optional **Install for me** button (official HidHide/ViGEmBus installers from GitHub, signature-checked), Microsoft's
+WebView2 bootstrapper (downloaded by the installer, not the app, only if WebView2 is missing), and an optional
+**update notice** that is **off by default** (Settings > Expert): at most once a day it asks the GitHub API for the newest
+release and, if there is a newer one, shows a banner. It sends no identifier and downloads nothing by itself: only if you
+press **Update** does it download the installer, verify its SHA-256 against the release's `SHA256SUMS.txt`, quit cleanly and
+run it (installer copies only; portable/Scoop copies open the release page). `cloakpad-cli update-check` only reports.
+Logs stay on your PC; problem reports are manual, previewed and pasted by you.
 Details: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Help and docs

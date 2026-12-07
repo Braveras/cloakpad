@@ -7,7 +7,7 @@ User-facing docs: [README.md](README.md). Automation surface: [docs/automation.m
 
 A Rust workspace that hides a physical game controller (HidHide on Windows, evdev grab on Linux) and presents a virtual
 Xbox 360 / DualShock 4 (ViGEmBus / uinput), with per-game profiles, button/stick/gyro tuning and a profile library.
-Windows is the primary target. No telemetry and no network (single, opt-in exception: `install.rs`).
+Windows is the primary target. No telemetry. The only network uses are opt-in: `install.rs` ("Install for me"), the WebView2 bootstrapper (installer only, if missing) and `update.rs` / `selfupdate.rs` (optional new-version notice, off by default, and its Update button).
 
 ## Architecture map
 
@@ -22,7 +22,14 @@ crates/cloakpad-core/src
   library.rs     profiles/*.json embedded at build time (build.rs); strict validation; search; import.
   control/       Local control channel (see below): mod.rs protocol, backend.rs, pipe.rs, schema.rs, tests.rs.
   diag.rs report.rs applog.rs redact.rs   Diagnostics, redacted support report, rotating log, crash reports.
-  install.rs     "Install for me": the only network code (curl.exe, closed URL list, signature check).
+  install.rs     "Install for me": network code (curl.exe, closed URL list, signature check).
+  update.rs      Optional update notice (off by default, `updates.check_enabled`): one allow-listed GitHub API URL via the same
+                 curl.exe hardening; reads the releases list. Banner "What's new" opens the release page.
+  selfupdate.rs  The banner's "Update" button: downloads Cloakpad_<ver>_x64-setup.exe + SHA256SUMS.txt (allow-listed URLs,
+                 github hosts only for redirects), checks the SHA-256 (and Authenticode: unsigned allowed while
+                 `REQUIRE_SIGNATURE` is false), then a detached PowerShell helper runs it `/S` after the app quit normally and
+                 starts the new version. Only for NSIS-installed copies (`install_location_ok`); others open the release page.
+                 Only from an explicit click in the app (`app/src/update.rs::update_install`): NEVER add it to the CLI, MCP or control whitelist.
   platform/      One backend per OS: windows (HidHide IOCTL, ViGEm, named mutex), linux, unsupported.
 crates/cloakpad-cli/src   main.rs (dispatch), out.rs (--json envelope, exit codes), client.rs (pipe client + offline
                           fallback), local.rs (offline backend), cmds.rs, daemon.rs, mcp.rs (+ mcp/tests.rs), gyro_*.rs
@@ -63,7 +70,7 @@ UPDATE_SCHEMAS=1 cargo test -p cloakpad-cli --test schemas   # regenerate docs/s
 * **Never touch HidHide or Cloak on a real machine while testing** (no `hh-restore`, `run`, `selftest`, no real `set_enabled`).
   Anything that touches HidHide must be undoable (backup + restore). Only the engine thread talks to HidHide (it allows
   one handle).
-* **No new network access**, no new network crates.
+* **No new network access**, no new network crates (only `install.rs`, `update.rs` and `selfupdate.rs` exist; the app downloads and runs an installer ONLY after the user clicks Update, hash-verified against the release's `SHA256SUMS.txt`). `updates` is never part of the settings import/export, like `control`.
 * New UI strings: add them to a NEW file under `ui/i18n/` (see `control.js`, `install.js`, `gyro2.js`) for all 8
   languages with the same `{placeholders}`, and add one `<script>` tag in `index.html`. `node tools/check-i18n.js` must pass.
 * Machine-readable CLI output goes through `out::ok` / `out::fail`; exit codes are documented and stable.

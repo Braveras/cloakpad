@@ -97,7 +97,7 @@ impl InstallError {
 // ───────────────────────── closed URL list ─────────────────────────
 
 /// Splits `https://host/path` (no port, user or odd characters). Returns (lowercase host, path).
-fn split_https(url: &str) -> Option<(String, &str)> {
+pub(crate) fn split_https(url: &str) -> Option<(String, &str)> {
     let rest = url.strip_prefix("https://")?;
     if url.chars().any(|c| c.is_control() || c.is_whitespace() || c == '\\') { return None; }
     let i = rest.find('/')?;
@@ -311,7 +311,7 @@ fn open_locked(p: &Path) -> std::io::Result<std::fs::File> { std::fs::File::open
 
 // ───────────────────────── backend real (Windows) ─────────────────────────
 
-fn sys32(exe: &str) -> PathBuf {
+pub(crate) fn sys32(exe: &str) -> PathBuf {
     let root = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
     if exe == "powershell.exe" { root.join("System32").join("WindowsPowerShell").join("v1.0").join(exe) } else { root.join("System32").join(exe) }
 }
@@ -320,16 +320,16 @@ fn sys32(exe: &str) -> PathBuf {
 /// (other PowerShell versions, user paths…): that can prevent loading `Microsoft.PowerShell.Security`
 /// (`Get-AuthenticodeSignature`) and is also a way for a foreign module to be loaded inside the signature
 /// check.
-fn ps_modules() -> PathBuf { sys32("powershell.exe").parent().map(|p| p.join("Modules")).unwrap_or_default() }
+pub(crate) fn ps_modules() -> PathBuf { sys32("powershell.exe").parent().map(|p| p.join("Modules")).unwrap_or_default() }
 
-fn quiet(c: &mut Command) -> &mut Command {
+pub(crate) fn quiet(c: &mut Command) -> &mut Command {
     #[cfg(windows)]
     { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); } // CREATE_NO_WINDOW
     c
 }
 
 /// Waits for the process with a time limit; if exceeded, kills it. Returns (code, stdout, stderr).
-fn wait_limited(mut child: std::process::Child, timeout: Duration) -> Result<(i32, String, String), InstallError> {
+pub(crate) fn wait_limited(mut child: std::process::Child, timeout: Duration) -> Result<(i32, String, String), InstallError> {
     let t0 = Instant::now();
     loop {
         match child.try_wait() {

@@ -51,8 +51,9 @@ function rustFiles(dir, out) {
 //  - the CLI / MCP crates: console output for developers
 //  - control/: the local control channel (CLI/MCP), developer-facing English
 //  - install.rs: the UI shows the translated inst.err.* / inst.ok.* text; the technical `detail` is appended verbatim
+//  - core/src/update.rs, selfupdate.rs: the UI shows the translated upd.res.* text (by error code); the technical `detail` is only for the CLI/log
 //  - library.rs: validation errors for profile-library contributors (English, like profiles/*.json)
-const IGNORE_DIRS = ['platform/linux/', 'platform/unsupported.rs', 'control/', 'install.rs', 'library.rs'];
+const IGNORE_DIRS = ['platform/linux/', 'platform/unsupported.rs', 'control/', 'install.rs', 'cloakpad-core/src/update.rs', 'cloakpad-core/src/selfupdate.rs', 'library.rs'];
 const files = [...rustFiles(path.join(root, 'crates', 'cloakpad-core', 'src'), []), ...rustFiles(path.join(root, 'crates', 'cloakpad-app', 'src'), [])]
   .filter((f) => !IGNORE_DIRS.some((d) => f.split(path.sep).join('/').includes(d)));
 

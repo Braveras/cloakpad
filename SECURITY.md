@@ -1,7 +1,10 @@
 # Security
 
 Cloakpad is a Windows desktop application that **makes no network requests except the opt-in "Install for me"
-download** (see [docs/PRIVACY.md](docs/PRIVACY.md)), but it interacts with two drivers (HidHide and ViGEmBus) and
+download, the WebView2 bootstrapper (installer only, if WebView2 is missing) and the optional update check (off by
+default; it reads the public GitHub releases list and, only after you click *Update* in the banner, downloads the installer,
+verifies its SHA-256 against the release's `SHA256SUMS.txt` and runs it)** (see
+[docs/PRIVACY.md](docs/PRIVACY.md)), but it interacts with two drivers (HidHide and ViGEmBus) and
 modifies HidHide's list of hidden devices, so a bug could leave a controller hidden or allow that list to be abused.
 
 Also in scope: the **local control pipe** (a Windows named pipe, **off by default**, restricted to the current user, used by

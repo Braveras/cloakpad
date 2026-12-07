@@ -68,6 +68,6 @@ If you cannot make a PR, open an issue with the [new profile](.github/ISSUE_TEMP
 
 ## Rules
 
-* Cloakpad does no telemetry and makes no network requests, with the single exception of "Install for me" (`cloakpad-core/src/install.rs`): only when the button is pressed, using `curl.exe` and a closed list of addresses. Do not add others or network libraries.
+* Cloakpad does no telemetry and makes no network requests, with two opt-in exceptions: "Install for me" (`cloakpad-core/src/install.rs`, only when the button is pressed) and the update notice (`cloakpad-core/src/update.rs`, off by default; its Update button in `selfupdate.rs` downloads and runs an installer only after the user clicks it, hash-verified against the release's `SHA256SUMS.txt`), both using `curl.exe` and a closed list of addresses. Do not add others or network libraries.
 * Any change that touches HidHide must be reversible (backup + restore).
 * Keep changes small and focused; describe how you tested them (the [PR template](.github/PULL_REQUEST_TEMPLATE.md) helps).

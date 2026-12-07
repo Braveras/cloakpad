@@ -353,6 +353,8 @@ pub struct Settings {
     pub profiles: Vec<Profile>,
     /// Local control channel (named pipe) used by the CLI and MCP server. Off by default; see `crate::control`.
     pub control: ControlSettings,
+    /// Optional "new version available" check; off by default. See `crate::update`.
+    pub updates: UpdateSettings,
 }
 
 /// Settings of the local control channel (`crate::control`). Deliberately NOT part of the shareable export
@@ -364,6 +366,24 @@ pub struct ControlSettings {
     /// Let other programs running as the same Windows user (CLI, MCP server, AI agents) control Cloakpad
     /// through the named pipe `cloakpad-control-<user>`. Default: `false`.
     pub enabled: bool,
+}
+
+/// Settings of the optional update check (`crate::update`). Like `control`, deliberately NOT part of the shareable
+/// export, so a pasted configuration can never switch it on.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct UpdateSettings {
+    /// Ask GitHub, at most once per 24 h at startup, whether a newer release exists. Default: `false`.
+    pub check_enabled: bool,
+    /// Unix time (seconds) of the last attempt, successful or not. 0 = never.
+    pub last_check: u64,
+    /// Newest release found by the last successful check (`X.Y.Z`), or empty.
+    pub latest: String,
+    /// The newest release is flagged as a pre-release on GitHub.
+    pub latest_prerelease: bool,
+    /// Version (`X.Y.Z`) whose notice the user dismissed.
+    pub dismissed: String,
 }
 
 impl Default for Settings {
@@ -383,6 +403,7 @@ impl Default for Settings {
             tuning: Tuning::default(),
             profiles: vec![],
             control: ControlSettings::default(),
+            updates: UpdateSettings::default(),
         }
     }
 }
@@ -411,6 +432,9 @@ impl Settings {
         self.library_ignored.sort();
         self.library_ignored.dedup();
         self.library_ignored.truncate(500);
+        for v in [&mut self.updates.latest, &mut self.updates.dismissed] {
+            if crate::update::parse_version(v).is_none() { v.clear(); }
+        }
         let mut seen = std::collections::HashSet::new();
         self.profiles.retain_mut(|p| {
             let Some(exe) = normalize_exe(&p.exe) else { return false };
@@ -711,6 +735,20 @@ mod tests {
         assert!(w.is_none());
         assert!(!l.profiles[0].passthrough && l.profiles[0].output.as_deref() == Some("ds4"));
         assert!(l.profiles[1].passthrough);
+    }
+
+    #[test]
+    fn update_check_is_off_by_default_and_sanitized() {
+        assert_eq!(Settings::default().updates, UpdateSettings::default());
+        assert!(!Settings::default().updates.check_enabled);
+        // old settings files (without the section) load with it off
+        let p = tmpdir("upd").join("s.json");
+        fs::write(&p, r#"{"output":"ds4","control":{"enabled":false}}"#).unwrap();
+        let (l, w) = Settings::load_from(&p);
+        assert!(w.is_none() && !l.updates.check_enabled && l.updates.last_check == 0);
+        // junk versions are dropped on load
+        let s = Settings { updates: UpdateSettings { latest: "v<script>".into(), dismissed: "0.2.0".into(), ..Default::default() }, ..Default::default() }.sanitized();
+        assert_eq!((s.updates.latest.as_str(), s.updates.dismissed.as_str()), ("", "0.2.0"));
     }
 
     // ── advanced gyro: migration, sanitizing and export ──

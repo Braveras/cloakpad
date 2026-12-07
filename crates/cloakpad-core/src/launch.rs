@@ -9,8 +9,8 @@ pub const ALLOWED_URLS: &[&str] = &[
 // The list is the same on all platforms: they are the Windows driver pages. On Linux
 // the interface does not need them (there are no drivers to install), but the closed list still protects.
 
-/// Fixed download list, or a Cloakpad issues page (`issue::is_allowed`, the only dynamic route).
-pub fn url_allowed(url: &str) -> bool { ALLOWED_URLS.contains(&url) || crate::issue::is_allowed(url) }
+/// Fixed download list, a Cloakpad issues page (`issue::is_allowed`) or a Cloakpad release page with a strict `vX.Y.Z` tag (`update::is_release_page`).
+pub fn url_allowed(url: &str) -> bool { ALLOWED_URLS.contains(&url) || crate::issue::is_allowed(url) || crate::update::is_release_page(url) }
 
 /// Opens a URL from the closed list in the browser. Each platform uses its opener without going through a shell.
 pub fn open_url(url: &str) -> Result<(), String> {
