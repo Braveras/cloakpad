@@ -962,7 +962,7 @@
       }
     }
     // Bluetooth: Switch Pro implementado pero pendiente de verificar con un mando real; DualShock 4 / DualSense sin hardware.
-    $('expbadge').hidden = !(s.input && (!s.input.verified || s.input.bus === 'bluetooth'));
+    $('expbadge').hidden = !(s.input && !s.input.verified);
     { const bb = $('busbadge'), bus = s.input && s.input.bus; bb.hidden = !(bus === 'usb' || bus === 'bluetooth'); if (!bb.hidden) { bb.textContent = t('in.bus.' + bus); bb.dataset.bus = bus; } }
     $('recal').disabled = !s.pad_connected;
   }
@@ -1418,7 +1418,7 @@
     if (s.paused_by) return [t('note.paused', { profile: s.paused_by }), ''];
     if (/no se pudo|error|dañados/i.test(s.message || '')) return [tm(s.message), 'warn']; // la detección va sobre el texto original en español
     if (!s.pad_connected) return [t(s.enabled ? 'note.waitEnabled' : 'note.connect'), ''];
-    if (s.input && (!s.input.verified || s.input.bus === 'bluetooth') && !s.hidden) return [t('note.experimental', { name: tm(s.input.name) }), 'warn'];
+    if (s.input && !s.input.verified && !s.hidden) return [t('note.experimental', { name: tm(s.input.name) }), 'warn'];
     if (s.hidden) return [s.auto && s.profile ? t('note.profile', { profile: s.profile }) : t('note.hidden', { out: s.output.name }), ''];
     if (s.enabled) return [s.message ? tm(s.message) : t('note.activating'), ''];
     return [t('note.ready', { out: s.output.name }), ''];

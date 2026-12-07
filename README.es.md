@@ -75,7 +75,7 @@ Windows SmartScreen avisará (ver [docs/RELEASE.md](docs/RELEASE.md)); comprueba
 | Mando | Estado | Notas |
 |---|---|---|
 | Nintendo Switch Pro (USB) | **Verificado** con mando real | Calibración automática del centro de los sticks |
-| Nintendo Switch Pro (Bluetooth) | **Implementado, pendiente de verificar** | Mismo parseo que por USB (botones, sticks, batería, giroscopio, vibración); solo cambia la activación. Probado con informes sintéticos |
+| Nintendo Switch Pro (Bluetooth) | **Verificado** con mando real | Detección, botones, giroscopio, vibración y reconexión automática comprobados con un mando real |
 | DualShock 4 (USB) | Experimental, **sin probar con hardware real** | Escrito a partir de documentación del driver de Linux |
 | DualSense y DualSense Edge (USB) | Experimental, **sin probar con hardware real** | Igual |
 | DualShock 4 y DualSense (Bluetooth) | Experimental, **sin hardware** | Informes 0x11 / 0x31 con CRC32, según `hid-sony` / `hid-playstation`; vibración desactivada |

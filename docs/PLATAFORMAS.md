@@ -134,7 +134,7 @@ juego, es el límite de hidraw explicado arriba.
 * `DeviceInfo.bus` (`Usb | Bluetooth | Unknown`, `pad::Bus`): se deduce primero de la ruta / Instance ID (Windows:
   `BTHENUM`, el UUID del perfil HID `{00001124-0000-1000-8000-00805f9b34fb}` o `HID\VID_`; Linux: `/0005:` Bluetooth, `/0003:` USB)
   y, si no es concluyente, de `bus_type()` de hidapi 2.6. La interfaz lo muestra en «Tu mando».
-* **Switch Pro por Bluetooth** (implementado, **pendiente de verificar**): sin comandos `0x80`; informe de salida `0x01` de
+* **Switch Pro por Bluetooth** (implementado y **verificado con mando real**: detección, botones, giroscopio, vibración y reconexión): sin comandos `0x80`; informe de salida `0x01` de
   49 bytes (contador, vibración neutra, subcomando `0x03` = `0x30`), luego `0x48` (vibración), `0x30` (luz de jugador),
   `0x40` (IMU) y lectura de la SPI; informe `0x30` con los mismos offsets que por USB; vibración por el informe `0x10`. Si el
   mando vuelve en modo simple (`0x3F`), se repite la orden. Fuente: dekuNukem, `bluetooth_hid_notes.md`, `imu_sensor_notes.md`.
