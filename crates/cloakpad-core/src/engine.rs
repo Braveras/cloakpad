@@ -94,6 +94,8 @@ pub struct Snapshot {
     pub motion: Option<Motion>,
     /// Estado de la última calibración del giroscopio (mismo formato que `calib`).
     pub gyro_calib: Option<Calib>,
+    /// Vista previa en vivo del giroscopio: salida resultante, puerta, ratchet y flick stick (`gyro::GyroInfo`).
+    pub gyro_info: crate::gyro::GyroInfo,
     /// La plataforma puede mover el ratón (giroscopio → ratón).
     pub mouse_supported: bool,
     /// Restauración tras un cierre inesperado, pendiente de que el usuario la descarte.
@@ -118,7 +120,7 @@ impl Default for Snapshot {
     fn default() -> Self {
         Self {
             hidhide_ok: false, vigem_ok: false, pad_connected: false, enabled: false, manual: false, auto: false,
-            profile: None, paused_by: None, hidden: false, virtual_connected: false, xinput_slot: None, state: None, raw: None, calib: None, battery: None, motion: None, gyro_calib: None, mouse_supported: platform::mouse_supported(), recovery: None, hz: 0.0,
+            profile: None, paused_by: None, hidden: false, virtual_connected: false, xinput_slot: None, state: None, raw: None, calib: None, battery: None, motion: None, gyro_calib: None, gyro_info: Default::default(), mouse_supported: platform::mouse_supported(), recovery: None, hz: 0.0,
             shift_active: false, rumble_supported: false,
             message: String::new(), crashed: false, input: None, devices: vec![], output: OutputKind::Xbox360,
             settings: Settings::default(),
@@ -363,6 +365,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
     let mut calib_id = 0u32;
     let mut gyro_calib_id = 0u32;
     let mut motion_sample: Option<Motion> = None;
+    let mut gyro_view = crate::gyro::GyroInfo::default();
     let mut raw_sample: Option<PadState> = None;
     let mut sel: Option<String> = None;
     let (mut want_prev, mut out_prev) = (false, decision.output.clone());
@@ -615,6 +618,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     let ap = tuning::apply_motion(st, &decision.tuning, t0.elapsed().as_millis() as u64, &mut tstate, motion.as_ref(), emu.is_some() && platform::mouse_supported());
                     // giroscopio → ratón: solo con Cloak activo (sin él los ajustes no se aplican a nada)
                     if emu.is_some() && ap.mouse != (0, 0) { platform::mouse_move(ap.mouse.0, ap.mouse.1); }
+                    gyro_view = ap.gyro;
                     let st = ap.state;
                     shift_now = ap.shift;
                     sample = Some(st);
@@ -685,6 +689,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
         s.pad_connected = pad.is_some();
         s.battery = pad.as_ref().and_then(|p| p.battery());
         s.motion = if pad.is_some() { motion_sample } else { None };
+        s.gyro_info = if pad.is_some() { gyro_view } else { Default::default() };
         s.hidden = emu.is_some();
         s.virtual_connected = emu.is_some();
         s.xinput_slot = emu.as_ref().and_then(|e| e.slot);

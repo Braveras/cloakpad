@@ -96,6 +96,8 @@ struct Status {
     /// Giroscopio (°/s, sin sesgo) y acelerómetro (g) del mando físico; ceros si no hay movimiento.
     gyro: [f32; 3],
     accel: [f32; 3],
+    /// Vista previa del giroscopio: salida resultante, puerta, ratchet y flick stick.
+    gyro_out: GyroOutDto,
     /// La plataforma puede mover el ratón (giroscopio → ratón).
     mouse_supported: bool,
     /// Batería del mando físico; ausente si el modelo no la informa.
@@ -106,6 +108,31 @@ struct Status {
     devices: Vec<Device>,
     output: Output,
     settings: Settings,
+}
+
+/// Vista previa del giroscopio para la interfaz (`gyro::GyroInfo` con el stick normalizado a -1..1).
+#[derive(Serialize)]
+struct GyroOutDto {
+    active: bool,
+    gate_open: bool,
+    ratchet: bool,
+    /// Aportación del giro (y del flick stick) al stick derecho, -1..1 (Y positivo = arriba).
+    stick: [f32; 2],
+    /// Velocidad de ratón resultante en píxeles/s (x derecha, y abajo).
+    mouse_rate: [f32; 2],
+    flick_down: bool,
+    flick_active: bool,
+    /// Último ángulo de flick stick detectado (°, 0 = delante, + = derecha).
+    flick_angle: Option<f32>,
+}
+
+impl From<cloakpad_core::gyro::GyroInfo> for GyroOutDto {
+    fn from(i: cloakpad_core::gyro::GyroInfo) -> Self {
+        Self {
+            active: i.active, gate_open: i.gate_open, ratchet: i.ratchet, stick: norm(i.stick), mouse_rate: [i.mouse_rate.0, i.mouse_rate.1],
+            flick_down: i.flick_down, flick_active: i.flick_active, flick_angle: i.flick_angle,
+        }
+    }
 }
 
 fn norm(v: (i16, i16)) -> [f32; 2] {
@@ -154,6 +181,7 @@ fn get_status(engine: State<Engine>) -> Status {
         gyro_calib: s.gyro_calib.map(|c| CalibDto { id: c.id, state: c.state, text: c.text }),
         gyro: s.motion.map_or([0.0; 3], |m| m.gyro),
         accel: s.motion.map_or([0.0; 3], |m| m.accel),
+        gyro_out: GyroOutDto::from(s.gyro_info),
         mouse_supported: s.mouse_supported,
         battery: s.battery,
         recovery: s.recovery.map(|r| RecoveryDto { ok: r.ok, text: r.text }),

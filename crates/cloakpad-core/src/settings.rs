@@ -68,6 +68,48 @@ pub enum GyroGate {
     Disable,
 }
 
+/// En qué unidades se expresa la sensibilidad del giroscopio.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum GyroUnits {
+    /// Antigua (la de las versiones anteriores): `sensitivity` es un múltiplo sin referencia física
+    /// (stick: 1,0 = 100 °/s al tope; ratón: 4 px/grado). Es lo que se asigna a los archivos que no traen `units`.
+    Legacy,
+    /// «Una vuelta completa del juego = `turn_deg` grados de giro de muñeca» (valor por defecto de los perfiles nuevos).
+    #[default]
+    Turn,
+    /// Calibración «real world» clásica: grados del juego = grados reales × `real_world` × `sensitivity`.
+    Real,
+}
+
+fn legacy_units() -> GyroUnits { GyroUnits::Legacy }
+
+pub const GYRO_TURN_DEG_DEFAULT: f32 = 180.0;
+pub const GYRO_TURN_DEG_MIN: f32 = 20.0;
+pub const GYRO_TURN_DEG_MAX: f32 = 1440.0;
+pub const GYRO_REAL_DEFAULT: f32 = 1.0;
+pub const GYRO_REAL_MIN: f32 = 0.1;
+pub const GYRO_REAL_MAX: f32 = 10.0;
+pub const GYRO_STICK_DPS_DEFAULT: f32 = 180.0;
+pub const GYRO_STICK_DPS_MIN: f32 = 20.0;
+pub const GYRO_STICK_DPS_MAX: f32 = 2000.0;
+pub const GYRO_PX360_DEFAULT: f32 = 8000.0;
+pub const GYRO_PX360_MIN: f32 = 200.0;
+pub const GYRO_PX360_MAX: f32 = 200_000.0;
+pub const GYRO_WINDOW_MAX: u8 = 100;
+pub const GYRO_SMOOTH_THR_DEFAULT: f32 = 30.0;
+pub const GYRO_SMOOTH_THR_MAX: f32 = 300.0;
+pub const GYRO_ACCEL_MAX: f32 = 4.0;
+pub const GYRO_ACCEL_SPEED_DEFAULT: f32 = 150.0;
+pub const GYRO_ACCEL_SPEED_MIN: f32 = 20.0;
+pub const GYRO_ACCEL_SPEED_MAX: f32 = 600.0;
+pub const GYRO_FLICK_THR_DEFAULT: u8 = 90;
+pub const GYRO_FLICK_THR_MIN: u8 = 50;
+pub const GYRO_FLICK_TIME_DEFAULT: u16 = 100;
+pub const GYRO_FLICK_TIME_MIN: u16 = 20;
+pub const GYRO_FLICK_TIME_MAX: u16 = 500;
+pub const GYRO_FLICK_SMOOTH_MAX: u16 = 300;
+
 pub const GYRO_SENS_DEFAULT: f32 = 1.0;
 pub const GYRO_SENS_MIN: f32 = 0.1;
 pub const GYRO_SENS_MAX: f32 = 10.0;
@@ -97,6 +139,37 @@ pub struct GyroTuning {
     /// Botón canónico de activación (`None` = el giro actúa siempre).
     pub button: Option<String>,
     pub gate: GyroGate,
+
+    // ── giroscopio avanzado (todo con valor por defecto: los archivos antiguos cargan sin estos campos) ──
+    /// Unidades de la sensibilidad. Un archivo antiguo sin este campo se interpreta como `Legacy`.
+    #[serde(default = "legacy_units")]
+    pub units: GyroUnits,
+    /// `Turn`: grados de giro de muñeca para una vuelta completa (360°) del juego.
+    pub turn_deg: f32,
+    /// `Real`: factor de calibración real (1,0 = el mando gira la vista 1:1). Se multiplica por `sensitivity`.
+    pub real_world: f32,
+    /// Salida a stick (`Turn`/`Real`): velocidad de giro de la cámara del juego con el stick al tope (°/s).
+    pub stick_turn_dps: f32,
+    /// Salida a ratón (`Turn`/`Real`): píxeles de ratón que dan una vuelta completa en el juego.
+    pub mouse_px_360: f32,
+    /// Botón de «ratchet»: mientras se mantiene, el giro se pausa (como levantar el ratón).
+    pub ratchet_button: Option<String>,
+    /// Suavizado por ventana corta (ms, 0 = sin él): media de las últimas muestras.
+    pub smooth_window_ms: u8,
+    /// Por encima de esta velocidad (°/s) el suavizado por ventana se anula (sin latencia en giros rápidos); 0 = siempre.
+    pub smooth_threshold: f32,
+    /// Aceleración por velocidad: ganancia extra máxima (0 = sin aceleración; 1 = hasta el doble).
+    pub accel: f32,
+    /// Velocidad (°/s del mando) a la que se alcanza la ganancia extra completa.
+    pub accel_speed: f32,
+    /// Flick stick: el stick derecho físico fija una dirección y gira la vista de golpe.
+    pub flick: bool,
+    /// Flick stick: umbral del stick (% del recorrido) a partir del cual se detecta la dirección.
+    pub flick_threshold: u8,
+    /// Flick stick: duración del giro inicial (ms).
+    pub flick_time_ms: u16,
+    /// Flick stick: suavizado (ms) del giro al mover el stick mientras se mantiene.
+    pub flick_smooth_ms: u16,
 }
 
 impl Default for GyroTuning {
@@ -104,6 +177,10 @@ impl Default for GyroTuning {
         Self {
             mode: GyroMode::Off, axes: GyroAxes::Turn, sensitivity: GYRO_SENS_DEFAULT, deadzone: GYRO_DZ_DEFAULT,
             smoothing: 0, invert_x: false, invert_y: false, limit: 100, button: None, gate: GyroGate::Hold,
+            units: GyroUnits::Turn, turn_deg: GYRO_TURN_DEG_DEFAULT, real_world: GYRO_REAL_DEFAULT,
+            stick_turn_dps: GYRO_STICK_DPS_DEFAULT, mouse_px_360: GYRO_PX360_DEFAULT, ratchet_button: None,
+            smooth_window_ms: 0, smooth_threshold: GYRO_SMOOTH_THR_DEFAULT, accel: 0.0, accel_speed: GYRO_ACCEL_SPEED_DEFAULT,
+            flick: false, flick_threshold: GYRO_FLICK_THR_DEFAULT, flick_time_ms: GYRO_FLICK_TIME_DEFAULT, flick_smooth_ms: 0,
         }
     }
 }
@@ -116,6 +193,18 @@ impl GyroTuning {
         self.smoothing = self.smoothing.min(100);
         self.limit = self.limit.clamp(GYRO_LIMIT_MIN, 100);
         if self.button.as_deref().is_some_and(|b| !real_button(b)) { self.button = None; }
+        if self.ratchet_button.as_deref().is_some_and(|b| !real_button(b)) { self.ratchet_button = None; }
+        self.turn_deg = fin(self.turn_deg, GYRO_TURN_DEG_DEFAULT).clamp(GYRO_TURN_DEG_MIN, GYRO_TURN_DEG_MAX);
+        self.real_world = fin(self.real_world, GYRO_REAL_DEFAULT).clamp(GYRO_REAL_MIN, GYRO_REAL_MAX);
+        self.stick_turn_dps = fin(self.stick_turn_dps, GYRO_STICK_DPS_DEFAULT).clamp(GYRO_STICK_DPS_MIN, GYRO_STICK_DPS_MAX);
+        self.mouse_px_360 = fin(self.mouse_px_360, GYRO_PX360_DEFAULT).clamp(GYRO_PX360_MIN, GYRO_PX360_MAX);
+        self.smooth_window_ms = self.smooth_window_ms.min(GYRO_WINDOW_MAX);
+        self.smooth_threshold = fin(self.smooth_threshold, GYRO_SMOOTH_THR_DEFAULT).clamp(0.0, GYRO_SMOOTH_THR_MAX);
+        self.accel = fin(self.accel, 0.0).clamp(0.0, GYRO_ACCEL_MAX);
+        self.accel_speed = fin(self.accel_speed, GYRO_ACCEL_SPEED_DEFAULT).clamp(GYRO_ACCEL_SPEED_MIN, GYRO_ACCEL_SPEED_MAX);
+        self.flick_threshold = self.flick_threshold.clamp(GYRO_FLICK_THR_MIN, 100);
+        self.flick_time_ms = self.flick_time_ms.clamp(GYRO_FLICK_TIME_MIN, GYRO_FLICK_TIME_MAX);
+        self.flick_smooth_ms = self.flick_smooth_ms.min(GYRO_FLICK_SMOOTH_MAX);
         self
     }
 }
@@ -587,5 +676,91 @@ mod tests {
         assert!(w.is_none());
         assert!(!l.profiles[0].passthrough && l.profiles[0].output.as_deref() == Some("ds4"));
         assert!(l.profiles[1].passthrough);
+    }
+
+    // ── giroscopio avanzado: migración, saneado y exportación ──
+
+    fn advanced_gyro() -> GyroTuning {
+        GyroTuning {
+            mode: GyroMode::Mouse, units: GyroUnits::Real, turn_deg: 270.0, real_world: 1.7, sensitivity: 2.5, stick_turn_dps: 240.0, mouse_px_360: 9000.0,
+            ratchet_button: Some("LB".into()), smooth_window_ms: 25, smooth_threshold: 45.0, accel: 1.5, accel_speed: 200.0,
+            flick: true, flick_threshold: 85, flick_time_ms: 140, flick_smooth_ms: 40, button: Some("LT".into()), gate: GyroGate::Hold, ..Default::default()
+        }
+    }
+
+    #[test]
+    fn ajustes_antiguos_del_giro_migran_a_unidades_antiguas_sin_cambiar_nada() {
+        // el JSON de la versión anterior (sin ninguno de los campos nuevos)
+        let old = r#"{"gyro":{"mode":"stick","axes":"tilt","sensitivity":2.5,"deadzone":3.0,"smoothing":20,"invert_x":true,"invert_y":false,"limit":80,"button":"LB","gate":"disable"}}"#;
+        let t: Tuning = serde_json::from_str(old).unwrap();
+        let g = t.gyro.clone();
+        assert_eq!(g.units, GyroUnits::Legacy);
+        assert_eq!((g.mode, g.axes, g.sensitivity, g.deadzone, g.smoothing, g.invert_x, g.limit, g.button.as_deref(), g.gate), (GyroMode::Stick, GyroAxes::Tilt, 2.5, 3.0, 20, true, 80, Some("LB"), GyroGate::Disable));
+        // lo nuevo está apagado o neutro
+        assert!(!g.flick && g.ratchet_button.is_none() && g.accel == 0.0 && g.smooth_window_ms == 0);
+        assert_eq!(t.clone().sanitized().gyro, g);
+        // y se comporta como antes: 25 °/s con sensibilidad 2,5 (100 °/s = tope con 1,0) = 62,5 % del recorrido
+        let m = crate::pad::Motion { gyro: [25.0, 0.0, 0.0], accel: [0.0, 0.0, 1.0] };
+        let g = GyroTuning { smoothing: 0, deadzone: 0.0, ..g };
+        let o = crate::gyro::process(Some(&m), &g, true, true, 10, &mut crate::gyro::GyroState::default());
+        assert!((o.stick.1 as i32 - (0.625f32 * 32767.0) as i32).abs() <= 1, "{o:?}");
+        // y el ratón: 4 px por grado con sensibilidad 1,0
+        let gm = GyroTuning { mode: GyroMode::Mouse, sensitivity: 1.0, ..g };
+        let mut st = crate::gyro::GyroState::default();
+        // (Inclinar + invertir horizontal: h = -gy)
+        let m = crate::pad::Motion { gyro: [0.0, -50.0, 0.0], accel: [0.0, 0.0, 1.0] };
+        crate::gyro::process(Some(&m), &gm, true, true, 0, &mut st);
+        assert_eq!(crate::gyro::process(Some(&m), &gm, true, true, 10, &mut st).mouse.0, 2);
+    }
+
+    #[test]
+    fn perfil_antiguo_con_giro_activado_conserva_su_sensacion_y_los_nuevos_usan_unidades_reales() {
+        // un perfil guardado antes con el giro activado
+        let s: Settings = serde_json::from_str(r#"{"profiles":[{"id":"a","name":"A","exe":"a.exe","enabled":true,"tuning":{"gyro":{"mode":"mouse","sensitivity":3.0}}}]}"#).unwrap();
+        let g = s.sanitized().profiles[0].tuning.clone().unwrap().gyro;
+        assert_eq!((g.mode, g.units, g.sensitivity), (GyroMode::Mouse, GyroUnits::Legacy, 3.0));
+        // un perfil nuevo (por código) parte de unidades reales con valores sensatos
+        let d = GyroTuning::default();
+        assert_eq!((d.units, d.turn_deg, d.mode, d.flick, d.accel), (GyroUnits::Turn, 180.0, GyroMode::Off, false, 0.0));
+        assert_eq!(d.clone().sanitized(), d);
+        // ajustes sin ninguna clave de giro: giro apagado
+        let t: Tuning = serde_json::from_str("{}").unwrap();
+        assert_eq!(t.gyro.mode, GyroMode::Off);
+    }
+
+    #[test]
+    fn giro_avanzado_se_sanea_y_ida_y_vuelta_json() {
+        let g = advanced_gyro();
+        assert_eq!(g.clone().sanitized(), g);
+        let back: GyroTuning = serde_json::from_str(&serde_json::to_string(&g).unwrap()).unwrap();
+        assert_eq!(back, g);
+        let bad = GyroTuning {
+            turn_deg: f32::NAN, real_world: 1e9, stick_turn_dps: -5.0, mouse_px_360: f32::INFINITY, ratchet_button: Some("XX".into()),
+            smooth_window_ms: 255, smooth_threshold: 1e9, accel: -3.0, accel_speed: 0.0, flick_threshold: 3, flick_time_ms: 9000, flick_smooth_ms: 60000, ..Default::default()
+        }.sanitized();
+        assert_eq!((bad.turn_deg, bad.real_world, bad.stick_turn_dps, bad.mouse_px_360), (GYRO_TURN_DEG_DEFAULT, GYRO_REAL_MAX, GYRO_STICK_DPS_MIN, GYRO_PX360_DEFAULT));
+        assert_eq!((bad.ratchet_button, bad.smooth_window_ms, bad.smooth_threshold, bad.accel, bad.accel_speed), (None, GYRO_WINDOW_MAX, GYRO_SMOOTH_THR_MAX, 0.0, GYRO_ACCEL_SPEED_MIN));
+        assert_eq!((bad.flick_threshold, bad.flick_time_ms, bad.flick_smooth_ms), (GYRO_FLICK_THR_MIN, GYRO_FLICK_TIME_MAX, GYRO_FLICK_SMOOTH_MAX));
+        // valores raros de enumerados caen en error de JSON (no se aceptan en silencio)
+        assert!(serde_json::from_str::<GyroTuning>(r#"{"units":"furlongs"}"#).is_err());
+    }
+
+    #[test]
+    fn giro_avanzado_por_perfil_y_exportable() {
+        // cada perfil con sus propios ajustes (el global no se toca) y todo sobrevive a exportar/importar el JSON
+        let global = Tuning { gyro: GyroTuning { mode: GyroMode::Stick, ..Default::default() }, ..Default::default() };
+        let prof = Profile { id: "p".into(), name: "P".into(), exe: "p.exe".into(), tuning: Some(Tuning { gyro: advanced_gyro(), ..Default::default() }), ..Default::default() };
+        let s = Settings { tuning: global.clone(), profiles: vec![prof.clone()], ..Default::default() };
+        let text = serde_json::to_string_pretty(&s).unwrap();
+        let back: Settings = serde_json::from_str(&text).unwrap();
+        let back = back.sanitized();
+        assert_eq!(back.tuning, global);
+        assert_eq!(back.profiles[0].tuning.as_ref().unwrap().gyro, advanced_gyro());
+        for k in ["flick", "ratchet_button", "turn_deg", "units", "smooth_window_ms", "accel_speed"] { assert!(text.contains(k), "{k}"); }
+        // y la entrada de biblioteca que genera «Compartir» lleva los mismos ajustes
+        let e = crate::library::entry_from_profile(&prof).unwrap();
+        let j = serde_json::to_string(&e).unwrap();
+        let e2: crate::library::Entry = serde_json::from_str(&j).unwrap();
+        assert_eq!(e2.tuning.unwrap().gyro, advanced_gyro());
     }
 }
