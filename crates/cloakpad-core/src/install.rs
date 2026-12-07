@@ -316,6 +316,12 @@ fn sys32(exe: &str) -> PathBuf {
     if exe == "powershell.exe" { root.join("System32").join("WindowsPowerShell").join("v1.0").join(exe) } else { root.join("System32").join(exe) }
 }
 
+/// Módulos de Windows PowerShell 5.1 del sistema. El PowerShell hijo NO debe heredar `PSModulePath` del entorno
+/// (otras versiones de PowerShell, rutas de usuario…): puede impedir cargar `Microsoft.PowerShell.Security`
+/// (`Get-AuthenticodeSignature`) y, además, es una vía para que un módulo ajeno se cargue dentro de la comprobación
+/// de la firma.
+fn ps_modules() -> PathBuf { sys32("powershell.exe").parent().map(|p| p.join("Modules")).unwrap_or_default() }
+
 fn quiet(c: &mut Command) -> &mut Command {
     #[cfg(windows)]
     { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); } // CREATE_NO_WINDOW
@@ -390,7 +396,7 @@ impl Backend for System {
             [pscustomobject]@{status=[string]$s.Status;subject=$subj;sha256=$h}|ConvertTo-Json -Compress";
         let child = quiet(Command::new(sys32("powershell.exe"))
             .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", SCRIPT])
-            .env("CLOAKPAD_FILE", file)
+            .env("CLOAKPAD_FILE", file).env("PSModulePath", ps_modules())
             .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()))
             .spawn().map_err(|e| InstallError::BadSignature(format!("no se pudo comprobar la firma: {e}")))?;
         let (code, out, err) = wait_limited(child, Duration::from_secs(60))?;
@@ -419,7 +425,7 @@ pub fn run_elevated(file: &Path, args: &[&str], elevate: bool) -> Result<i32, In
     );
     let child = quiet(Command::new(sys32("powershell.exe"))
         .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &script])
-        .env("CLOAKPAD_FILE", file)
+        .env("CLOAKPAD_FILE", file).env("PSModulePath", ps_modules())
         .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()))
         .spawn().map_err(|e| InstallError::Io(format!("no se pudo lanzar el instalador: {e}")))?;
     let (code, _, _) = wait_limited(child, RUN_TIMEOUT)?;
