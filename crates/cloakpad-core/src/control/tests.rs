@@ -223,7 +223,9 @@ mod windows_pipe {
         // protected DACL, exactly one ACE, and it is ours: no Everyone (WD), Users (BU), Authenticated Users (AU), SYSTEM...
         assert!(sddl.starts_with("D:P"), "{sddl}");
         assert_eq!(sddl.matches('(').count(), 1, "{sddl}");
-        assert!(sddl.contains(&format!(";{sid})")), "{sddl} vs {sid}");
+        // SDDL prints well-known SIDs as aliases: the built-in Administrator (RID 500, e.g. CI runners) shows as "LA"
+        let alias_ok = sid.ends_with("-500") && sddl.contains(";LA)");
+        assert!(sddl.contains(&format!(";{sid})")) || alias_ok, "{sddl} vs {sid}");
         for who in [";WD)", ";BU)", ";AU)", ";SY)", ";BA)", ";AN)", ";NU)"] { assert!(!sddl.contains(who), "{sddl}"); }
         drop(f);
         server.stop();
