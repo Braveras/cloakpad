@@ -1,6 +1,7 @@
 use cloakpad_core::{
-    cloak, devices, dualshock,
+    cloak, devices, diag, dualshock,
     engine::Engine,
+    lock::InstanceLock,
     hidhide::HidHide,
     output::{self, OutputKind, VirtualPad},
     pad::{btn, PadState},
@@ -10,16 +11,28 @@ use hidapi::HidApi;
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
 use std::time::{Duration, Instant};
 
+/// Cloakpad y la CLI modifican HidHide: nunca a la vez. Devuelve el candado o sale.
+fn exclusive() -> InstanceLock {
+    InstanceLock::acquire().unwrap_or_else(|| {
+        eprintln!("Cloakpad (la aplicación u otra CLI) ya está en ejecución. Ciérrala primero.");
+        std::process::exit(3)
+    })
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // Proceso de prueba del diagnóstico (copia del exe lanzada desde %TEMP%).
+    if args.first().map(String::as_str) == Some("--probe-visible") {
+        std::process::exit(diag::probe_main(args.get(1).map(String::as_str).unwrap_or("")));
+    }
     let num: Option<u64> = args.get(1).and_then(|s| s.parse().ok());
     let kind = args.iter().find_map(|a| OutputKind::from_id(a)).unwrap_or(OutputKind::Xbox360);
     match args.first().map(String::as_str) {
         Some("hh-status") => hh_status(),
-        Some("hh-restore") => match cloak::restore() {
+        Some("hh-restore") => { let _lock = exclusive(); match cloak::restore() {
             Ok(()) => println!("HidHide restaurado (o no había nada que restaurar)."),
             Err(e) => { eprintln!("Error: {e}"); std::process::exit(1) }
-        },
+        } }
         Some("list") => list(),
         Some("run") => run(num, kind),
         Some("selftest") => {
@@ -72,11 +85,12 @@ fn read_pad(secs: u64) {
 
 /// Oculta + emula con el motor del núcleo hasta Ctrl+C o `secs`, imprimiendo el estado cada segundo.
 fn run(secs: Option<u64>, kind: OutputKind) {
+    let _lock = exclusive();
     let stop = Arc::new(AtomicBool::new(false));
     { let s = stop.clone(); ctrlc::set_handler(move || s.store(true, Ordering::SeqCst)).unwrap(); }
     let engine = Engine::start();
-    engine.set_output(kind);
-    engine.set_enabled(true);
+    engine.update(move |s| s.output = kind.id().into());
+    engine.set_manual(true);
     let start = Instant::now();
     let mut last_msg = String::new();
     while !stop.load(Ordering::SeqCst) && secs.map_or(true, |s| start.elapsed() < Duration::from_secs(s)) {

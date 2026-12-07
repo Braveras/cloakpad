@@ -1,0 +1,252 @@
+//! Ajustes persistentes (JSON en %APPDATA%/cloakpad/settings.json).
+//! Escritura atómica; si el archivo está corrupto se aparta y se usan valores por defecto.
+use serde::{Deserialize, Serialize};
+use std::{fs, io, path::{Path, PathBuf}};
+
+/// Ajustes de botones y sticks que se aplican antes de emitir el mando virtual.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct Tuning {
+    /// Intercambia Sur↔Este (A↔B).
+    pub swap_ab: bool,
+    /// Intercambia Oeste↔Norte (X↔Y).
+    pub swap_xy: bool,
+    /// Intercambia stick izquierdo y derecho (y sus clics).
+    pub swap_sticks: bool,
+    /// Intercambia gatillos (LT/RT) y hombros (LB/RB).
+    pub swap_triggers_bumpers: bool,
+    /// Zona muerta radial en porcentaje (0–30).
+    pub deadzone_left: u8,
+    pub deadzone_right: u8,
+}
+
+impl Tuning {
+    pub fn sanitized(mut self) -> Self {
+        self.deadzone_left = self.deadzone_left.min(30);
+        self.deadzone_right = self.deadzone_right.min(30);
+        self
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct Profile {
+    pub id: String,
+    pub name: String,
+    /// Nombre del ejecutable en minúsculas, p. ej. "eldenring.exe".
+    pub exe: String,
+    pub enabled: bool,
+    /// "xbox360" | "ds4"; `None` = usar la salida global.
+    pub output: Option<String>,
+    /// `None` = usar los ajustes globales.
+    pub tuning: Option<Tuning>,
+}
+
+impl Default for Profile {
+    fn default() -> Self {
+        Self { id: String::new(), name: String::new(), exe: String::new(), enabled: true, output: None, tuning: None }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct Settings {
+    pub version: u32,
+    /// Salida global: "xbox360" | "ds4".
+    pub output: String,
+    /// Modelo del último mando elegido (se prefiere al reconectar aunque cambie el puerto USB).
+    pub device_model: Option<String>,
+    /// Activar Cloak automáticamente al abrir Cloakpad.
+    pub auto_enable_on_launch: bool,
+    /// Si Cloak está activo, cerrar la ventana la deja en la bandeja en vez de salir.
+    pub keep_in_tray_when_active: bool,
+    pub tuning: Tuning,
+    pub profiles: Vec<Profile>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            output: "xbox360".into(),
+            device_model: None,
+            auto_enable_on_launch: false,
+            keep_in_tray_when_active: true,
+            tuning: Tuning::default(),
+            profiles: vec![],
+        }
+    }
+}
+
+/// Deja un nombre de ejecutable listo para comparar: solo el nombre de archivo, en minúsculas,
+/// con ".exe". Devuelve `None` si queda vacío o no es un nombre válido.
+pub fn normalize_exe(input: &str) -> Option<String> {
+    let name = input.trim().trim_matches('"').rsplit(['/', '\u{5c}']).next()?.trim().to_lowercase();
+    if name.is_empty() || name == ".exe" { return None; }
+    if name.chars().any(|c| c.is_control() || "<>:\"|?*".contains(c)) { return None; }
+    Some(if name.ends_with(".exe") { name } else { format!("{name}.exe") })
+}
+
+pub fn dir() -> PathBuf {
+    let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".into());
+    PathBuf::from(base).join("cloakpad")
+}
+
+impl Settings {
+    pub fn path() -> PathBuf { dir().join("settings.json") }
+
+    /// Valida y corrige lo que haga falta (valores fuera de rango, salidas desconocidas, duplicados).
+    pub fn sanitized(mut self) -> Self {
+        if crate::output::OutputKind::from_id(&self.output).is_none() { self.output = "xbox360".into(); }
+        self.tuning = self.tuning.sanitized();
+        let mut seen = std::collections::HashSet::new();
+        self.profiles.retain_mut(|p| {
+            let Some(exe) = normalize_exe(&p.exe) else { return false };
+            p.exe = exe;
+            if p.output.as_deref().is_some_and(|o| crate::output::OutputKind::from_id(o).is_none()) { p.output = None; }
+            p.tuning = p.tuning.map(Tuning::sanitized);
+            if p.name.trim().is_empty() { p.name = p.exe.trim_end_matches(".exe").to_string(); }
+            if p.id.is_empty() { p.id = format!("p{}", seen.len() + 1); }
+            seen.insert(p.id.clone())
+        });
+        // un ejecutable solo puede estar en un perfil
+        let mut exes = std::collections::HashSet::new();
+        self.profiles.retain(|p| exes.insert(p.exe.clone()));
+        self
+    }
+
+    pub fn load() -> (Self, Option<String>) { Self::load_from(&Self::path()) }
+
+    pub fn load_from(path: &Path) -> (Self, Option<String>) {
+        let text = match fs::read_to_string(path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return (Self::default(), None),
+            Err(e) => return (Self::default(), Some(format!("No se pudieron leer los ajustes: {e}"))),
+        };
+        // Editores de Windows (Bloc de notas, PowerShell 5) pueden añadir una marca BOM al inicio.
+        let text = text.trim_start_matches('\u{feff}');
+        match serde_json::from_str::<Settings>(text) {
+            Ok(s) => (s.sanitized(), None),
+            Err(e) => {
+                // Se aparta el archivo malo para no perderlo ni volver a fallar con él.
+                let bad = path.with_extension("bad.json");
+                let _ = fs::rename(path, &bad);
+                (Self::default(), Some(format!("Los ajustes estaban dañados ({e}); se guardó una copia y se usan los valores por defecto.")))
+            }
+        }
+    }
+
+    pub fn save(&self) -> io::Result<()> { self.save_to(&Self::path()) }
+
+    pub fn save_to(&self, path: &Path) -> io::Result<()> {
+        if let Some(d) = path.parent() { fs::create_dir_all(d)?; }
+        let tmp = path.with_extension("json.tmp");
+        fs::write(&tmp, serde_json::to_string_pretty(self).map_err(io::Error::other)?)?;
+        fs::rename(&tmp, path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmpdir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("cloakpad-test-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn exe_normalizado() {
+        assert_eq!(normalize_exe("EldenRing.exe").as_deref(), Some("eldenring.exe"));
+        assert_eq!(normalize_exe("  eldenring ").as_deref(), Some("eldenring.exe"));
+        assert_eq!(normalize_exe("\"C:/Juegos/Mi Juego/Game.EXE\"").as_deref(), Some("game.exe"));
+        assert_eq!(normalize_exe(&format!("C:{b}Games{b}x.exe", b = '\u{5c}')).as_deref(), Some("x.exe"));
+        assert_eq!(normalize_exe(""), None);
+        assert_eq!(normalize_exe("   "), None);
+        assert_eq!(normalize_exe(".exe"), None);
+        assert_eq!(normalize_exe("a|b"), None);
+    }
+
+    #[test]
+    fn ida_y_vuelta() {
+        let d = tmpdir("rt");
+        let p = d.join("s.json");
+        let mut s = Settings::default();
+        s.output = "ds4".into();
+        s.tuning.swap_ab = true;
+        s.tuning.deadzone_left = 12;
+        s.profiles.push(Profile { id: "a".into(), name: "Juego".into(), exe: "juego.exe".into(), ..Default::default() });
+        s.save_to(&p).unwrap();
+        let (l, warn) = Settings::load_from(&p);
+        assert!(warn.is_none());
+        assert_eq!(l, s);
+        assert!(!d.join("s.json.tmp").exists(), "no debe quedar el temporal");
+    }
+
+    #[test]
+    fn archivo_inexistente_da_valores_por_defecto_sin_aviso() {
+        let d = tmpdir("nf");
+        let (s, warn) = Settings::load_from(&d.join("no-existe.json"));
+        assert_eq!(s, Settings::default());
+        assert!(warn.is_none());
+    }
+
+    #[test]
+    fn archivo_corrupto_se_aparta() {
+        let d = tmpdir("bad");
+        let p = d.join("s.json");
+        fs::write(&p, "{ esto no es json").unwrap();
+        let (s, warn) = Settings::load_from(&p);
+        assert_eq!(s, Settings::default());
+        assert!(warn.is_some());
+        assert!(d.join("s.bad.json").exists());
+        assert!(!p.exists());
+    }
+
+    #[test]
+    fn tolera_bom_utf8() {
+        let d = tmpdir("bom");
+        let p = d.join("s.json");
+        let mut bytes = vec![0xEF, 0xBB, 0xBF];
+        bytes.extend_from_slice(br#"{"output":"ds4"}"#);
+        fs::write(&p, bytes).unwrap();
+        let (s, warn) = Settings::load_from(&p);
+        assert!(warn.is_none());
+        assert_eq!(s.output, "ds4");
+    }
+
+    #[test]
+    fn campos_desconocidos_y_faltantes_no_rompen() {
+        let d = tmpdir("fwd");
+        let p = d.join("s.json");
+        fs::write(&p, r#"{"output":"ds4","futuro":123,"profiles":[{"exe":"Game"}]}"#).unwrap();
+        let (s, warn) = Settings::load_from(&p);
+        assert!(warn.is_none());
+        assert_eq!(s.output, "ds4");
+        assert_eq!(s.profiles.len(), 1);
+        assert_eq!(s.profiles[0].exe, "game.exe");
+        assert!(s.profiles[0].enabled);
+        assert!(s.keep_in_tray_when_active); // por defecto
+    }
+
+    #[test]
+    fn saneado_corrige_valores_raros() {
+        let mut s = Settings::default();
+        s.output = "marciano".into();
+        s.tuning.deadzone_left = 200;
+        s.profiles = vec![
+            Profile { id: "1".into(), exe: "a.exe".into(), output: Some("raro".into()), ..Default::default() },
+            Profile { id: "1".into(), exe: "b.exe".into(), ..Default::default() }, // id repetido
+            Profile { id: "3".into(), exe: "A.EXE".into(), ..Default::default() }, // exe repetido
+            Profile { id: "4".into(), exe: "".into(), ..Default::default() },       // inválido
+        ];
+        let s = s.sanitized();
+        assert_eq!(s.output, "xbox360");
+        assert_eq!(s.tuning.deadzone_left, 30);
+        assert_eq!(s.profiles.len(), 1);
+        assert_eq!(s.profiles[0].output, None);
+        assert_eq!(s.profiles[0].name, "a");
+    }
+}

@@ -24,8 +24,9 @@ pub const BUTTON_NAMES: [&str; 22] = [
 ];
 
 impl ProController {
-    pub fn open(api: &hidapi::HidApi) -> HidResult<Self> {
-        let dev = api.open(VID, PID)?;
+    /// Abre ESE dispositivo concreto (por ruta), para no confundir dos mandos idénticos.
+    pub fn open_path(api: &hidapi::HidApi, path: &std::ffi::CStr) -> HidResult<Self> {
+        let dev = api.open_path(path)?;
         let mut c = Self { dev, counter: 0 };
         c.handshake()?;
         Ok(c)
@@ -157,6 +158,11 @@ pub fn switch_to_pad(s: &State, left: &StickCal, right: &StickCal) -> PadState {
     }
 }
 
+/// ¿Es plausible que (cx, cy) sea el centro en reposo de un stick? El teórico es 2048.
+pub fn sane_center(cx: f32, cy: f32) -> bool {
+    (cx - 2048.0).abs() <= 700.0 && (cy - 2048.0).abs() <= 700.0
+}
+
 /// Pro Controller listo para usar: handshake hecho y centros de sticks calibrados en reposo.
 pub struct SwitchPad {
     pad: ProController,
@@ -167,23 +173,32 @@ pub struct SwitchPad {
 impl SwitchPad {
     pub const MODEL: PadModel = PadModel::SwitchPro;
 
-    pub fn open(api: &hidapi::HidApi) -> HidResult<Self> {
-        let pad = ProController::open(api)?;
+    pub fn open(api: &hidapi::HidApi, path: &std::ffi::CStr) -> HidResult<Self> {
+        let pad = ProController::open_path(api, path)?;
+        let mut me = Self { pad, left: StickCal::centered(2048.0, 2048.0), right: StickCal::centered(2048.0, 2048.0) };
+        me.recalibrate();
+        Ok(me)
+    }
+
+    /// Mide el centro de los sticks en reposo (0,5 s). Si el resultado es absurdo (stick tocado
+    /// durante la medición, sin lecturas) se usa el centro teórico 2048 en vez de un centro malo.
+    pub fn recalibrate(&mut self) {
         let (mut n, mut l, mut r) = (0f32, (0f32, 0f32), (0f32, 0f32));
         let end = Instant::now() + Duration::from_millis(500);
         while Instant::now() < end {
-            if let Ok(Some(s)) = pad.poll() {
+            if let Ok(Some(s)) = self.pad.poll() {
                 n += 1.0;
                 l = (l.0 + s.left.0 as f32, l.1 + s.left.1 as f32);
                 r = (r.0 + s.right.0 as f32, r.1 + s.right.1 as f32);
             }
         }
-        let (left, right) = if n == 0.0 {
-            (StickCal::centered(2048.0, 2048.0), StickCal::centered(2048.0, 2048.0))
-        } else {
-            (StickCal::centered(l.0 / n, l.1 / n), StickCal::centered(r.0 / n, r.1 / n))
+        let center = |sum: (f32, f32)| {
+            if n < 3.0 { return StickCal::centered(2048.0, 2048.0); }
+            let (cx, cy) = (sum.0 / n, sum.1 / n);
+            if sane_center(cx, cy) { StickCal::centered(cx, cy) } else { StickCal::centered(2048.0, 2048.0) }
         };
-        Ok(Self { pad, left, right })
+        self.left = center(l);
+        self.right = center(r);
     }
 
     pub fn poll(&self) -> HidResult<Option<PadState>> {
@@ -200,6 +215,14 @@ mod tests {
     }
     const CAL: StickCal = StickCal { cx: 2000.0, cy: 2000.0, range: 1500.0 };
     fn conv(buttons: u32) -> PadState { switch_to_pad(&st(buttons, (2000, 2000), (2000, 2000)), &CAL, &CAL) }
+
+    #[test]
+    fn centro_plausible() {
+        assert!(sane_center(2048.0, 2100.0));
+        assert!(sane_center(1500.0, 2500.0));
+        assert!(!sane_center(100.0, 2048.0));
+        assert!(!sane_center(2048.0, 4000.0));
+    }
 
     #[test]
     fn reposo_da_ceros() {

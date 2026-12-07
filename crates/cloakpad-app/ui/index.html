@@ -129,6 +129,78 @@
   .note.warn { color: var(--warn); }
   footer { position: relative; z-index: 1; display: flex; justify-content: space-between; padding: 0 22px 12px; font-size: 11px; color: var(--dim); flex: none; }
   footer span b { color: var(--muted); font-weight: 600; }
+
+  /* ───── v2: pantalla principal mínima + panel Avanzado ───── */
+  .wc .gear { width: 46px; }
+  .wc .gear svg { width: 17px; height: 17px; stroke-width: 1.6; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+  .wc .gear.open { color: var(--ink); background: rgba(255,255,255,.07); }
+  .padbox { padding-bottom: 40px; }
+  .actions { padding: 6px 0 26px; gap: 14px; }
+  .note.err { color: var(--bad); }
+  .scrim { position: absolute; left: 0; right: 0; top: 46px; bottom: 0; z-index: 18; background: rgba(4,5,9,.5); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .drawer { position: absolute; top: 46px; right: 0; bottom: 0; width: 420px; max-width: 100%; z-index: 19; display: flex; flex-direction: column;
+    background: rgba(13,15,24,.94); backdrop-filter: blur(22px); border-left: 1px solid var(--line); transform: translateX(102%); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+  .drawer.open { transform: none; }
+  .drawer header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px 10px; flex: none; }
+  .drawer h2 { margin: 0; font-size: 17px; font-weight: 700; }
+  .dclose { border: 0; background: transparent; color: var(--muted); width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 18px; }
+  .dclose:hover { background: rgba(255,255,255,.07); color: var(--ink); }
+  .dbody { overflow-y: auto; padding: 0 20px 24px; flex: 1; }
+  .dbody::-webkit-scrollbar { width: 8px; } .dbody::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 8px; }
+  .dbody section { padding: 16px 0; border-top: 1px solid var(--line); }
+  .dbody h3 { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+  .dbody p.hint { margin: 0 0 12px; font-size: 12.5px; color: var(--dim); line-height: 1.5; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; font-size: 13.5px; cursor: pointer; }
+  .row small { display: block; color: var(--dim); font-size: 11.5px; margin-top: 1px; }
+  .sw { -webkit-appearance: none; appearance: none; flex: none; width: 38px; height: 22px; border-radius: 99px; background: rgba(255,255,255,.12); position: relative; cursor: pointer; transition: background .2s; outline: none; }
+  .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .sw:checked { background: linear-gradient(120deg, #6a4cff, #14c9ad); }
+  .sw:checked::after { transform: translateX(16px); }
+  .sw:focus-visible, .btn:focus-visible, .seg button:focus-visible, select.sel:focus-visible, input[type=range]:focus-visible, .go2:focus-visible { box-shadow: 0 0 0 2px var(--v); }
+  .range { display: grid; grid-template-columns: 1fr 44px; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; }
+  .range label { grid-column: 1 / -1; color: var(--muted); }
+  .range output { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+  input[type=range] { -webkit-appearance: none; appearance: none; height: 4px; border-radius: 4px; background: rgba(255,255,255,.12); outline: none; width: 100%; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(139,123,255,.35); cursor: pointer; }
+  .btn { border: 1px solid var(--line); background: var(--glass); color: var(--ink); font: 600 12.5px "Inter", "Segoe UI", sans-serif; padding: 8px 14px; border-radius: 10px; cursor: pointer; transition: background .2s; }
+  .btn:hover:not(:disabled) { background: rgba(255,255,255,.09); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.sm { padding: 5px 10px; font-size: 12px; }
+  .btn.danger:hover:not(:disabled) { background: rgba(255,107,129,.16); border-color: rgba(255,107,129,.4); }
+  select.sel { background: rgba(255,255,255,.05); border: 1px solid var(--line); color: var(--ink); font: 500 13px "Inter", "Segoe UI", sans-serif; padding: 7px 10px; border-radius: 10px; outline: none; max-width: 100%; }
+  select.sel option { background: #14161f; color: #eef0f8; }
+  select.sel:disabled { opacity: .5; }
+  .inline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .inline .badge { margin-left: auto; }
+  .hint { font-size: 12.5px; color: var(--dim); }
+  .profile { display: grid; grid-template-columns: 1fr auto auto auto; gap: 10px; align-items: center; padding: 10px 12px; margin-bottom: 8px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line); }
+  .profile .nm { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .profile .nm small { display: block; color: var(--dim); font-weight: 400; font-size: 11.5px; }
+  .profile select.sel { padding: 5px 8px; font-size: 12px; }
+  .profile .x { border: 0; background: transparent; color: var(--dim); cursor: pointer; font-size: 16px; width: 26px; height: 26px; border-radius: 8px; }
+  .profile .x:hover { color: var(--bad); background: rgba(255,107,129,.12); }
+  .empty { font-size: 12.5px; color: var(--dim); padding: 6px 0 10px; }
+  .picker { margin-top: 8px; padding: 10px; border-radius: 12px; border: 1px dashed rgba(255,255,255,.14); }
+  .picker .apps { max-height: 190px; overflow-y: auto; margin: 8px 0; }
+  .app { display: flex; justify-content: space-between; gap: 10px; width: 100%; border: 0; background: transparent; color: var(--ink); font: 13px "Inter", "Segoe UI", sans-serif; text-align: left; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+  .app:hover { background: rgba(255,255,255,.07); }
+  .app span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app span:last-child { color: var(--dim); font-size: 11.5px; flex: none; }
+  .picker input[type=text] { flex: 1; min-width: 0; background: rgba(255,255,255,.05); border: 1px solid var(--line); color: var(--ink); font: 13px "Inter", "Segoe UI", sans-serif; padding: 7px 10px; border-radius: 10px; outline: none; -webkit-user-select: text; user-select: text; }
+  .checks { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .check { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line); font-size: 12.5px; }
+  .check i { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; background: var(--c); box-shadow: 0 0 8px var(--c); }
+  .check.warn i { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+  .check.error i { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+  .check.info i { background: var(--dim); box-shadow: none; }
+  .check b { display: block; font-size: 13px; } .check span { color: var(--muted); }
+  .states { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .drawer .flow { padding: 0; justify-content: space-between; }
+  .drawer .node { width: 76px; gap: 5px; } .drawer .node .ic { width: 42px; height: 42px; border-radius: 13px; } .drawer .node .ic svg { width: 21px; height: 21px; }
+  .drawer .node .t { font-size: 11.5px; max-width: 80px; overflow: hidden; text-overflow: ellipsis; } .drawer .node .s { font-size: 10.5px; margin-top: -3px; }
+  .drawer .link { width: 18px; margin-bottom: 32px; }
+  .sysmsg { font-size: 12px; color: var(--warn); min-height: 16px; }
 </style>
 </head>
 <body data-mode="nopad">
@@ -142,13 +214,8 @@
     <span>Cloak<b>pad</b></span><small>v0.1</small>
   </div>
   <div class="spacer" data-tauri-drag-region></div>
-  <div class="pills">
-    <div class="pill" id="p-dev"><i class="d"></i><select id="devsel" title="Mando de entrada"></select><span class="badge" id="expbadge" hidden>experimental</span></div>
-    <div class="pill" id="p-hh"><i class="d"></i>HidHide</div>
-    <div class="pill" id="p-vg"><i class="d"></i>ViGEmBus</div>
-    <div class="pill" id="p-hz"><i class="d"></i><span id="hz">—</span></div>
-  </div>
   <div class="wc">
+    <button id="gear" class="gear" title="Avanzado" aria-label="Avanzado"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <button id="w-min" title="Minimizar"><svg viewBox="0 0 11 11"><path d="M1 5.5h9"/></svg></button>
     <button id="w-max" title="Maximizar"><svg viewBox="0 0 11 11"><rect x="1.5" y="1.5" width="8" height="8"/></svg></button>
     <button id="w-x" class="x" title="Cerrar"><svg viewBox="0 0 11 11"><path d="M1 1l9 9M10 1l-9 9"/></svg></button>
@@ -223,28 +290,96 @@
   </div>
 </div>
 
-<div class="flow">
-  <div class="node" id="n-pad"><div class="ic"><svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.4l-.9 3.2a2.5 2.5 0 0 1-4.2.9L14.5 15h-5l-2.2 2.5a2.5 2.5 0 0 1-4.2-.9l-.9-3.2A5 5 0 0 1 7 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.5" r=".6"/><circle cx="17.5" cy="12" r=".6"/></svg></div><div class="t" id="t-pad">Tu mando</div><div class="s" id="s-pad">Sin mando</div></div>
-  <div class="link" id="l1"></div>
-  <div class="node v" id="n-cloak"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3 19.5 6v5.5c0 4.4-3 8.1-7.5 9.5-4.5-1.4-7.5-5.1-7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></div><div class="t">Cloak</div><div class="s" id="s-cloak">Visible</div></div>
-  <div class="link" id="l2"></div>
-  <div class="node" id="n-x360"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/></svg></div><div class="t" id="t-out">Mando virtual</div><div class="s" id="s-x360">Inactivo</div></div>
-  <div class="link" id="l3"></div>
-  <div class="node" id="n-game"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><div class="t">Tus juegos</div><div class="s" id="s-game">Un solo mando</div></div>
-</div>
-
 <div class="actions">
-  <div class="outrow">
-    <span>Los juegos verán un</span>
-    <div class="seg" id="outseg"><button data-o="xbox360">Xbox 360</button><button data-o="ds4">DualShock 4</button></div>
-  </div>
   <button id="go" aria-pressed="false" disabled>
     <svg viewBox="0 0 24 24"><path d="M12 3 19.5 6v5.5c0 4.4-3 8.1-7.5 9.5-4.5-1.4-7.5-5.1-7.5-9.5V6z"/></svg>
     <span id="go-t">Activar Cloak</span>
   </button>
   <div class="note" id="note">&nbsp;</div>
 </div>
-<footer><span>Rust · Tauri · HidHide · ViGEmBus</span><span id="foot"><b>Cloakpad</b> · código abierto</span></footer>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Configuración avanzada" aria-hidden="true">
+  <header><h2>Avanzado</h2><button class="dclose" id="d-close" title="Cerrar (Esc)">✕</button></header>
+  <div class="dbody">
+
+    <section>
+      <h3>Los juegos verán</h3>
+      <p class="hint">El tipo de mando virtual que emite Cloakpad. Elige el que tu juego entienda mejor.</p>
+      <div class="seg" id="outseg"><button data-o="xbox360">Xbox 360</button><button data-o="ds4">DualShock 4</button></div>
+    </section>
+
+    <section>
+      <h3>Mando de entrada</h3>
+      <p class="hint">Qué mando físico lee Cloakpad. Si tienes varios, elige uno.</p>
+      <div class="inline">
+        <select class="sel" id="devsel" title="Mando de entrada"></select>
+        <span class="badge" id="expbadge" hidden>experimental</span>
+      </div>
+      <div class="inline" style="margin-top:10px">
+        <button class="btn sm" id="recal">Recalibrar sticks</button>
+        <span class="hint" style="margin:0">Suelta los sticks al pulsar.</span>
+      </div>
+    </section>
+
+    <section>
+      <h3>Perfiles por juego</h3>
+      <p class="hint">Con un perfil, Cloak se activa solo mientras el juego está abierto (y se apaga al cerrarlo). Cada juego puede usar otra salida.</p>
+      <div id="profiles"></div>
+      <button class="btn" id="addgame">+ Añadir juego</button>
+      <div class="picker" id="picker" hidden>
+        <div class="hint" style="margin:0">Abre el juego y elígelo aquí:</div>
+        <div class="apps" id="apps"></div>
+        <div class="inline"><input type="text" id="exein" placeholder="o escribe el .exe (p. ej. eldenring.exe)" spellcheck="false"><button class="btn sm" id="exeadd">Añadir</button></div>
+      </div>
+    </section>
+
+    <section>
+      <h3>Ajustes de botones</h3>
+      <p class="hint">Se aplican antes de enviar el mando a los juegos.</p>
+      <label class="row"><span>Intercambiar A ↔ B<small>Los dos botones inferior y derecho de la cruz</small></span><input type="checkbox" class="sw" id="t-swap_ab"></label>
+      <label class="row"><span>Intercambiar X ↔ Y<small>Los botones izquierdo y superior</small></span><input type="checkbox" class="sw" id="t-swap_xy"></label>
+      <label class="row"><span>Intercambiar los sticks<small>El izquierdo hace de derecho y al revés</small></span><input type="checkbox" class="sw" id="t-swap_sticks"></label>
+      <label class="row"><span>Gatillos ↔ hombros<small>L1/R1 hacen de L2/R2 y al revés</small></span><input type="checkbox" class="sw" id="t-swap_triggers_bumpers"></label>
+      <div class="range"><label for="t-deadzone_left">Zona muerta · stick izquierdo</label><input type="range" id="t-deadzone_left" min="0" max="30" step="1"><output id="o-dzl">0%</output></div>
+      <div class="range"><label for="t-deadzone_right">Zona muerta · stick derecho</label><input type="range" id="t-deadzone_right" min="0" max="30" step="1"><output id="o-dzr">0%</output></div>
+      <button class="btn sm" id="tune-reset" style="margin-top:6px">Restablecer</button>
+    </section>
+
+    <section>
+      <h3>Sistema</h3>
+      <label class="row"><span>Iniciar con Windows<small>Arranca minimizado en la bandeja</small></span><input type="checkbox" class="sw" id="s-autostart"></label>
+      <label class="row"><span>Activar Cloak al abrir<small>Sin pulsar el botón</small></span><input type="checkbox" class="sw" id="s-auto_enable_on_launch"></label>
+      <label class="row"><span>Seguir en la bandeja al cerrar<small>Solo mientras Cloak está activo</small></span><input type="checkbox" class="sw" id="s-keep_in_tray_when_active"></label>
+      <div class="sysmsg" id="sysmsg"></div>
+    </section>
+
+    <section>
+      <h3>Diagnóstico</h3>
+      <p class="hint">¿Ves el mando doble en un juego? Esto comprueba drivers, programas en conflicto y que el mando físico quede realmente oculto.</p>
+      <button class="btn" id="diag">Ejecutar diagnóstico</button>
+      <div class="checks" id="checks"></div>
+    </section>
+
+    <section>
+      <h3>Estado</h3>
+      <div class="states">
+        <div class="pill" id="p-hh"><i class="d"></i>HidHide</div>
+        <div class="pill" id="p-vg"><i class="d"></i>ViGEmBus</div>
+        <div class="pill" id="p-hz"><i class="d"></i><span id="hz">— Hz</span></div>
+      </div>
+      <div class="flow">
+        <div class="node" id="n-pad"><div class="ic"><svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.4l-.9 3.2a2.5 2.5 0 0 1-4.2.9L14.5 15h-5l-2.2 2.5a2.5 2.5 0 0 1-4.2-.9l-.9-3.2A5 5 0 0 1 7 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.5" r=".6"/><circle cx="17.5" cy="12" r=".6"/></svg></div><div class="t" id="t-pad">Tu mando</div><div class="s" id="s-pad">Sin mando</div></div>
+        <div class="link" id="l1"></div>
+        <div class="node v" id="n-cloak"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3 19.5 6v5.5c0 4.4-3 8.1-7.5 9.5-4.5-1.4-7.5-5.1-7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></div><div class="t">Cloak</div><div class="s" id="s-cloak">Visible</div></div>
+        <div class="link" id="l2"></div>
+        <div class="node" id="n-x360"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/></svg></div><div class="t" id="t-out">Virtual</div><div class="s" id="s-x360">Inactivo</div></div>
+        <div class="link" id="l3"></div>
+        <div class="node" id="n-game"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><div class="t">Juegos</div><div class="s" id="s-game">Ven el físico</div></div>
+      </div>
+    </section>
+  </div>
+</aside>
 
 <script>
   const T = window.__TAURI__;
@@ -253,13 +388,23 @@
   const keys = [...document.querySelectorAll('[data-b]')];
   const labels = [...document.querySelectorAll('[data-l]')];
   const go = $('go');
-  let mode = 'nopad', famShown = '', legendKey = '', devKey = '', outSel = '';
+  let mode = 'nopad', famShown = '', legendKey = '', devKey = '', outSel = '', profKey = '', last = null;
+
+  // elemento DOM con propiedades e hijos (todo el texto va como textContent: nada se interpreta como HTML)
+  const h = (tag, props = {}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); }
+    for (const k of kids) e.append(k);
+    return e;
+  };
+  const say = (e) => { const m = String(e && e.message || e); $('sysmsg').textContent = m; };
+  const call = (cmd, args) => invoke(cmd, args).catch((e) => say(e));
 
   // ventana sin marco
   const win = T.window.getCurrentWindow();
   $('w-min').onclick = () => win.minimize();
   $('w-max').onclick = () => win.toggleMaximize();
-  $('w-x').onclick = () => win.close();
+  $('w-x').onclick = () => invoke('close_window');
 
   // Nombres de botón por familia y colores de las caras.
   const FAM = {
@@ -273,6 +418,8 @@
     playstation: { S: '#6ea8ff', E: '#ff6b7a', W: '#f08bd9', N: '#4fe3a8' },
   };
   const FACES = ['S', 'E', 'W', 'N'];
+  const DEF_SETTINGS = { output: 'xbox360', tuning: { swap_ab: false, swap_xy: false, swap_sticks: false, swap_triggers_bumpers: false, deadzone_left: 0, deadzone_right: 0 },
+    auto_enable_on_launch: false, keep_in_tray_when_active: true, profiles: [] };
 
   function applyFamily(fam) {
     if (fam === famShown) return;
@@ -288,12 +435,15 @@
     const key = inFam + '>' + outFam;
     if (key === legendKey) return;
     legendKey = key;
-    if (inFam === outFam) { $('legend').innerHTML = '<span>Misma disposición de botones: sin traducción</span>'; return; }
-    const pr = FACES.map(f => {
-      const c = COL[outFam][f] || 'var(--ink)';
-      return `<span class="pr"><b>${FAM[inFam][f]}</b><span class="arr">→</span><b style="color:${c}">${FAM[outFam][f]}</b></span>`;
-    }).join('');
-    $('legend').innerHTML = '<span>Por posición</span>' + pr;
+    const box = $('legend');
+    box.textContent = '';
+    if (inFam === outFam) { box.append(h('span', {}, 'Misma disposición de botones: sin traducción')); return; }
+    box.append(h('span', {}, 'Por posición'));
+    for (const f of FACES) {
+      const out = h('b', {}, FAM[outFam][f]);
+      out.style.color = COL[outFam][f] || 'var(--ink)';
+      box.append(h('span', { class: 'pr' }, h('b', {}, FAM[inFam][f]), h('span', { class: 'arr' }, '→'), out));
+    }
   }
 
   function pill(id, ok) { $(id).className = 'pill ' + (ok ? 'ok' : 'bad'); }
@@ -304,18 +454,132 @@
     if (key !== devKey) {
       devKey = key;
       const sel = $('devsel');
-      sel.innerHTML = '';
-      if (!s.devices.length) { const o = document.createElement('option'); o.textContent = 'Sin mando'; sel.appendChild(o); sel.disabled = true; }
+      sel.textContent = '';
+      if (!s.devices.length) { sel.append(h('option', {}, 'Sin mando')); sel.disabled = true; }
       else {
         sel.disabled = s.devices.length < 2;
-        for (const d of s.devices) { const o = document.createElement('option'); o.value = d.id; o.textContent = d.name; if (s.input && s.input.id === d.id) o.selected = true; sel.appendChild(o); }
+        for (const d of s.devices) { const o = h('option', { value: d.id }, d.name); if (s.input && s.input.id === d.id) o.selected = true; sel.append(o); }
       }
     }
-    $('p-dev').className = 'pill' + (s.pad_connected ? ' ok' : '');
     $('expbadge').hidden = !(s.input && !s.input.verified);
+    $('recal').disabled = !s.pad_connected;
+  }
+
+  // ── ajustes (los controles se sincronizan sin pisar lo que el usuario está tocando) ──
+  const TUNE_BOOL = ['swap_ab', 'swap_xy', 'swap_sticks', 'swap_triggers_bumpers'];
+  const TUNE_NUM = { deadzone_left: 'o-dzl', deadzone_right: 'o-dzr' };
+  function readTuning() {
+    const t = {};
+    for (const k of TUNE_BOOL) t[k] = $('t-' + k).checked;
+    for (const k of Object.keys(TUNE_NUM)) t[k] = parseInt($('t-' + k).value, 10) || 0;
+    return t;
+  }
+  function syncSettings(st) {
+    for (const k of TUNE_BOOL) { const el = $('t-' + k); if (document.activeElement !== el) el.checked = !!st.tuning[k]; }
+    for (const [k, o] of Object.entries(TUNE_NUM)) {
+      const el = $('t-' + k);
+      if (document.activeElement !== el) el.value = st.tuning[k];
+      $(o).textContent = el.value + '%';
+    }
+    for (const k of ['auto_enable_on_launch', 'keep_in_tray_when_active']) { const el = $('s-' + k); if (document.activeElement !== el) el.checked = !!st[k]; }
+    renderProfiles(st.profiles);
+  }
+  let tuneTimer = 0;
+  function sendTuning() { clearTimeout(tuneTimer); tuneTimer = setTimeout(() => call('set_tuning', { tuning: readTuning() }), 40); }
+  for (const k of TUNE_BOOL) $('t-' + k).onchange = sendTuning;
+  for (const [k, o] of Object.entries(TUNE_NUM)) $('t-' + k).oninput = () => { $(o).textContent = $('t-' + k).value + '%'; sendTuning(); };
+  $('tune-reset').onclick = () => call('set_tuning', { tuning: { swap_ab: false, swap_xy: false, swap_sticks: false, swap_triggers_bumpers: false, deadzone_left: 0, deadzone_right: 0 } });
+  for (const k of ['auto_enable_on_launch', 'keep_in_tray_when_active']) $('s-' + k).onchange = (e) => call('set_option', { key: k, on: e.target.checked });
+  $('s-autostart').onchange = async (e) => {
+    const el = e.target;
+    $('sysmsg').textContent = '';
+    try { el.checked = await invoke('set_autostart', { on: el.checked }); } catch (err) { say(err); el.checked = !el.checked; }
+  };
+
+  // ── perfiles ──
+  function renderProfiles(list) {
+    const key = JSON.stringify(list);
+    if (key === profKey) return;
+    profKey = key;
+    const box = $('profiles');
+    box.textContent = '';
+    if (!list.length) { box.append(h('div', { class: 'empty' }, 'Aún no hay perfiles.')); return; }
+    for (const p of list) {
+      const sel = h('select', { class: 'sel', title: 'Salida de este juego' },
+        h('option', { value: '' }, 'Salida global'), h('option', { value: 'xbox360' }, 'Xbox 360'), h('option', { value: 'ds4' }, 'DualShock 4'));
+      sel.value = p.output || '';
+      sel.onchange = () => call('set_profile_output', { id: p.id, output: sel.value || null });
+      const sw = h('input', { type: 'checkbox', class: 'sw', title: 'Activar o desactivar este perfil' });
+      sw.checked = p.enabled;
+      sw.onchange = () => call('set_profile_enabled', { id: p.id, on: sw.checked });
+      const del = h('button', { class: 'x', title: 'Quitar perfil' }, '✕');
+      del.onclick = () => call('remove_profile', { id: p.id });
+      box.append(h('div', { class: 'profile' }, h('div', { class: 'nm' }, p.name, h('small', {}, p.exe)), sel, sw, del));
+    }
+  }
+  async function loadApps() {
+    const box = $('apps');
+    box.textContent = '';
+    box.append(h('div', { class: 'empty' }, 'Buscando…'));
+    try {
+      const apps = await invoke('list_apps');
+      box.textContent = '';
+      if (!apps.length) box.append(h('div', { class: 'empty' }, 'No hay más programas con ventana abierta.'));
+      for (const a of apps) {
+        const b = h('button', { class: 'app' }, h('span', {}, a.title), h('span', {}, a.exe));
+        b.onclick = () => { call('add_profile', { exe: a.exe, name: a.title.slice(0, 40) }); $('picker').hidden = true; };
+        box.append(b);
+      }
+    } catch (e) { box.textContent = ''; box.append(h('div', { class: 'empty' }, 'No se pudo listar: ' + e)); }
+  }
+  $('addgame').onclick = () => { const p = $('picker'); p.hidden = !p.hidden; if (!p.hidden) loadApps(); };
+  const addManual = () => { const v = $('exein').value.trim(); if (!v) return; call('add_profile', { exe: v, name: null }); $('exein').value = ''; $('picker').hidden = true; };
+  $('exeadd').onclick = addManual;
+  $('exein').onkeydown = (e) => { if (e.key === 'Enter') addManual(); };
+
+  // ── diagnóstico ──
+  async function runDiag() {
+    const btn = $('diag'), box = $('checks');
+    btn.disabled = true; btn.textContent = 'Comprobando…';
+    try {
+      const res = await invoke('diagnose');
+      box.textContent = '';
+      for (const c of res) {
+        const row = h('div', { class: 'check ' + c.level }, h('i'), h('div', {}, h('b', {}, c.title), h('span', {}, c.detail)));
+        if (c.fix) { const fb = h('button', { class: 'btn sm' }, 'Arreglar'); fb.onclick = async () => { await call('fix', { what: c.fix }); setTimeout(runDiag, 400); }; row.append(fb); }
+        box.append(row);
+      }
+    } catch (e) { box.textContent = ''; box.append(h('div', { class: 'empty' }, 'Error: ' + e)); }
+    btn.disabled = false; btn.textContent = 'Ejecutar diagnóstico';
+  }
+  $('diag').onclick = runDiag;
+  $('recal').onclick = () => call('recalibrate');
+
+  // ── panel ──
+  function setDrawer(open) {
+    $('drawer').classList.toggle('open', open); $('scrim').classList.toggle('open', open);
+    $('drawer').setAttribute('aria-hidden', open ? 'false' : 'true'); $('gear').classList.toggle('open', open);
+    if (open) invoke('get_autostart').then((v) => { const el = $('s-autostart'); if (document.activeElement !== el) el.checked = v; }).catch(() => {});
+  }
+  $('gear').onclick = () => setDrawer(!$('drawer').classList.contains('open'));
+  $('d-close').onclick = $('scrim').onclick = () => setDrawer(false);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setDrawer(false); });
+
+  function noteFor(s) {
+    if (s.crashed) return ['Error interno: reinicia Cloakpad. Tu mando físico vuelve a estar visible.', 'err'];
+    if (!s.hidhide_ok || !s.vigem_ok) return ['Faltan drivers: instala ' + [!s.hidhide_ok && 'HidHide', !s.vigem_ok && 'ViGEmBus'].filter(Boolean).join(' y ') + ' para continuar.', 'warn'];
+    if (/no se pudo|error|dañados/i.test(s.message || '')) return [s.message, 'warn'];
+    if (!s.pad_connected) return [s.enabled ? 'Cloak se activará en cuanto conectes el mando.' : 'Conecta el mando con un cable USB que transmita datos.', ''];
+    if (s.input && !s.input.verified && !s.hidden) return [s.input.name + ': soporte experimental, aún sin probar con un mando real.', 'warn'];
+    if (s.hidden) return [s.auto && s.profile ? 'Perfil «' + s.profile + '»: Cloak se apaga solo al cerrar el juego.' : 'Los juegos ven un único mando: ' + s.output.name + '.', ''];
+    if (s.enabled) return [s.message || 'Activando…', ''];
+    return ['Listo. Los juegos verán un ' + s.output.name + '.', ''];
   }
 
   function render(s) {
+    last = s;
+    const st = Object.assign({}, DEF_SETTINGS, s.settings || {});
+    st.tuning = Object.assign({}, DEF_SETTINGS.tuning, st.tuning);
     const inFam = s.input ? s.input.family : 'nintendo';
     const outFam = s.output.family;
     const next = !s.pad_connected ? 'nopad' : s.hidden ? 'cloak' : 'idle';
@@ -347,7 +611,7 @@
     $('p-hz').className = 'pill' + (s.pad_connected ? ' ok' : ''); $('hz').textContent = s.pad_connected ? Math.round(s.hz) + ' Hz' : '— Hz';
 
     $('t-pad').textContent = s.input ? s.input.name : 'Tu mando';
-    $('t-out').textContent = s.output.name + ' virtual';
+    $('t-out').textContent = s.output.name;
     setNode('n-pad', s.pad_connected, 's-pad', s.pad_connected ? 'Conectado' : 'Sin mando');
     setNode('n-cloak', s.hidden, 's-cloak', s.hidden ? 'Oculto' : 'Visible');
     setNode('n-x360', s.virtual_connected, 's-x360', s.virtual_connected ? (s.xinput_slot != null ? 'XInput ' + (s.xinput_slot + 1) : 'Conectado') : 'Inactivo');
@@ -355,24 +619,26 @@
     $('l1').classList.toggle('on', s.pad_connected); $('l2').classList.toggle('on', s.virtual_connected); $('l3').classList.toggle('on', s.virtual_connected);
 
     if (outSel !== s.output.id) { outSel = s.output.id; for (const b of document.querySelectorAll('#outseg button')) b.classList.toggle('sel', b.dataset.o === outSel); }
+    syncSettings(st);
 
     const ready = s.pad_connected && s.hidhide_ok && s.vigem_ok;
-    go.disabled = !ready && !s.enabled;
+    go.disabled = (!ready && !s.enabled) || !!s.crashed;
     go.setAttribute('aria-pressed', s.enabled ? 'true' : 'false');
     $('go-t').textContent = s.enabled ? 'Desactivar Cloak' : 'Activar Cloak';
+    const [text, cls] = noteFor(s);
     const note = $('note');
-    if (!s.hidhide_ok || !s.vigem_ok) { note.textContent = 'Faltan drivers: instala ' + [!s.hidhide_ok && 'HidHide', !s.vigem_ok && 'ViGEmBus'].filter(Boolean).join(' y ') + ' para continuar.'; note.className = 'note warn'; }
-    else if (!s.pad_connected) { note.textContent = 'Conecta el mando con un cable USB que transmita datos.'; note.className = 'note'; }
-    else if (s.input && !s.input.verified && !s.hidden) { note.textContent = s.input.name + ': soporte experimental, aún sin probar con un mando real.'; note.className = 'note warn'; }
-    else { note.textContent = s.message || (s.hidden ? 'Los juegos ven un único mando virtual.' : 'Listo. Activa Cloak para ocultar el mando físico.'); note.className = 'note'; }
+    if (note.textContent !== text) note.textContent = text;
+    note.className = 'note' + (cls ? ' ' + cls : '');
   }
 
-  go.onclick = () => invoke('set_enabled', { on: !(go.getAttribute('aria-pressed') === 'true') });
-  for (const b of document.querySelectorAll('#outseg button')) b.onclick = () => invoke('set_output', { id: b.dataset.o });
-  $('devsel').onchange = (e) => invoke('select_device', { id: e.target.value });
+  go.onclick = () => call('set_enabled', { on: !(go.getAttribute('aria-pressed') === 'true') });
+  for (const b of document.querySelectorAll('#outseg button')) b.onclick = () => call('set_output', { id: b.dataset.o });
+  $('devsel').onchange = (e) => call('select_device', { id: e.target.value });
   window.__render = render; // para capturas y demos
 
+  // Sin ventana visible no hace falta consultar al motor.
   async function tick() {
+    if (document.hidden) { setTimeout(tick, 400); return; }
     try { render(await invoke('get_status')); } catch (e) { $('note').textContent = 'Error: ' + e; }
     setTimeout(tick, 33);
   }

@@ -18,7 +18,8 @@
         "resizable": true,
         "label": "main",
         "decorations": false,
-        "center": true
+        "center": true,
+        "visible": false
       }
     ],
     "security": {

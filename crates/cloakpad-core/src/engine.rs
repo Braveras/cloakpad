@@ -1,14 +1,23 @@
-//! Motor: un hilo que detecta mandos, lee el elegido y, si está activado, lo oculta con
-//! HidHide y emite el mando virtual de salida elegido. Publica un `Snapshot` para la UI.
+//! Motor: un hilo que detecta mandos, lee el elegido y, según la política (botón del usuario +
+//! perfiles por juego), lo oculta con HidHide y emite el mando virtual. Publica un `Snapshot`.
+//!
+//! Todo lo que toca HidHide vive en este hilo (HidHide solo admite un handle abierto), y la
+//! interfaz se comunica con él por un canal, así que no hay candados que se puedan envenenar.
 use crate::{
     cloak::{self, HideGuard},
     devices::{self, DeviceInfo, Input},
+    diag::{self, Check},
     hidhide::HidHide,
     output::{OutputKind, VirtualPad},
     pad::PadState,
+    policy::Policy,
+    procs,
+    settings::Settings,
+    tuning,
 };
 use hidapi::HidApi;
-use std::sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::{mpsc, Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use vigem_client::Client;
@@ -33,80 +42,140 @@ pub struct Snapshot {
     pub hidhide_ok: bool,
     pub vigem_ok: bool,
     pub pad_connected: bool,
+    /// Cloak está activo ahora (por el botón o por un perfil).
     pub enabled: bool,
+    /// Lo que el usuario pidió con el botón (puede diferir de `enabled` por los perfiles).
+    pub manual: bool,
+    /// Activo gracias a un perfil, no al botón.
+    pub auto: bool,
+    pub profile: Option<String>,
     pub hidden: bool,
     pub virtual_connected: bool,
     pub xinput_slot: Option<u32>,
     pub state: Option<PadState>,
     pub hz: f32,
     pub message: String,
+    /// El hilo del motor murió por un error interno: hay que reiniciar la aplicación.
+    pub crashed: bool,
     /// Mando de entrada en uso.
     pub input: Option<DeviceView>,
     /// Todos los mandos detectados (para elegir).
     pub devices: Vec<DeviceView>,
     pub output: OutputKind,
+    pub settings: Settings,
 }
 
 impl Default for Snapshot {
     fn default() -> Self {
         Self {
-            hidhide_ok: false, vigem_ok: false, pad_connected: false, enabled: false, hidden: false,
-            virtual_connected: false, xinput_slot: None, state: None, hz: 0.0, message: String::new(),
-            input: None, devices: vec![], output: OutputKind::Xbox360,
+            hidhide_ok: false, vigem_ok: false, pad_connected: false, enabled: false, manual: false, auto: false,
+            profile: None, hidden: false, virtual_connected: false, xinput_slot: None, state: None, hz: 0.0,
+            message: String::new(), crashed: false, input: None, devices: vec![], output: OutputKind::Xbox360,
+            settings: Settings::default(),
         }
     }
 }
 
+type Update = Box<dyn FnOnce(&mut Settings) + Send>;
+
+enum Cmd {
+    Manual(bool),
+    Update(Update),
+    Select(Option<String>),
+    Recalibrate,
+    Diagnose(mpsc::Sender<Vec<Check>>),
+    Fix(String),
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
+
 struct Shared {
     snap: Mutex<Snapshot>,
-    enabled: AtomicBool,
-    quit: AtomicBool,
-    output: Mutex<OutputKind>,
-    selected: Mutex<Option<String>>,
+    quit: std::sync::atomic::AtomicBool,
 }
 
 pub struct Engine {
     shared: Arc<Shared>,
+    tx: Mutex<mpsc::Sender<Cmd>>,
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl Engine {
+    /// Arranca el motor. El llamador debe haber obtenido antes el `InstanceLock`: este motor
+    /// restaura/modifica HidHide y dos motores a la vez se pisarían.
     pub fn start() -> Self {
+        let (mut settings, warn) = Settings::load();
+        settings = settings.sanitized();
+        let mut msg = warn.unwrap_or_default();
         // Si una sesión anterior murió sin restaurar HidHide, lo arreglamos antes de nada.
-        let mut msg = String::new();
         if cloak::has_pending_backup() {
-            msg = match cloak::restore() {
-                Ok(()) => "Se restauró la configuración de HidHide de una sesión anterior.".into(),
+            let r = match cloak::restore() {
+                Ok(()) => "Se restauró la configuración de HidHide de una sesión anterior.".to_string(),
                 Err(e) => format!("No se pudo restaurar HidHide de una sesión anterior: {e}"),
             };
+            msg = if msg.is_empty() { r } else { format!("{msg} {r}") };
         }
         let shared = Arc::new(Shared {
-            snap: Mutex::new(Snapshot { message: msg, ..Default::default() }),
-            enabled: AtomicBool::new(false),
-            quit: AtomicBool::new(false),
-            output: Mutex::new(OutputKind::Xbox360),
-            selected: Mutex::new(None),
+            snap: Mutex::new(Snapshot { message: msg, settings: settings.clone(), output: output_of(&settings.output), ..Default::default() }),
+            quit: Default::default(),
         });
+        let (tx, rx) = mpsc::channel();
         let s = shared.clone();
-        let thread = std::thread::spawn(move || worker(s));
-        Self { shared, thread: Mutex::new(Some(thread)) }
+        let thread = std::thread::spawn(move || {
+            let r = catch_unwind(AssertUnwindSafe(|| worker(&s, rx, settings)));
+            if r.is_err() {
+                // Al desenrollar se soltaron la emulación y el guard: HidHide ya está restaurado.
+                let mut sn = lock(&s.snap);
+                sn.crashed = true;
+                sn.enabled = false;
+                sn.hidden = false;
+                sn.virtual_connected = false;
+                sn.pad_connected = false;
+                sn.message = "Error interno: el motor se detuvo (el mando físico vuelve a estar visible). Reinicia Cloakpad.".into();
+            }
+        });
+        Self { shared, tx: Mutex::new(tx), thread: Mutex::new(Some(thread)) }
     }
 
-    pub fn snapshot(&self) -> Snapshot { self.shared.snap.lock().unwrap().clone() }
-    pub fn set_enabled(&self, on: bool) { self.shared.enabled.store(on, Ordering::SeqCst); }
-    pub fn set_output(&self, kind: OutputKind) { *self.shared.output.lock().unwrap() = kind; }
-    /// Elige el mando de entrada por su id; `None` = el primero detectado.
-    pub fn select_device(&self, id: Option<String>) { *self.shared.selected.lock().unwrap() = id; }
+    fn send(&self, c: Cmd) { let _ = lock(&self.tx).send(c); }
+
+    pub fn snapshot(&self) -> Snapshot { lock(&self.shared.snap).clone() }
+    /// Botón principal del usuario.
+    pub fn set_manual(&self, on: bool) { self.send(Cmd::Manual(on)); }
+    /// Cambia ajustes de forma atómica dentro del motor (se sanean y se guardan).
+    pub fn update(&self, f: impl FnOnce(&mut Settings) + Send + 'static) { self.send(Cmd::Update(Box::new(f))); }
+    /// Elige el mando de entrada por su id; `None` = automático.
+    pub fn select_device(&self, id: Option<String>) { self.send(Cmd::Select(id)); }
+    pub fn recalibrate(&self) { self.send(Cmd::Recalibrate); }
+    pub fn fix(&self, what: &str) { self.send(Cmd::Fix(what.to_string())); }
+
+    /// Ejecuta el diagnóstico en el hilo del motor. Bloquea hasta 15 s.
+    pub fn diagnose(&self) -> Vec<Check> {
+        let (tx, rx) = mpsc::channel();
+        self.send(Cmd::Diagnose(tx));
+        rx.recv_timeout(Duration::from_secs(15)).unwrap_or_else(|_| {
+            vec![Check { level: diag::Level::Error, title: "Diagnóstico".into(), detail: "El motor no respondió a tiempo.".into(), fix: None }]
+        })
+    }
 
     /// Detiene el hilo y espera a que restaure HidHide. Idempotente.
     pub fn shutdown(&self) {
-        self.shared.quit.store(true, Ordering::SeqCst);
-        if let Some(t) = self.thread.lock().unwrap().take() { let _ = t.join(); }
+        self.shared.quit.store(true, std::sync::atomic::Ordering::SeqCst);
+        if let Some(t) = lock(&self.thread).take() { let _ = t.join(); }
     }
 }
 
 impl Drop for Engine {
     fn drop(&mut self) { self.shutdown(); }
+}
+
+fn output_of(id: &str) -> OutputKind { OutputKind::from_id(id).unwrap_or(OutputKind::Xbox360) }
+
+/// Qué mando usar: el elegido por id; si no está, uno del mismo modelo que el preferido; si no, el primero.
+pub fn pick_device<'a>(devices: &'a [DeviceInfo], sel: Option<&str>, pref_model: Option<&str>) -> Option<&'a DeviceInfo> {
+    sel.and_then(|id| devices.iter().find(|d| d.id == id))
+        .or_else(|| pref_model.and_then(|m| devices.iter().find(|d| d.model.id() == m)))
+        .or_else(|| devices.first())
 }
 
 /// Todo lo que existe solo mientras hay emulación. Al soltarlo: se desconecta el mando virtual
@@ -129,78 +198,147 @@ fn start_emulation(dev: &DeviceInfo, kind: OutputKind) -> Result<Emulation, Stri
     Ok(Emulation { vpad, kind, slot, _guard: guard })
 }
 
-fn worker(sh: Arc<Shared>) {
+const SCAN_FAST: Duration = Duration::from_secs(1);
+const SCAN_SLOW: Duration = Duration::from_secs(2);
+const RETRY_AFTER_FAIL: Duration = Duration::from_secs(10);
+const POLICY_EVERY: Duration = Duration::from_millis(500);
+
+fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
+    use std::sync::atomic::Ordering;
+    let say = |m: String| lock(&sh.snap).message = m;
     let mut api = match HidApi::new() {
         Ok(a) => a,
-        Err(e) => { sh.snap.lock().unwrap().message = format!("No se pudo iniciar HID: {e}"); return; }
+        Err(e) => { say(format!("No se pudo iniciar HID: {e}")); return; }
     };
+    let t0 = Instant::now();
+    let mut policy = Policy::new(settings.auto_enable_on_launch);
+    let mut decision = policy.tick(0, &Default::default(), &settings);
+    let mut last_policy: Option<Instant> = None;
     let mut pad: Option<Input> = None;
     let mut cur: Option<DeviceInfo> = None;
     let mut emu: Option<Emulation> = None;
     let mut devices: Vec<DeviceInfo> = Vec::new();
-    let mut last_scan = Instant::now() - Duration::from_secs(10);
+    let mut last_scan: Option<Instant> = None; // None = escanear ya
     let (mut win_start, mut win_count) = (Instant::now(), 0u32);
-    let (mut want_prev, mut out_prev, mut failed) = (false, OutputKind::Xbox360, false);
-    let mut last_sel: Option<String> = None;
+    let mut failed_at: Option<Instant> = None;
+    let mut sel: Option<String> = None;
+    let (mut want_prev, mut out_prev) = (false, decision.output.clone());
+    let mut running_cache = std::collections::HashSet::new();
+    let (mut hidhide_ok, mut vigem_ok) = (false, false);
 
     while !sh.quit.load(Ordering::SeqCst) {
-        let want = sh.enabled.load(Ordering::SeqCst);
-        let out_kind = *sh.output.lock().unwrap();
-        let sel = sh.selected.lock().unwrap().clone();
-        if want != want_prev || out_kind != out_prev { failed = false; }
-        want_prev = want;
-        out_prev = out_kind;
-
-        // Cambió el mando elegido → cerrar el actual para reabrir el nuevo.
-        if sel != last_sel {
-            last_sel = sel.clone();
-            emu = None;
-            pad = None;
-            cur = None;
-            last_scan = Instant::now() - Duration::from_secs(10);
-        }
-
-        // Escaneo: cada segundo sin mando abierto; cada 2 s (solo refrescar la lista) sin emulación.
-        let period = if pad.is_none() { Duration::from_secs(1) } else { Duration::from_secs(2) };
-        if emu.is_none() && last_scan.elapsed() > period {
-            last_scan = Instant::now();
-            let _ = api.refresh_devices();
-            devices = devices::list(&api);
-            if pad.is_none() {
-                let pick = sel.as_ref().and_then(|id| devices.iter().find(|d| &d.id == id)).or_else(|| devices.first()).cloned();
-                if let Some(d) = pick {
-                    match Input::open(&api, &d) {
-                        Ok(p) => { pad = Some(p); cur = Some(d); }
-                        Err(e) => sh.snap.lock().unwrap().message = format!("No se pudo abrir {}: {e}", d.model.name()),
+        // 1. Órdenes de la interfaz.
+        while let Ok(cmd) = rx.try_recv() {
+            match cmd {
+                Cmd::Manual(on) => policy.set_manual(on),
+                Cmd::Update(f) => {
+                    let device_model = settings.device_model.clone();
+                    f(&mut settings);
+                    settings.device_model = device_model; // lo gestiona el motor
+                    settings = settings.sanitized();
+                    if let Err(e) = settings.save() { say(format!("No se pudieron guardar los ajustes: {e}")); }
+                    last_policy = None; // reevaluar ya
+                }
+                Cmd::Select(id) => {
+                    settings.device_model = id.as_ref().and_then(|i| devices.iter().find(|d| &d.id == i)).map(|d| d.model.id().to_string());
+                    let _ = settings.save();
+                    sel = id;
+                    emu = None;
+                    pad = None;
+                    cur = None;
+                    last_scan = None;
+                }
+                Cmd::Recalibrate => {
+                    if let Some(p) = pad.as_mut() {
+                        if let Some(e) = emu.as_mut() { e.vpad.update(&PadState::default()); }
+                        p.recalibrate();
+                        say("Sticks recalibrados.".into());
+                    }
+                }
+                Cmd::Diagnose(tx) => {
+                    if let Some(e) = emu.as_mut() { e.vpad.update(&PadState::default()); } // sin botones colgados durante la prueba
+                    let facts = diag::Facts {
+                        hidhide_open: if emu.is_some() { None } else { Some(HidHide::open().is_ok()) },
+                        vigem_ok: Client::connect().is_ok(),
+                        pending_backup: cloak::has_pending_backup(),
+                        emulating: emu.as_ref().and_then(|_| cur.as_ref().map(|c| (c.vid, c.pid))),
+                        pad_connected: pad.is_some(),
+                        running: procs::running_exes(),
+                    };
+                    let _ = tx.send(diag::run(&facts));
+                }
+                Cmd::Fix(what) => {
+                    if what == "restore" && emu.is_none() {
+                        say(match cloak::restore() {
+                            Ok(()) => "Configuración de HidHide restaurada.".into(),
+                            Err(e) => format!("No se pudo restaurar HidHide: {e}"),
+                        });
                     }
                 }
             }
-            let mut s = sh.snap.lock().unwrap();
-            s.hidhide_ok = HidHide::open().is_ok();
-            s.vigem_ok = Client::connect().is_ok();
         }
 
-        // Activar / desactivar / cambiar de salida.
-        if let Some(c) = cur.clone().filter(|_| pad.is_some()) {
-            if emu.as_ref().is_some_and(|e| e.kind != out_kind) {
-                emu = None; // se reconstruye abajo con la nueva salida
+        // 2. Política: ¿debe estar activo Cloak, con qué salida y ajustes?
+        if last_policy.is_none_or(|t| t.elapsed() >= POLICY_EVERY) {
+            last_policy = Some(Instant::now());
+            if !settings.profiles.is_empty() { running_cache = procs::running_exes(); } else { running_cache.clear(); }
+            decision = policy.tick(t0.elapsed().as_millis() as u64, &running_cache, &settings);
+        }
+        let want = decision.active;
+        let out_kind = output_of(&decision.output);
+        if want != want_prev || decision.output != out_prev { failed_at = None; }
+        want_prev = want;
+        out_prev = decision.output.clone();
+
+        // 3. Escaneo: cada segundo sin mando abierto; cada 2 s (solo refrescar la lista) con mando y sin emulación.
+        let period = if pad.is_none() { SCAN_FAST } else { SCAN_SLOW };
+        if emu.is_none() && last_scan.is_none_or(|t| t.elapsed() > period) {
+            last_scan = Some(Instant::now());
+            let _ = api.refresh_devices();
+            devices = devices::list(&api);
+            if pad.is_none() {
+                let pick = pick_device(&devices, sel.as_deref(), settings.device_model.as_deref()).cloned();
+                if let Some(d) = pick {
+                    match Input::open(&api, &d) {
+                        Ok(p) => { pad = Some(p); cur = Some(d); }
+                        Err(e) => say(format!("No se pudo abrir {}: {e}", d.model.name())),
+                    }
+                }
             }
-            if want && emu.is_none() && !failed {
+            hidhide_ok = HidHide::open().is_ok();
+            vigem_ok = Client::connect().is_ok();
+        }
+
+        // 4. Activar / desactivar / cambiar de salida.
+        if let Some(c) = cur.clone().filter(|_| pad.is_some()) {
+            if emu.as_ref().is_some_and(|e| e.kind != out_kind) { emu = None; }
+            let retry_ok = failed_at.is_none_or(|t| t.elapsed() >= RETRY_AFTER_FAIL);
+            if want && emu.is_none() && retry_ok {
                 match start_emulation(&c, out_kind) {
-                    Ok(e) => { emu = Some(e); sh.snap.lock().unwrap().message = format!("Emulando {} desde {}.", out_kind.name(), c.model.name()); }
-                    Err(m) => { failed = true; sh.snap.lock().unwrap().message = m; }
+                    Ok(e) => {
+                        failed_at = None;
+                        emu = Some(e);
+                        say(match &decision.profile {
+                            Some(p) => format!("Perfil «{p}»: emulando {} desde {}.", out_kind.name(), c.model.name()),
+                            None => format!("Emulando {} desde {}.", out_kind.name(), c.model.name()),
+                        });
+                    }
+                    Err(m) => { failed_at = Some(Instant::now()); say(m); }
                 }
             } else if !want && emu.is_some() {
                 emu = None;
-                sh.snap.lock().unwrap().message = "Emulación detenida; mando físico visible de nuevo.".into();
+                say("Emulación detenida; mando físico visible de nuevo.".into());
             }
+        } else if emu.is_some() {
+            emu = None; // sin mando de entrada no hay nada que emular
         }
 
-        // Leer una muestra y reenviarla.
+        // 5. Leer una muestra, aplicar los ajustes de botones y reenviarla.
         let (mut lost, mut sample) = (false, None);
         if let Some(p) = &pad {
             match p.poll() {
                 Ok(Some(st)) => {
+                    let st = tuning::apply(st, &decision.tuning);
                     sample = Some(st);
                     win_count += 1;
                     if let Some(e) = emu.as_mut() { e.vpad.update(&st); }
@@ -215,12 +353,17 @@ fn worker(sh: Arc<Shared>) {
             emu = None;
             pad = None;
             cur = None;
-            sh.snap.lock().unwrap().message = "Mando desconectado.".into();
+            last_scan = None;
+            say("Mando desconectado.".into());
         }
 
+        // 6. Publicar.
         let elapsed = win_start.elapsed();
-        let mut s = sh.snap.lock().unwrap();
+        let mut s = lock(&sh.snap);
         s.enabled = want;
+        s.manual = policy.manual();
+        s.auto = decision.auto;
+        s.profile = decision.profile.clone();
         s.output = out_kind;
         s.pad_connected = pad.is_some();
         s.hidden = emu.is_some();
@@ -228,6 +371,8 @@ fn worker(sh: Arc<Shared>) {
         s.xinput_slot = emu.as_ref().and_then(|e| e.slot);
         s.input = cur.as_ref().map(DeviceView::from);
         s.devices = devices.iter().map(DeviceView::from).collect();
+        s.settings = settings.clone();
+        if emu.is_some() { s.hidhide_ok = true; s.vigem_ok = true; } else { s.hidhide_ok = hidhide_ok; s.vigem_ok = vigem_ok; }
         if let Some(st) = sample { s.state = Some(st); }
         if pad.is_none() { s.state = None; s.hz = 0.0; }
         if elapsed >= Duration::from_secs(1) {
@@ -237,4 +382,29 @@ fn worker(sh: Arc<Shared>) {
         }
     }
     drop(emu); // restaura HidHide al salir
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pad::PadModel;
+    use std::ffi::CString;
+
+    fn dev(id: &str, model: PadModel) -> DeviceInfo {
+        DeviceInfo { id: id.into(), model, vid: 0, pid: 0, path: CString::new("x").unwrap() }
+    }
+
+    #[test]
+    fn eleccion_de_mando() {
+        let ds = vec![dev("A", PadModel::DualShock4), dev("B", PadModel::SwitchPro), dev("C", PadModel::SwitchPro)];
+        // por id
+        assert_eq!(pick_device(&ds, Some("C"), None).unwrap().id, "C");
+        // id que ya no existe → mismo modelo que el preferido
+        assert_eq!(pick_device(&ds, Some("Z"), Some("switchpro")).unwrap().id, "B");
+        // sin preferencias → el primero
+        assert_eq!(pick_device(&ds, None, None).unwrap().id, "A");
+        // modelo preferido ausente → el primero
+        assert_eq!(pick_device(&ds, None, Some("dualsense")).unwrap().id, "A");
+        assert!(pick_device(&[], Some("A"), Some("ds4")).is_none());
+    }
 }

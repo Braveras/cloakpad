@@ -74,9 +74,14 @@ pub enum Input {
 impl Input {
     pub fn open(api: &HidApi, info: &DeviceInfo) -> HidResult<Self> {
         match info.model {
-            PadModel::SwitchPro => Ok(Input::Switch(SwitchPad::open(api)?)),
+            PadModel::SwitchPro => Ok(Input::Switch(SwitchPad::open(api, &info.path)?)),
             m => Ok(Input::Hid(HidPad::new(api.open_path(&info.path)?, m))),
         }
+    }
+
+    /// Vuelve a medir el centro de los sticks (solo el Switch Pro lo necesita).
+    pub fn recalibrate(&mut self) {
+        if let Input::Switch(p) = self { p.recalibrate(); }
     }
 
     pub fn poll(&self) -> HidResult<Option<PadState>> {

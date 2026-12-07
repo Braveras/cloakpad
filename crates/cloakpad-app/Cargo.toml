@@ -9,5 +9,5 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 cloakpad-core = { path = "../cloakpad-core" }
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
 serde = { version = "1", features = ["derive"] }

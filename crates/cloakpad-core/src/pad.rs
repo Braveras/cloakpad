@@ -72,6 +72,9 @@ pub enum PadModel {
 }
 
 impl PadModel {
+    pub fn id(self) -> &'static str {
+        match self { PadModel::SwitchPro => "switchpro", PadModel::DualShock4 => "ds4", PadModel::DualSense => "dualsense" }
+    }
     pub fn name(self) -> &'static str {
         match self { PadModel::SwitchPro => "Switch Pro Controller", PadModel::DualShock4 => "DualShock 4", PadModel::DualSense => "DualSense" }
     }
