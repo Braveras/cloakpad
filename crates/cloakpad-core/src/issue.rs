@@ -10,9 +10,9 @@ pub const MAX_URL_LEN: usize = 7000;
 
 /// (plantilla, campos que se pueden rellenar por URL; `title` siempre se admite).
 pub const TEMPLATES: &[(&str, &[&str])] = &[
-    ("informe_app.yml", &["que", "pasos", "version", "windows", "mando"]),
-    ("mando_nuevo.yml", &["modelo", "vidpid", "conexion", "version", "salida", "funciona", "diagnostico"]),
-    ("bug.yml", &["que", "pasos", "version", "windows", "mando", "diag"]),
+    ("app_report.yml", &["what", "steps", "version", "os", "controller"]),
+    ("new_controller.yml", &["model", "vidpid", "connection", "version", "output", "works", "diagnostics"]),
+    ("bug.yml", &["what", "steps", "version", "os", "controller", "diagnostics"]),
 ];
 
 /// Codificación porcentual: solo se dejan sin tocar `A-Z a-z 0-9 - . _ ~`.
@@ -93,11 +93,11 @@ mod tests {
 
     #[test]
     fn la_url_generada_siempre_esta_permitida() {
-        let u = new_issue_url("informe_app.yml", "[App] Cierre inesperado & más", &[("que", "Línea 1\nlínea 2 #1 ?&="), ("version", "0.1.0"), ("windows", "Windows 11")]).unwrap();
-        assert!(u.starts_with("https://github.com/Braveras/cloakpad/issues/new?template=informe_app.yml&title="), "{u}");
+        let u = new_issue_url("app_report.yml", "[App] Cierre inesperado & más", &[("what", "Línea 1\nlínea 2 #1 ?&="), ("version", "0.1.0"), ("os", "Windows 11")]).unwrap();
+        assert!(u.starts_with("https://github.com/Braveras/cloakpad/issues/new?template=app_report.yml&title="), "{u}");
         assert!(is_allowed(&u), "{u}");
-        assert!(u.contains("&que=") && u.contains("&version=0.1.0") && !u.contains(' ') && !u.contains('\n'));
-        let m = new_issue_url("mando_nuevo.yml", "[Mando] DualSense", &[("modelo", "DualSense"), ("vidpid", "054C:0CE6"), ("conexion", "Bluetooth"), ("noexiste", "x")]).unwrap();
+        assert!(u.contains("&what=") && u.contains("&version=0.1.0") && !u.contains(' ') && !u.contains('\n'));
+        let m = new_issue_url("new_controller.yml", "[Mando] DualSense", &[("model", "DualSense"), ("vidpid", "054C:0CE6"), ("connection", "Bluetooth"), ("noexiste", "x")]).unwrap();
         assert!(is_allowed(&m) && !m.contains("noexiste") && m.contains("vidpid=054C%3A0CE6"), "{m}");
     }
 
@@ -113,22 +113,22 @@ mod tests {
 
     #[test]
     fn rechaza_lo_demas() {
-        let ok = "https://github.com/Braveras/cloakpad/issues/new?template=informe_app.yml&title=Hola";
+        let ok = "https://github.com/Braveras/cloakpad/issues/new?template=app_report.yml&title=Hola";
         assert!(is_allowed(ok));
         for bad in [
             "", "https://github.com/Braveras/cloakpad/issues/new", "https://github.com/Braveras/cloakpad/issues/new?",
-            "https://github.com/Braveras/cloakpad/issues/new?title=x&template=informe_app.yml",       // la plantilla va primero
+            "https://github.com/Braveras/cloakpad/issues/new?title=x&template=app_report.yml",       // la plantilla va primero
             "https://github.com/Braveras/cloakpad/issues/new?template=otra.yml",
-            "https://github.com/Braveras/cloakpad/issues/new?template=informe_app.yml&campo=x",
-            "https://github.com/Braveras/cloakpad/issues/new?template=informe_app.yml&title=a b",
-            "https://github.com/Braveras/cloakpad/issues/new?template=informe_app.yml&title=a&title=b",
-            "https://github.com/Braveras/cloakpad/issues/new?template=informe_app.yml&title=%zz",
-            "https://github.com/Braveras/cloakpad/issues/new?template=informe_app.yml&title=%4",
-            "https://github.com/Braveras/cloakpad/issues/new?template=informe_app.yml&title=a#frag",
-            "http://github.com/Braveras/cloakpad/issues/new?template=informe_app.yml",
-            "https://github.com/Braveras/cloakpad2/issues/new?template=informe_app.yml",
-            "https://github.com/Braveras/cloakpad/issues/new?template=informe_app.yml&title=a\"&calc",
-            "https://evil.example/https://github.com/Braveras/cloakpad/issues/new?template=informe_app.yml",
+            "https://github.com/Braveras/cloakpad/issues/new?template=app_report.yml&campo=x",
+            "https://github.com/Braveras/cloakpad/issues/new?template=app_report.yml&title=a b",
+            "https://github.com/Braveras/cloakpad/issues/new?template=app_report.yml&title=a&title=b",
+            "https://github.com/Braveras/cloakpad/issues/new?template=app_report.yml&title=%zz",
+            "https://github.com/Braveras/cloakpad/issues/new?template=app_report.yml&title=%4",
+            "https://github.com/Braveras/cloakpad/issues/new?template=app_report.yml&title=a#frag",
+            "http://github.com/Braveras/cloakpad/issues/new?template=app_report.yml",
+            "https://github.com/Braveras/cloakpad2/issues/new?template=app_report.yml",
+            "https://github.com/Braveras/cloakpad/issues/new?template=app_report.yml&title=a\"&calc",
+            "https://evil.example/https://github.com/Braveras/cloakpad/issues/new?template=app_report.yml",
         ] { assert!(!is_allowed(bad), "{bad}"); }
         assert!(!is_allowed(&format!("{ok}{}", "a".repeat(MAX_URL_LEN))));
         assert!(is_allowed(REPO_ISSUES));
@@ -137,8 +137,8 @@ mod tests {
     #[test]
     fn urls_largas_se_recortan_sin_pasarse() {
         let big = "ñ".repeat(400);
-        let f: Vec<(&str, &str)> = vec![("que", &big), ("pasos", &big), ("version", &big), ("windows", &big), ("mando", &big)];
-        let u = new_issue_url("informe_app.yml", &big, &f).unwrap();
+        let f: Vec<(&str, &str)> = vec![("what", &big), ("steps", &big), ("version", &big), ("os", &big), ("controller", &big)];
+        let u = new_issue_url("app_report.yml", &big, &f).unwrap();
         assert!(u.len() <= MAX_URL_LEN && is_allowed(&u));
     }
 }

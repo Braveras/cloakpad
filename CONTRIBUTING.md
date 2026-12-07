@@ -1,20 +1,20 @@
-# Contribuir a Cloakpad
+# Contributing to Cloakpad
 
-Gracias por ayudar. Español primero; *English contributions are welcome too.*
+Thank you for helping. The project language is English (documentation, issues, pull requests and commit messages).
 
-## Compilar
+## Building
 
-Necesitas Windows 10/11, [Rust estable](https://rustup.rs) (MSVC) y WebView2. Para ejecutar el motor de verdad
-también HidHide y ViGEmBus (ver [README](README.md)).
+You need Windows 10/11, [stable Rust](https://rustup.rs) (MSVC) and WebView2. To run the engine for real you also
+need HidHide and ViGEmBus (see the [README](README.md)).
 
 ```
 cargo build --release -p cloakpad-app -p cloakpad-cli   # target\release\cloakpad-app.exe
-cargo run -p cloakpad-cli -- list                       # mandos detectados
-cargo run -p cloakpad-cli -- selftest                   # crea Xbox 360 y DS4 virtuales (no necesita mando)
+cargo run -p cloakpad-cli -- list                       # detected controllers
+cargo run -p cloakpad-cli -- selftest                   # creates virtual Xbox 360 and DS4 pads (no controller needed)
 ```
 
-Instalador (NSIS) con [`tauri-cli`](https://tauri.app): `cargo install tauri-cli --version "^2" --locked` y luego
-`cargo tauri build` dentro de `crates/cloakpad-app`. Proceso completo en [docs/RELEASE.md](docs/RELEASE.md).
+Installer (NSIS) with [`tauri-cli`](https://tauri.app): `cargo install tauri-cli --version "^2" --locked`, then
+`cargo tauri build` inside `crates/cloakpad-app`. Full process in [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Tests
 
@@ -22,49 +22,49 @@ Instalador (NSIS) con [`tauri-cli`](https://tauri.app): `cargo install tauri-cli
 cargo test --workspace
 ```
 
-Cubren la lógica pura (parsers de mandos, ajustes, políticas, mapeos). **No** cubren HidHide, ViGEmBus ni mandos
-reales: eso se prueba a mano. En la UI, `I18N.selfTest()` en la consola de DevTools comprueba los diccionarios.
+They cover the pure logic (controller parsers, settings, policies, mappings). They do **not** cover HidHide, ViGEmBus
+or real controllers: those are tested by hand. In the UI, `I18N.selfTest()` in the DevTools console checks the dictionaries.
 
-## Estructura
+## Structure
 
-* `crates/cloakpad-core`: motor y plataforma (`platform/windows`, `platform/linux`).
-* `crates/cloakpad-cli`: herramienta de línea de comandos (diagnóstico, `hh-restore`).
-* `crates/cloakpad-app`: aplicación Tauri; la interfaz está en `ui/` (HTML/JS sin dependencias).
+* `crates/cloakpad-core`: engine and platform layer (`platform/windows`, `platform/linux`).
+* `crates/cloakpad-cli`: command-line tool (diagnostics, `hh-restore`).
+* `crates/cloakpad-app`: Tauri application; the interface lives in `ui/` (dependency-free HTML/JS).
 
-## Añadir un idioma
+## Adding a language
 
-Sigue [`ui/I18N.md`](crates/cloakpad-app/ui/I18N.md): copia `es.js` a `ui/i18n/<código>.js` con **exactamente las mismas
-claves**, registra el script en `index.html`, añade las etiquetas de la bandeja en `tray_labels()` (`src/main.rs`) y
-comprueba `I18N.selfTest()` (en el CI: `node tools/check-i18n.js`). Las cadenas de «Instalar por mí» están en `ui/i18n/install.js`.
+Follow [`ui/I18N.md`](crates/cloakpad-app/ui/I18N.md): copy `es.js` to `ui/i18n/<code>.js` with **exactly the same
+keys**, register the script in `index.html`, add the tray labels in `tray_labels()` (`src/main.rs`) and
+check `I18N.selfTest()` (in CI: `node tools/check-i18n.js`). The "Install for me" strings are in `ui/i18n/install.js`.
 
-## Añadir un mando
+## Adding a controller
 
-1. Un mando HID estándar suele funcionar ya por el **lector genérico** (`generic.rs`). Antes de escribir código,
-   pruébalo y abre un [informe de mando nuevo](.github/ISSUE_TEMPLATE/mando_nuevo.yml).
-2. Si necesita protocolo propio: añade un parser puro en su propio módulo (como `switch.rs` o `dualshock.rs`) que
-   convierta el informe de entrada en `PadState` (`pad.rs`), con **tests con informes de ejemplo**.
-3. Registra su VID/PID en `devices::model_for` y el modelo en `PadModel` (`pad.rs`).
-4. Un mando sin probar con hardware real se documenta como **experimental** en la UI y en el README.
-5. Si un mando no se puede soportar aún, su VID/PID va a `devices::NOT_YET` con el motivo.
+1. A standard HID controller often already works through the **generic reader** (`generic.rs`). Before writing code,
+   test it and open a [new controller report](.github/ISSUE_TEMPLATE/new_controller.yml).
+2. If it needs its own protocol: add a pure parser in its own module (like `switch.rs` or `dualshock.rs`) that
+   turns the input report into `PadState` (`pad.rs`), with **tests using sample reports**.
+3. Register its VID/PID in `devices::model_for` and the model in `PadModel` (`pad.rs`).
+4. A controller not tested with real hardware is documented as **experimental** in the UI and in the README.
+5. If a controller cannot be supported yet, its VID/PID goes into `devices::NOT_YET` with the reason.
 
-## Añadir un perfil a la biblioteca
+## Adding a profile to the library
 
-La biblioteca (`profiles/*.json`, un archivo por entrada) se incrusta en el ejecutable: el efecto de red es que cualquiera
-puede proponer un perfil por juego con un PR y todos lo añaden con un clic (*Ajustes > Perfiles > Biblioteca*). El formato
-completo está en [`profiles/README.md`](profiles/README.md) (en inglés). En resumen:
+The library (`profiles/*.json`, one file per entry) is embedded in the executable: the network effect is that anyone
+can propose a per-game profile with a PR and everyone adds it with one click (*Settings > Profiles > Library*). The full
+format is in [`profiles/README.md`](profiles/README.md). In short:
 
-1. En Cloakpad crea el perfil del juego, ajústalo y juega con él.
-2. Pulsa **Compartir** en el perfil, pestaña *Entrada de biblioteca*, y guárdala como `profiles/<id>.json`.
-3. Sustituye los `TODO` (descripción, autor, notas): el validador los rechaza mientras queden.
-4. `verified: true` **solo** si lo has probado de verdad; entonces `notes` dice qué probaste y con qué mando. Si no, `verified: false`
-   y `notes` empieza por «Untested». Nada de ajustes «perfectos» inventados.
-5. `match` = nombre del proceso en minúsculas (Administrador de tareas > Detalles). Sin `match` es una plantilla genérica.
-6. `cargo test -p cloakpad-core library` valida **todos** los archivos de `profiles/`; cualquier CI que ejecute `cargo test --workspace` lo comprueba en cada PR.
+1. In Cloakpad, create the game's profile, tune it and play with it.
+2. Press **Share** on the profile, *Library entry* tab, and save it as `profiles/<id>.json`.
+3. Replace the `TODO` placeholders (description, author, notes): the validator rejects them while any remain.
+4. `verified: true` **only** if you really tested it; then `notes` says what you tested and with which controller. Otherwise `verified: false`
+   and `notes` starts with "Untested". No made-up "perfect" settings.
+5. `match` = the process name in lowercase (Task Manager > Details). Without `match` it is a generic template.
+6. `cargo test -p cloakpad-core library` validates **all** files in `profiles/`; any CI that runs `cargo test --workspace` checks it on every PR.
 
-Si no puedes hacer un PR, abre una incidencia con el formulario [perfil nuevo](.github/ISSUE_TEMPLATE/perfil_nuevo.yml).
+If you cannot make a PR, open an issue with the [new profile](.github/ISSUE_TEMPLATE/new_profile.yml) form.
 
-## Reglas
+## Rules
 
-* Cloakpad no hace telemetría ni peticiones de red, salvo la única excepción de «Instalar por mí» (`cloakpad-core/src/install.rs`): solo al pulsar el botón, con `curl.exe` y una lista cerrada de direcciones. No añadas otras ni bibliotecas de red.
-* Cualquier cambio que toque HidHide debe poder deshacerse (copia de seguridad + restauración).
-* Cambios pequeños y enfocados; describe cómo los probaste (la [plantilla de PR](.github/PULL_REQUEST_TEMPLATE.md) ayuda).
+* Cloakpad does no telemetry and makes no network requests, with the single exception of "Install for me" (`cloakpad-core/src/install.rs`): only when the button is pressed, using `curl.exe` and a closed list of addresses. Do not add others or network libraries.
+* Any change that touches HidHide must be reversible (backup + restore).
+* Keep changes small and focused; describe how you tested them (the [PR template](.github/PULL_REQUEST_TEMPLATE.md) helps).

@@ -63,7 +63,7 @@ pub async fn feedback_prepare(kind: String, include_processes: bool, engine: Sta
             let d = snap.input.as_ref().or(snap.devices.first()).ok_or("no-device")?;
             let c = report::compat(&line_of(d), out_name, version, &os, &red);
             let fields: Vec<(&str, &str)> = c.fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
-            let url = issue::new_issue_url("mando_nuevo.yml", &c.title, &fields).ok_or("No se pudo preparar la dirección de la incidencia.")?;
+            let url = issue::new_issue_url("new_controller.yml", &c.title, &fields).ok_or("No se pudo preparar la dirección de la incidencia.")?;
             Ok(Prepared { preview: c.preview, url })
         }
         "bug" | "crash" => {
@@ -86,7 +86,7 @@ pub async fn feedback_prepare(kind: String, include_processes: bool, engine: Sta
             let mando = snap.input.as_ref().map(|d| format!("{} ({:04X}:{:04X}, {}) → {out_name}", d.name, d.vid, d.pid, report::bus_label(d.bus))).unwrap_or_default();
             let title = if kind == "crash" { format!("[App] Cierre inesperado (Cloakpad {version})") } else { format!("[App] Problema con Cloakpad {version}") };
             let (resumen, mando) = (red.apply(&resumen), red.apply(&mando));
-            let url = issue::new_issue_url("informe_app.yml", &title, &[("que", &resumen), ("version", version), ("windows", &red.apply(&os)), ("mando", &mando)])
+            let url = issue::new_issue_url("app_report.yml", &title, &[("what", &resumen), ("version", version), ("os", &red.apply(&os)), ("controller", &mando)])
                 .ok_or("No se pudo preparar la dirección de la incidencia.")?;
             Ok(Prepared { preview, url })
         }

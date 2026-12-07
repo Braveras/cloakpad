@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
-# Marcador a sustituir por el de la release real: <INSTALLER_SHA256> (SHA-256 del setup). Si cambia la versión,
-# todas las apariciones de 0.1.0. tools/render-manifests.ps1 lo hace solo.
+# Placeholder to replace with the real release value: <INSTALLER_SHA256> (SHA-256 of the setup). If the version changes,
+# every occurrence of 0.1.0 as well. tools/render-manifests.ps1 does both automatically.
 PackageIdentifier: Braveras.Cloakpad
 PackageVersion: 0.1.0
 InstallerType: nullsoft

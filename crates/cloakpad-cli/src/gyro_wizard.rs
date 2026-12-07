@@ -317,7 +317,7 @@ fn step_output(c: &mut Ctx) {
     println!("   Se reproducen tus movimientos reales con los ajustes por defecto del modo «stick derecho»");
     println!("   (sensibilidad 1,0, zona muerta 2 °/s, sin suavizado ni inversiones) en cada modo de ejes.");
     println!("   En gyro.rs: «Girar»: horizontal = -gz, vertical = +gx; «Inclinar»: horizontal = +gy, vertical = +gx.");
-    println!("   Eso coincide con lo que promete docs/FUNCIONES.md (girar izq. = stick X negativo, morro arriba = Y positivo).");
+    println!("   Eso coincide con lo que promete docs/FEATURES.md (girar izq. = stick X negativo, morro arriba = Y positivo).");
     println!("   Si abajo sale algún FALLO, la causa son los ejes del sensor (pasos 2-3), no la lógica de salida.");
     if c.segs.iter().all(|s| s.is_none()) {
         c.add("5. Salida al stick derecho", Verdict::Warn, "sin movimientos medidos (pasos 2-3 omitidos o sin movimiento): no hay nada que simular.".into());

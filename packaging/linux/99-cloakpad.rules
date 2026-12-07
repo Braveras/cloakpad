@@ -1,27 +1,27 @@
-# Cloakpad: permisos para usar mandos sin ser root.
-# Instalar:   sudo cp 99-cloakpad.rules /etc/udev/rules.d/
+# Cloakpad: permissions to use controllers without being root.
+# Install:    sudo cp 99-cloakpad.rules /etc/udev/rules.d/
 #             sudo udevadm control --reload-rules && sudo udevadm trigger
-#             (si /dev/uinput no existe:  echo uinput | sudo tee /etc/modules-load.d/uinput.conf && sudo modprobe uinput)
-# Después, desconecta y vuelve a conectar el mando. TAG+="uaccess" da acceso al usuario de la sesión
-# gráfica activa (no hace falta añadir tu usuario a ningún grupo).
+#             (if /dev/uinput does not exist:  echo uinput | sudo tee /etc/modules-load.d/uinput.conf && sudo modprobe uinput)
+# Then unplug and reconnect the controller. TAG+="uaccess" gives access to the user of the active
+# graphical session (you do not need to add your user to any group).
 
-# 1) uinput: crear el mando virtual (Xbox 360 / DualShock 4).
+# 1) uinput: create the virtual controller (Xbox 360 / DualShock 4).
 KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", TAG+="uaccess"
 
-# 2) evdev de los mandos: Cloakpad lo agarra en exclusiva (EVIOCGRAB) para que los demás programas no lo vean.
+# 2) Controller evdev nodes: Cloakpad grabs them exclusively (EVIOCGRAB) so other programs do not see them.
 SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_JOYSTICK}=="1", TAG+="uaccess"
 
-# 3) hidraw: Cloakpad lee los mandos por hidraw (protocolo completo, batería, calibración del Switch Pro).
-#    Mandos conocidos, por USB…
+# 3) hidraw: Cloakpad reads controllers through hidraw (full protocol, battery, Switch Pro calibration).
+#    Known controllers, over USB…
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="057e", ATTRS{idProduct}=="2009", TAG+="uaccess"
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="05c4", TAG+="uaccess"
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="09cc", TAG+="uaccess"
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="0ba0", TAG+="uaccess"
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="0ce6", TAG+="uaccess"
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="0df2", TAG+="uaccess"
-#    …y por Bluetooth (el VID:PID va en el nombre del dispositivo HID: 0005:VVVV:PPPP.xxxx)
+#    …and over Bluetooth (the VID:PID is part of the HID device name: 0005:VVVV:PPPP.xxxx)
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", KERNELS=="0005:057E:2009.*", TAG+="uaccess"
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", KERNELS=="0005:054C:*", TAG+="uaccess"
 
-# 4) Otros mandos HID genéricos: añade una línea con el VID/PID de tu mando (lsusb), por ejemplo:
+# 4) Other generic HID controllers: add a line with your controller's VID/PID (lsusb), for example:
 # KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="9021", TAG+="uaccess"

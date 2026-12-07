@@ -1,21 +1,21 @@
-# Proceso de publicación (Windows)
+# Release process (Windows)
 
-Solo se publica el instalador de Windows (NSIS) y un zip portable. Linux no tiene binarios y macOS no se distribuye
-(ver [PLATAFORMAS.md](PLATAFORMAS.md)).
+Only the Windows installer (NSIS) and a portable zip are published. Linux has no binaries and macOS is not distributed
+(see [PLATFORMS.md](PLATFORMS.md)).
 
-Resumen: **commit → etiqueta `vX.Y.Z` → `git push --tags` → el workflow `release.yml` hace el resto** (compila,
-empaqueta, calcula SHA-256, firma si hay SignPath, publica la release y genera los manifiestos de winget y Scoop).
-Todo lo que necesita cuentas o secretos está en la sección 7; nada de eso lo hace el código del repositorio por sí solo.
+Summary: **commit → tag `vX.Y.Z` → `git push --tags` → the `release.yml` workflow does the rest** (builds,
+packages, computes SHA-256, signs if SignPath is configured, publishes the release and generates the winget and Scoop manifests).
+Everything that needs accounts or secrets is in section 7; none of that is done by the repository code on its own.
 
-## 1. Versionado
+## 1. Versioning
 
-[SemVer](https://semver.org/lang/es/): `0.x.y` mientras sea experimental (los cambios de ajustes pueden romperse).
-La versión debe coincidir en **tres sitios**: `version` de `crates/cloakpad-app/tauri.conf.json` (es la que lleva
-el instalador y el nombre del `.exe`), `crates/cloakpad-app/Cargo.toml` y, por orden, los de `cloakpad-core` y
-`cloakpad-cli`. Después `cargo build` para actualizar `Cargo.lock`, commit y etiqueta `vX.Y.Z`.
-`release.yml` aborta si la etiqueta no coincide con `tauri.conf.json`.
+[SemVer](https://semver.org/): `0.x.y` while experimental (settings changes may break).
+The version must match in **three places**: `version` in `crates/cloakpad-app/tauri.conf.json` (it is the one the
+installer and the `.exe` name carry), `crates/cloakpad-app/Cargo.toml` and, in that order, those of `cloakpad-core` and
+`cloakpad-cli`. Then `cargo build` to update `Cargo.lock`, commit and tag `vX.Y.Z`.
+`release.yml` aborts if the tag does not match `tauri.conf.json`.
 
-## 2. Comprobaciones previas
+## 2. Pre-release checks
 
 ```
 cargo test --workspace
@@ -23,194 +23,194 @@ cargo clippy --workspace
 node tools/check-i18n.js
 ```
 
-(El CI, `.github/workflows/ci.yml`, ejecuta `cargo test` + `cargo build` en Windows y la comprobación de i18n con node
-en cada push y PR.) Y a mano, con un mando real: activar, ver que el juego/«Dispositivos de juego» ve solo el virtual,
-desactivar y comprobar que el real vuelve; cerrar la app a la fuerza estando activa y comprobar que al reabrir restaura.
+(CI, `.github/workflows/ci.yml`, runs `cargo test` + `cargo build` on Windows and the i18n check with node
+on every push and PR.) And by hand, with a real controller: enable, check that the game / "Game Controllers" sees only the virtual one,
+disable and check that the real one comes back; force-close the app while it is active and check that it restores on reopening.
 
-## 3. Construir el instalador
+## 3. Building the installer
 
-Requisitos: Rust estable MSVC y `cargo install tauri-cli --version "^2" --locked` (una vez). La primera vez Tauri
-descarga NSIS y sus complementos (hace falta Internet; se cachean en `%LOCALAPPDATA%\tauri`).
+Requirements: stable Rust MSVC and `cargo install tauri-cli --version "^2" --locked` (once). The first time Tauri
+downloads NSIS and its plugins (Internet required; they are cached in `%LOCALAPPDATA%\tauri`).
 
 ```
 cd crates\cloakpad-app
 cargo tauri build
 ```
 
-Resultado: `target\release\bundle\nsis\Cloakpad_<versión>_x64-setup.exe` (≈2,5 MB; el `.exe` instalado, ≈11 MB).
+Result: `target\release\bundle\nsis\Cloakpad_<version>_x64-setup.exe` (about 2.5 MB; the installed `.exe`, about 11 MB).
 
-Configuración verificada (probada de verdad con una instalación y desinstalación silenciosas, ver sección 4):
+Verified configuration (actually tested with a silent install and uninstall, see section 4):
 
-| Aspecto | Valor | Comprobado |
+| Aspect | Value | Checked |
 |---|---|---|
-| Alcance | `installMode: currentUser`: **sin administrador**, en `%LOCALAPPDATA%\Cloakpad` por defecto | instalado con `/S` sin UAC |
-| WebView2 | `downloadBootstrapper`: si falta, el instalador descarga el *bootstrapper* de Microsoft y lo ejecuta en silencio | por configuración (WebView2 ya estaba instalado: no se pudo ver la descarga) |
-| Menú Inicio | `Cloakpad.lnk` (raíz de Programas) con el icono del exe | sí. Tauri crea además un acceso directo en el **Escritorio** |
-| Icono | el del exe (`icons/icon.ico`) y, desde esta versión, también el del propio instalador (`installerIcon`) | sí |
-| Desinstalador | `uninstall.exe` + entrada en «Aplicaciones» (nombre, versión 0.1.0, editor «Cloakpad», icono, ruta) | sí |
-| Idiomas | selector (es, en, pt-BR, fr, de, it, ja, zh-Hans) | por configuración |
-| Contenido | solo `cloakpad-app.exe` (con la interfaz incrustada) y el desinstalador; **no** la CLI, scripts, `packaging/` ni código | sí |
+| Scope | `installMode: currentUser`: **no administrator**, in `%LOCALAPPDATA%\Cloakpad` by default | installed with `/S` without UAC |
+| WebView2 | `downloadBootstrapper`: if missing, the installer downloads Microsoft's *bootstrapper* and runs it silently | by configuration (WebView2 was already installed: the download could not be observed) |
+| Start menu | `Cloakpad.lnk` (Programs root) with the exe icon | yes. Tauri also creates a shortcut on the **Desktop** |
+| Icon | the exe's (`icons/icon.ico`) and, since this version, also the installer's own (`installerIcon`) | yes |
+| Uninstaller | `uninstall.exe` + entry in "Apps" (name, version 0.1.0, publisher "Cloakpad", icon, path) | yes |
+| Languages | selector (es, en, pt-BR, fr, de, it, ja, zh-Hans) | by configuration |
+| Contents | only `cloakpad-app.exe` (with the UI embedded) and the uninstaller; **not** the CLI, scripts, `packaging/` or source code | yes |
 
-Hallazgo corregido: el desinstalador de Tauri **dejaba `HKCU\Software\Cloakpad\Cloakpad`** (la carpeta de instalación)
-salvo que se marcase «borrar datos de la aplicación». Se añadió `crates/cloakpad-app/installer-hooks.nsh`
-(`installerHooks` en `tauri.conf.json`), que la borra al desinstalar (no al actualizar). El desinstalador **no** toca
-`%APPDATA%\cloakpad` (ajustes del usuario) ni el perfil de WebView, salvo con `/DELETEAPPDATA`. Ya lo hace el valor
-«Cloakpad» de `HKCU\...\Run` (inicio con Windows).
+Fixed finding: Tauri's uninstaller **left behind `HKCU\Software\Cloakpad\Cloakpad`** (the install folder)
+unless "delete application data" was ticked. `crates/cloakpad-app/installer-hooks.nsh` was added
+(`installerHooks` in `tauri.conf.json`), which deletes it on uninstall (not on update). The uninstaller does **not** touch
+`%APPDATA%\cloakpad` (user settings) or the WebView profile, except with `/DELETEAPPDATA`. The "Cloakpad" value of
+`HKCU\...\Run` (start with Windows) is already removed.
 
-> Aviso: Tauri incrusta *todo* lo que hay en `ui/` en el `.exe`, incluido `ui/I18N.md` (documentación de 3 KB,
-> inofensiva). Si molesta, moverlo a `docs/` y actualizar los enlaces.
+> Note: Tauri embeds *everything* in `ui/` into the `.exe`, including `ui/I18N.md` (3 KB of documentation,
+> harmless). If that bothers you, move it to `docs/` and update the links.
 
-## 4. Verificar el artefacto (probar el instalador de verdad)
+## 4. Verifying the artifact (testing the installer for real)
 
-Receta usada y repetible, sin tocar tus ajustes reales:
+Recipe used and repeatable, without touching your real settings:
 
-1. Instalar en silencio en una carpeta temporal (la `/D=` va la última y sin comillas):
-   `Cloakpad_X_x64-setup.exe /S /D=C:\ruta\temporal\inst`
-   y comprobar `HKCU\...\Uninstall\Cloakpad`, `Cloakpad.lnk` en Menú Inicio y Escritorio, y `HKCU\Software\Cloakpad`.
-2. Arrancar con `APPDATA` apuntando a una carpeta temporal (así no se tocan tus ajustes ni el estado de HidHide) y
-   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=95xx` para mirar la ventana por CDP.
-   Con tu propia instancia de Cloakpad abierta **no arranca una segunda** (mutex `Local\CloakpadSingleInstance`) y,
-   además, comparte el perfil WebView2 (`%LOCALAPPDATA%\dev.cloakpad.desktop`, con el idioma elegido) y falla con
-   `0x8007139F` por argumentos distintos; para probar con ella abierta hay que usar una copia del exe con el
-   identificador y el nombre del mutex cambiados (misma longitud) — probado así.
-3. Desinstalar y comprobar que no queda nada: `uninstall.exe /S _?=C:\ruta\temporal\inst` (el `_?=` hace que espere;
-   después borrar a mano la carpeta, que conserva `uninstall.exe`). Con la instalación real, el desinstalador copia
-   `uninstall.exe` a `%TEMP%` y termina enseguida.
-4. Tamaño razonable (unos pocos MB) y contenido: `7z l Cloakpad_..._x64-setup.exe`.
+1. Install silently into a temporary folder (`/D=` goes last and without quotes):
+   `Cloakpad_X_x64-setup.exe /S /D=C:\path\to\temp\inst`
+   and check `HKCU\...\Uninstall\Cloakpad`, `Cloakpad.lnk` in the Start menu and Desktop, and `HKCU\Software\Cloakpad`.
+2. Launch with `APPDATA` pointing to a temporary folder (so neither your settings nor the HidHide state are touched) and
+   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=95xx` to inspect the window over CDP.
+   With your own Cloakpad instance open, **a second one does not start** (mutex `Local\CloakpadSingleInstance`) and,
+   in addition, it shares the WebView2 profile (`%LOCALAPPDATA%\dev.cloakpad.desktop`, with the chosen language) and fails with
+   `0x8007139F` because of differing arguments; to test while it is open you have to use a copy of the exe with the
+   identifier and the mutex name changed (same length) — tested that way.
+3. Uninstall and check that nothing is left: `uninstall.exe /S _?=C:\path\to\temp\inst` (the `_?=` makes it wait;
+   afterwards delete the folder by hand, since it keeps `uninstall.exe`). With the real installation, the uninstaller copies
+   `uninstall.exe` to `%TEMP%` and exits right away.
+4. Reasonable size (a few MB) and contents: `7z l Cloakpad_..._x64-setup.exe`.
 
-«Instalar por mí» se prueba **sin ejecutar ningún instalador** con `cloakpad-cli install-check hidhide|vigem` (descarga a
-una carpeta temporal, comprueba firma y hash, muestra el resultado y borra) y, en la app, con la variable de entorno
-`CLOAKPAD_INSTALL_DRYRUN=1` (hace todo menos el paso de ejecutar). `cargo test` cubre el parseo del JSON de releases, la
-lista cerrada de direcciones, el rechazo de firma inválida con un ejecutable sin firmar real, y los límites.
+"Install for me" is tested **without running any installer** with `cloakpad-cli install-check hidhide|vigem` (downloads to
+a temporary folder, checks signature and hash, shows the result and deletes) and, in the app, with the environment variable
+`CLOAKPAD_INSTALL_DRYRUN=1` (does everything except the run step). `cargo test` covers the parsing of the releases JSON, the
+closed list of URLs, the rejection of an invalid signature with a genuinely unsigned executable, and the limits.
 
 ## 5. Checksum
 
-`release.yml` genera `SHA256SUMS.txt` (formato `hash␣␣nombre`, minúsculas) y lo publica con la release. A mano:
+`release.yml` generates `SHA256SUMS.txt` (format `hash␣␣name`, lowercase) and publishes it with the release. By hand:
 
 ```
 Get-FileHash .\target\release\bundle\nsis\Cloakpad_*_x64-setup.exe -Algorithm SHA256
 ```
 
-## 6. Automatización: CI y release
+## 6. Automation: CI and release
 
-* `.github/workflows/ci.yml`: en cada push a `main` y en cada PR, en Windows `cargo test --workspace` +
-  `cargo build --release -p cloakpad-cli -p cloakpad-app`; y `node tools/check-i18n.js` (carga `core.js`, los ocho
-  idiomas y `install.js` como lo hace `index.html` y ejecuta `I18N.selfTest()`).
-* `.github/workflows/release.yml`: al empujar una etiqueta `v*`: comprueba que la etiqueta coincide con la versión, pasa
-  los tests, compila la CLI, instala `tauri-cli`, ejecuta `cargo tauri build` (NSIS), arma el zip portable
-  (`Cloakpad-portable-x64-<ver>.zip` con app + CLI + licencias), **firma con SignPath solo si existe el secreto
-  `SIGNPATH_API_TOKEN`**, calcula `SHA256SUMS.txt`, publica la release (marcada *pre-release* mientras sea `v0.x`, con
-  notas autogeneradas) y sube como artefacto del workflow los manifiestos winget y Scoop ya rellenados
+* `.github/workflows/ci.yml`: on every push to `main` and on every PR, on Windows `cargo test --workspace` +
+  `cargo build --release -p cloakpad-cli -p cloakpad-app`; and `node tools/check-i18n.js` (loads `core.js`, the eight
+  languages and `install.js` as `index.html` does and runs `I18N.selfTest()`).
+* `.github/workflows/release.yml`: when a `v*` tag is pushed: checks that the tag matches the version, runs
+  the tests, builds the CLI, installs `tauri-cli`, runs `cargo tauri build` (NSIS), assembles the portable zip
+  (`Cloakpad-portable-x64-<ver>.zip` with app + CLI + licenses), **signs with SignPath only if the secret
+  `SIGNPATH_API_TOKEN` exists**, computes `SHA256SUMS.txt`, publishes the release (marked *pre-release* while it is `v0.x`, with
+  auto-generated notes) and uploads the filled-in winget and Scoop manifests as a workflow artifact
   (`tools/render-manifests.ps1`).
-* Plantillas: `packaging/winget/` (los 3 YAML de la 0.1.0 con `<INSTALLER_SHA256>`) y `packaging/scoop/cloakpad.json`
-  (con `<PORTABLE_SHA256>`). Para rellenarlas a mano:
-  `pwsh tools/render-manifests.ps1 -Version 0.1.0 -Dist <carpeta con los artefactos> -Out <salida>`.
+* Templates: `packaging/winget/` (the 3 YAML files for 0.1.0 with `<INSTALLER_SHA256>`) and `packaging/scoop/cloakpad.json`
+  (with `<PORTABLE_SHA256>`). To fill them in by hand:
+  `pwsh tools/render-manifests.ps1 -Version 0.1.0 -Dist <folder with the artifacts> -Out <output>`.
 
-## 7. Qué cuentas y secretos hacen falta (pasos para ti)
+## 7. Which accounts and secrets are needed (steps for you)
 
-Nada de esto está hecho; el repositorio no solicita firmas, no envía a winget ni crea releases por su cuenta.
+None of this is done; the repository does not request signatures, submit to winget or create releases on its own.
 
-**Publicar una release (solo cuenta de GitHub, sin secretos)**
+**Publishing a release (GitHub account only, no secrets)**
 
-1. `git tag vX.Y.Z && git push origin main --tags` (con la versión ya subida en `tauri.conf.json`).
-2. Mirar la pestaña *Actions* → «Release». Al terminar, la release aparece con el instalador, el zip y `SHA256SUMS.txt`.
-   (`GITHUB_TOKEN` lo pone Actions solo; el workflow pide `contents: write`.)
+1. `git tag vX.Y.Z && git push origin main --tags` (with the version already bumped in `tauri.conf.json`).
+2. Watch the *Actions* tab → "Release". When it finishes, the release appears with the installer, the zip and `SHA256SUMS.txt`.
+   (`GITHUB_TOKEN` is provided by Actions itself; the workflow requests `contents: write`.)
 
-**Firma de código gratuita con SignPath Foundation (opcional, recomendado)**
+**Free code signing with SignPath Foundation (optional, recommended)**
 
-1. Solicitar el programa para proyectos de código abierto en <https://signpath.org/foundation> (formulario de
-   solicitud; piden proyecto con licencia OSI —MIT/Apache-2.0 vale—, repositorio público, publicado y mantenido). Revisa
-   los requisitos vigentes: suelen exigir una **política de firma de código** y una declaración de privacidad visibles
-   en el README (el fragmento de privacidad del README ya describe la única conexión de la app).
-2. Si te aceptan: en SignPath crear organización/proyecto (slug `cloakpad`), una *artifact configuration* para un
-   `.exe` suelto (el instalador NSIS) y una *signing policy* (`release-signing`), y conectar «GitHub.com» como sistema de
-   compilación de confianza (instalar su GitHub App en el repositorio).
-3. En GitHub → Settings → Secrets and variables → Actions: **secreto** `SIGNPATH_API_TOKEN` (token de API de un usuario
-   CI de SignPath) y **variables** `SIGNPATH_ORGANIZATION_ID`, y si tus slugs son otros `SIGNPATH_PROJECT_SLUG` y
+1. Apply to the open-source program at <https://signpath.org/foundation> (application form; they require a project
+   with an OSI license —MIT/Apache-2.0 qualifies—, a public, published and maintained repository). Check
+   the current requirements: they usually demand a visible **code signing policy** and a privacy statement
+   in the README (the README's privacy snippet already describes the app's only connection).
+2. If accepted: in SignPath create an organization/project (slug `cloakpad`), an *artifact configuration* for a
+   single `.exe` (the NSIS installer) and a *signing policy* (`release-signing`), and connect "GitHub.com" as a trusted
+   build system (install its GitHub App on the repository).
+3. In GitHub → Settings → Secrets and variables → Actions: **secret** `SIGNPATH_API_TOKEN` (API token of a SignPath
+   CI user) and **variables** `SIGNPATH_ORGANIZATION_ID`, and, if your slugs differ, `SIGNPATH_PROJECT_SLUG` and
    `SIGNPATH_SIGNING_POLICY_SLUG`.
-4. La siguiente etiqueta firmará sola: el workflow sube el instalador sin firmar, espera la firma, comprueba
-   `Get-AuthenticodeSignature` = `Valid` y publica el firmado (los SHA-256 se calculan *después* de firmar).
-   Sin el secreto esos pasos se saltan y se publica sin firmar, como hasta ahora.
-5. Límites honestos: con SignPath Foundation el editor que verá Windows es «SignPath Foundation», no tu nombre; solo se
-   firma el instalador (no el `cloakpad-app.exe` de dentro: firmarlo también exigiría dos pasadas de compilación); y la
-   reputación de SmartScreen se construye con las descargas (la firma OV quita el aviso de «editor desconocido», no
-   necesariamente el de «poco descargado»).
+4. The next tag will sign by itself: the workflow uploads the unsigned installer, waits for the signature, checks
+   `Get-AuthenticodeSignature` = `Valid` and publishes the signed one (SHA-256 values are computed *after* signing).
+   Without the secret those steps are skipped and the release is published unsigned, as so far.
+5. Honest limits: with SignPath Foundation the publisher Windows will show is "SignPath Foundation", not your name; only the
+   installer is signed (not the `cloakpad-app.exe` inside: signing it too would require two build passes); and
+   SmartScreen reputation is built with downloads (OV signing removes the "unknown publisher" warning, not
+   necessarily the "not commonly downloaded" one).
 
-**winget** (cuenta de GitHub; cada versión es un PR a `microsoft/winget-pkgs`)
+**winget** (GitHub account; each version is a PR to `microsoft/winget-pkgs`)
 
-1. Descargar el artefacto `manifests` del workflow de la release (o ejecutar `tools/render-manifests.ps1`).
-2. Validar y probar: `winget validate --manifest <carpeta>`; en Windows Sandbox `winget settings --enable
-   LocalManifestFiles` y `winget install --manifest <carpeta>`.
-3. Primera vez: *fork* de `microsoft/winget-pkgs`, copiar los 3 YAML a `manifests/b/Braveras/Cloakpad/<versión>/` y abrir el
-   PR (o `wingetcreate submit <carpeta>`; `wingetcreate token --store` guarda un PAT de GitHub con permiso `public_repo`).
-   El PackageIdentifier `Braveras.Cloakpad` y el editor «Braveras» son una suposición a partir del usuario de GitHub:
-   cámbialos antes si prefieres otro.
-4. Versiones siguientes: `wingetcreate update Braveras.Cloakpad --version X.Y.Z --urls <URL del setup> --submit`.
-   Un instalador sin firmar puede pasar la validación pero Microsoft Defender SmartScreen puede marcarlo.
+1. Download the `manifests` artifact from the release workflow (or run `tools/render-manifests.ps1`).
+2. Validate and test: `winget validate --manifest <folder>`; in Windows Sandbox `winget settings --enable
+   LocalManifestFiles` and `winget install --manifest <folder>`.
+3. First time: *fork* `microsoft/winget-pkgs`, copy the 3 YAML files to `manifests/b/Braveras/Cloakpad/<version>/` and open the
+   PR (or `wingetcreate submit <folder>`; `wingetcreate token --store` stores a GitHub PAT with `public_repo` permission).
+   The PackageIdentifier `Braveras.Cloakpad` and the publisher "Braveras" are an assumption based on the GitHub username:
+   change them beforehand if you prefer another.
+4. Later versions: `wingetcreate update Braveras.Cloakpad --version X.Y.Z --urls <setup URL> --submit`.
+   An unsigned installer may pass validation but Microsoft Defender SmartScreen may flag it.
 
-**Scoop** (sin cuenta aparte; hace falta un repositorio-bucket)
+**Scoop** (no separate account; a bucket repository is needed)
 
-1. Crear en GitHub el repositorio `Braveras/scoop-bucket`, copiar el JSON rellenado a `bucket/cloakpad.json` y subirlo.
-2. Los usuarios: `scoop bucket add braveras https://github.com/Braveras/scoop-bucket` y `scoop install cloakpad`
-   (instala el zip portable, crea el acceso directo y expone `cloakpad-cli`). `checkver`/`autoupdate` ya están en el JSON
-   (la plantilla de bucket de Scoop trae el flujo que lo actualiza solo). Entrar en el bucket *Extras* oficial exige
-   cumplir sus criterios de popularidad: más adelante.
+1. Create the `Braveras/scoop-bucket` repository on GitHub, copy the filled-in JSON to `bucket/cloakpad.json` and push it.
+2. Users: `scoop bucket add braveras https://github.com/Braveras/scoop-bucket` and `scoop install cloakpad`
+   (installs the portable zip, creates the shortcut and exposes `cloakpad-cli`). `checkver`/`autoupdate` are already in the JSON
+   (Scoop's bucket template ships the workflow that updates it automatically). Getting into the official *Extras* bucket requires
+   meeting its popularity criteria: later.
 
-## 8. Firma de código y SmartScreen
+## 8. Code signing and SmartScreen
 
-Mientras no se solicite SignPath, el instalador **no está firmado**. Consecuencia: Windows SmartScreen mostrará «Windows
-protegió su PC / editor desconocido» y el usuario deberá pulsar *Más información → Ejecutar de todas formas*; algunos
-antivirus pueden dar falsos positivos (Cloakpad lee mandos, lista procesos y toca un driver de filtro: suena sospechoso
-para un heurístico). Mitigaciones, de menos a más coste:
+Until SignPath is requested, the installer is **not signed**. Consequence: Windows SmartScreen will show "Windows
+protected your PC / unknown publisher" and the user must click *More info → Run anyway*; some
+antivirus products may give false positives (Cloakpad reads controllers, lists processes and touches a filter driver: that sounds suspicious
+to a heuristic). Mitigations, from least to most costly:
 
-1. **Sin firmar + transparencia:** publicar checksum, código abierto y explicar el aviso en el README. Gratis.
-2. **SignPath Foundation (gratis para OSS):** sección 7; ya integrado en `release.yml`.
-3. **Azure Trusted Signing (Artifact Signing):** firma gestionada de Microsoft, de pago mensual bajo; verificación de
-   identidad; la reputación SmartScreen se construye más rápido. Disponibilidad por país/entidad: comprobar vigente.
-4. **Certificado de firma de código OV o EV** de una autoridad comercial (de pago anual). Desde 2023 las claves deben
-   estar en hardware/HSM. EV da reputación SmartScreen casi inmediata; OV la va ganando con las descargas.
-5. Enviar el instalador a Microsoft Defender («Submit a file») para corregir falsos positivos.
+1. **Unsigned + transparency:** publish the checksum, open source code and explain the warning in the README. Free.
+2. **SignPath Foundation (free for OSS):** section 7; already integrated in `release.yml`.
+3. **Azure Trusted Signing (Artifact Signing):** Microsoft's managed signing, low monthly fee; identity
+   verification; SmartScreen reputation builds faster. Availability by country/entity: check current status.
+4. **OV or EV code signing certificate** from a commercial authority (annual fee). Since 2023 keys must be
+   on hardware/HSM. EV gives almost immediate SmartScreen reputation; OV gains it with downloads.
+5. Submit the installer to Microsoft Defender ("Submit a file") to correct false positives.
 
-Para firmar con Tauri sin SignPath: `bundle.windows.signCommand` (o `certificateThumbprint`) en `tauri.conf.json`; no guardes
-certificados ni contraseñas en el repositorio (usa secretos de CI).
+To sign with Tauri without SignPath: `bundle.windows.signCommand` (or `certificateThumbprint`) in `tauri.conf.json`; do not store
+certificates or passwords in the repository (use CI secrets).
 
-## 9. «Instalar por mí»: HidHide y ViGEmBus (licencias y decisión)
+## 9. "Install for me": HidHide and ViGEmBus (licenses and decision)
 
-El asistente tiene un botón por componente (`cloakpad-core/src/install.rs`). Es la **única conexión de red de la app** y
-solo ocurre al pulsarlo: `curl.exe` de System32 pide `api.github.com/repos/nefarius/{HidHide,ViGEmBus}/releases/latest`
-y el `.exe` de `github.com/nefarius/<repo>/releases/download/…` (siguiendo, comprobada una a una contra la lista, las
-redirecciones a `objects.githubusercontent.com` / `release-assets.githubusercontent.com`); tamaño máximo 32 MB, límites de
-20 s (API) y 180 s (descarga), carpeta temporal propia que se borra al terminar. Antes de ejecutar nada: firma Authenticode
-`Valid` **y** editor `Nefarius Software Solutions e.U.` (comprobado con los instaladores reales HidHide 1.5.230 y
-ViGEmBus 1.22.0: firmados por DigiCert con sello de tiempo) y, si la API informa `digest`, el SHA-256; mientras se
-comprueba y ejecuta, el archivo queda abierto sin permiso de escritura (nadie puede cambiarlo entre la comprobación y
-el uso). Después se ejecuta con elevación UAC (`Start-Process -Verb RunAs`, el aviso de Windows muestra al editor
-firmado) con `/exenoui /quiet /norestart` (ambos son instaladores *Advanced Installer* que envuelven un MSI; los
-conmutadores salen de los propios binarios), se interpretan los códigos de salida (0 bien; 3010/1641 reiniciar; 1223 UAC
-cancelado; 1602 cancelado; 1618 otra instalación en curso) y se vuelve a comprobar que el componente responde.
+The wizard has one button per component (`cloakpad-core/src/install.rs`). It is the **app's only network connection** and
+only happens when it is pressed: `curl.exe` from System32 requests `api.github.com/repos/nefarius/{HidHide,ViGEmBus}/releases/latest`
+and the `.exe` from `github.com/nefarius/<repo>/releases/download/…` (following, each checked against the list,
+the redirects to `objects.githubusercontent.com` / `release-assets.githubusercontent.com`); maximum size 32 MB, limits of
+20 s (API) and 180 s (download), its own temporary folder that is deleted when done. Before running anything: Authenticode signature
+`Valid` **and** publisher `Nefarius Software Solutions e.U.` (checked with the real installers HidHide 1.5.230 and
+ViGEmBus 1.22.0: signed by DigiCert with a timestamp) and, if the API reports a `digest`, the SHA-256; while it is
+being checked and run, the file stays open without write permission (nobody can change it between the check and
+the use). It is then run with UAC elevation (`Start-Process -Verb RunAs`, the Windows prompt shows the signed
+publisher) with `/exenoui /quiet /norestart` (both are *Advanced Installer* installers wrapping an MSI; the
+switches come from the binaries themselves), the exit codes are interpreted (0 good; 3010/1641 restart; 1223 UAC
+cancelled; 1602 cancelled; 1618 another installation in progress) and the component is checked again to see that it responds.
 
-**Licencias** (consultadas en los repositorios oficiales, 2026-12-07):
+**Licenses** (consulted in the official repositories, 2026-12-07):
 
-| Componente | Licencia | Estado |
+| Component | License | Status |
 |---|---|---|
-| HidHide | MIT (© Eric Korff de Gidts 2020; © Benjamin Höglinger-Stelzer 2021–2024) | activo |
-| ViGEmBus | BSD-3-Clause (© 2016–2020 Nefarius Software Solutions e.U.) | **archivado** desde nov. 2023; sigue descargable |
+| HidHide | MIT (© Eric Korff de Gidts 2020; © Benjamin Höglinger-Stelzer 2021–2024) | active |
+| ViGEmBus | BSD-3-Clause (© 2016–2020 Nefarius Software Solutions e.U.) | **archived** since Nov. 2023; still downloadable |
 
-**Decisión: descargar al pulsar el botón, no empaquetar.** Aunque ambas licencias permitirían redistribuir (MIT: conservar
-el aviso; BSD-3: conservar aviso/condiciones y no usar el nombre del autor para promocionar), empaquetar:
-(1) obligaría a incluir avisos y a seguir las versiones (HidHide se actualiza; ViGEmBus quedó fijo) y a re-publicar
-nuestro instalador por cada una; (2) inflaría el instalador (≈14 MB más) y mezclaría dos drivers de kernel con nuestro
-`.exe`, lo que **empeora** los falsos positivos de antivirus/SmartScreen que ya preocupan; (3) haría a Cloakpad
-responsable de distribuir un driver de terceros. Descargar el instalador oficial firmado por su autor conserva la cadena de
-confianza original y mantiene el instalador de Cloakpad pequeño y sin privilegios. Contrapartida: hace falta Internet
-para «Instalar por mí»; sin él, el botón «Descargar» (navegador) y la instalación manual siguen disponibles. Si algún día
-ViGEmBus desapareciera de GitHub, habría que empaquetar su último instalador firmado (la BSD-3 lo permite) — la
-comprobación de firma de este módulo serviría igual.
+**Decision: download when the button is pressed, do not bundle.** Although both licenses would allow redistribution (MIT: keep
+the notice; BSD-3: keep notice/conditions and do not use the author's name to promote), bundling:
+(1) would force us to include notices and track versions (HidHide gets updated; ViGEmBus stayed fixed) and to re-publish
+our installer for each; (2) would inflate the installer (about 14 MB more) and mix two kernel drivers with our
+`.exe`, which **worsens** the antivirus/SmartScreen false positives that are already a concern; (3) would make Cloakpad
+responsible for distributing a third-party driver. Downloading the official installer signed by its author preserves the original chain of
+trust and keeps Cloakpad's installer small and unprivileged. Trade-off: Internet is needed
+for "Install for me"; without it, the "Download" button (browser) and manual installation remain available. If one day
+ViGEmBus disappeared from GitHub, its last signed installer would have to be bundled (BSD-3 allows it) — this module's
+signature check would work just the same.
 
-## 10. Publicar a mano (plan B)
+## 10. Publishing by hand (plan B)
 
-Si el workflow falla: construir (sección 3), calcular el hash (sección 5), crear la versión en GitHub con la etiqueta,
-adjuntar el instalador y `SHA256SUMS.txt`, pegar el changelog y el hash.
-**Licencia**: decidida, MIT o Apache-2.0 (ver `LICENSE-MIT` y `LICENSE-APACHE`).
-No hay actualización automática: los usuarios descargan la versión nueva e instalan encima (los ajustes en
-`%APPDATA%\cloakpad` se conservan).
+If the workflow fails: build (section 3), compute the hash (section 5), create the release on GitHub with the tag,
+attach the installer and `SHA256SUMS.txt`, paste the changelog and the hash.
+**License**: decided, MIT or Apache-2.0 (see `LICENSE-MIT` and `LICENSE-APACHE`).
+There is no automatic update: users download the new version and install over it (settings in
+`%APPDATA%\cloakpad` are kept).

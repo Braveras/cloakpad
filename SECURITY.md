@@ -1,23 +1,21 @@
-# Seguridad / Security
+# Security
 
-Cloakpad es una aplicación de escritorio para Windows que **no hace peticiones de red**, pero interactúa con dos
-drivers (HidHide y ViGEmBus) y modifica la lista de dispositivos ocultos de HidHide, así que un fallo podría dejar
-un mando oculto o permitir abusar de esa lista.
+Cloakpad is a Windows desktop application that **makes no network requests**, but it interacts with two drivers
+(HidHide and ViGEmBus) and modifies HidHide's list of hidden devices, so a bug could leave a controller hidden or
+allow that list to be abused.
 
-## Versiones con soporte
+## Supported versions
 
-Solo la última versión publicada. El proyecto está en fase 0.x.
+Only the latest published version. The project is in the 0.x phase.
 
-## Cómo informar de una vulnerabilidad
+## How to report a vulnerability
 
-**No abras un issue público.** Usa el aviso privado de seguridad de GitHub del repositorio
-(*Security → Report a vulnerability*) o contacta con el mantenedor por el medio indicado en el perfil del repositorio.
-Incluye versión, pasos para reproducirlo e impacto. Responderemos lo antes posible (es un proyecto personal: sin plazos
-garantizados). Pedimos no divulgarlo hasta que haya corrección.
+**Do not open a public issue.** Use the repository's GitHub private vulnerability reporting
+(*Security → Report a vulnerability*) or contact the maintainer through the channel listed on the repository profile.
+Include the version, steps to reproduce and impact. We will respond as soon as possible (this is a personal project: no
+guaranteed timelines). Please do not disclose it until a fix is available.
 
-## Fuera de alcance
+## Out of scope
 
-Vulnerabilidades de HidHide, ViGEmBus (archivado desde nov-2023) o Windows: repórtalas a sus proyectos. Un instalador
-sin firmar que SmartScreen señala no es una vulnerabilidad (ver [docs/RELEASE.md](docs/RELEASE.md)).
-
-*English:* please do not open public issues for vulnerabilities; use GitHub's private vulnerability reporting.
+Vulnerabilities in HidHide, ViGEmBus (archived since November 2023) or Windows: report them to those projects. An unsigned
+installer flagged by SmartScreen is not a vulnerability (see [docs/RELEASE.md](docs/RELEASE.md)).

@@ -1,9 +1,9 @@
-; Hooks del instalador NSIS de Tauri (bundle.windows.nsis.installerHooks). Solo ASCII.
+; Hooks for the Tauri NSIS installer (bundle.windows.nsis.installerHooks). ASCII only.
 ;
-; El desinstalador de Tauri conserva HKCU\Software\<editor>\<producto> (guarda la carpeta de instalacion) salvo que se
-; marque "borrar datos de la aplicacion". Comprobado con un desinstalado real: quedaba la clave suelta. Cloakpad no
-; guarda nada util ahi, asi que se borra siempre al desinstalar (no al actualizar: /UPDATE la necesita).
-; NO se tocan ni %APPDATA%\cloakpad (ajustes del usuario) ni el perfil de WebView.
+; The Tauri uninstaller keeps HKCU\Software\<publisher>\<product> (it stores the install folder) unless the
+; "delete application data" box is ticked. Checked with a real uninstall: the key was left behind. Cloakpad
+; stores nothing useful there, so it is always deleted on uninstall (not on update: /UPDATE needs it).
+; Neither %APPDATA%\cloakpad (user settings) nor the WebView profile is touched.
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $UpdateMode <> 1
     DeleteRegValue HKCU "${MANUPRODUCTKEY}" "Installer Language"

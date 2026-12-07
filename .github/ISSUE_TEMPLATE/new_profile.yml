@@ -1,0 +1,78 @@
+name: New profile for the library
+description: Propose (or request) a per-game profile for Cloakpad's library.
+title: "[Profile] "
+labels: ["profile"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. If you can open a pull request, it is faster: see [`profiles/README.md`](../blob/main/profiles/README.md).
+        Here you can propose a profile even if you cannot make the PR.
+        **Be honest about what you tested:** if you have not really tested it, say so; it will be added as an "untested template".
+  - type: input
+    id: game
+    attributes:
+      label: Game or application
+      placeholder: "E.g. Elden Ring"
+    validations:
+      required: true
+  - type: input
+    id: process
+    attributes:
+      label: Process name (.exe)
+      description: Task Manager → Details. Leave empty for a generic template.
+      placeholder: "E.g. eldenring.exe"
+  - type: dropdown
+    id: type
+    attributes:
+      label: Kind of profile
+      options:
+        - Stick / button / gyroscope settings
+        - Use the controller directly (no emulation)
+        - Suggested output only (Xbox 360 or DualShock 4)
+        - Generic template (no specific game)
+    validations:
+      required: true
+  - type: textarea
+    id: entry
+    attributes:
+      label: Library entry (JSON)
+      description: In Cloakpad, profile → "Share" → "Library entry" tab → copy and paste here. If you do not have the JSON, describe the settings you use.
+      render: json
+  - type: input
+    id: controller
+    attributes:
+      label: Controller you used it with
+      placeholder: "E.g. Switch Pro over USB"
+  - type: dropdown
+    id: tested
+    attributes:
+      label: Have you really tested it in the game?
+      options:
+        - "Yes, with this controller and this game"
+        - "No, it is an untested proposal"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What you tested and the result
+      description: This will go into the entry's notes. Do not claim anything you have not verified.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Cloakpad and Windows version
+      placeholder: "Cloakpad 0.1.0 · Windows 11 23H2"
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmations
+      options:
+        - label: The settings are mine or free to use, and I agree to publish them under the repository license (MIT OR Apache-2.0).
+          required: true
+        - label: If I have not tested it, I said so above.
+          required: true
