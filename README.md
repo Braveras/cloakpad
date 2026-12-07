@@ -3,13 +3,13 @@
 **Español** · [English](README.en.md)
 
 Cloakpad es una aplicación para Windows que hace que tu mando funcione bien en cualquier juego, sin que el
-juego lo vea duplicado.
+juego lo vea duplicado: **esconde tu mando real y presenta a los juegos uno virtual** (Xbox 360 o DualShock 4)
+con tus ajustes aplicados.
 
 <p align="center">
-  <img src="docs/img/principal-nintendo.png" width="31%" alt="Pantalla principal con un mando de tipo Nintendo">
-  <img src="docs/img/principal-xbox.png" width="31%" alt="Pantalla principal con un mando de tipo Xbox">
-  <img src="docs/img/principal-playstation.png" width="31%" alt="Pantalla principal con un mando de tipo PlayStation">
+  <img src="docs/img/morfeo.gif" width="46%" alt="El dibujo del mando se transforma de Switch Pro a Xbox y a PlayStation: la carcasa, los sticks, la cruceta, los botones, los hombros y los gatillos se mueven a su sitio">
 </p>
+<p align="center"><sub>Al activar Cloak, el dibujo pasa de <b>tu mando</b> al <b>mando que verán los juegos</b>: la forma, los sticks, la cruceta, los botones y los gatillos se reordenan con una animación. (Grabación real de la aplicación.)</sub></p>
 
 > **Estado: versión 0.1.0, en desarrollo.** Probada de verdad solo con un mando Switch Pro en Windows 11.
 > Mira la [tabla de mandos](#mandos-soportados) antes de esperar que funcione con el tuyo.
@@ -32,12 +32,14 @@ sin tocar cada juego.
 ## Capturas
 
 <p align="center">
+  <img src="docs/img/principal-nintendo.png" width="31%" alt="Pantalla principal con un mando de tipo Nintendo">
+  <img src="docs/img/principal-xbox.png" width="31%" alt="Pantalla principal con un mando de tipo Xbox">
+  <img src="docs/img/principal-playstation.png" width="31%" alt="Pantalla principal con un mando de tipo PlayStation">
+</p>
+<p align="center">
   <img src="docs/img/ajustes.png" width="48%" alt="Panel de ajustes">
   <img src="docs/img/asistente.png" width="48%" alt="Asistente de primer uso">
 </p>
-
-La silueta del mando de la pantalla principal cambia según la familia (Nintendo, Xbox, PlayStation) con una
-animación de transición.
 
 ## Requisitos
 
@@ -88,7 +90,14 @@ kernel real); macOS **no está soportado**. Detalles en [docs/PLATAFORMAS.md](do
 * Ocultar el mando real y emular un Xbox 360 o un DualShock 4 virtual.
 * Zona muerta, recorte exterior y curva de respuesta por stick; detector de drift; calibración del centro.
 * Intercambio rápido A↔B, X↔Y, sticks, gatillos↔hombros, y **remapeo completo** de botones.
+* **Turbo** por botón y **capas Shift** (un botón que cambia el mapa de los demás).
+* **Giroscopio del Switch Pro** convertido en apuntado con el stick derecho o en ratón, con calibración y visor en vivo.
+  *Los ejes y la escala están pendientes de comprobar moviendo el mando* (hay un asistente guiado para hacerlo).
+* **Vibración de vuelta al mando**: la vibración que mandan los juegos llega a tu Switch Pro (salida Xbox 360).
+* **Batería** del mando en la pantalla principal.
 * **Perfiles por juego**: Cloak se activa solo mientras el juego está abierto, con su salida y ajustes propios.
+  Para juegos que ya usan el giroscopio nativo de tu mando, un perfil puede decir «usar el mando directamente»
+  (Ajustes → Experto): mientras esté abierto, Cloak se pausa.
 * Monitor en vivo de entradas, prueba sin juego (Dispositivos de juego de Windows) y **diagnóstico**
   (drivers, programas en conflicto, si el mando real queda realmente oculto).
 * Exportar e importar la configuración como texto.
