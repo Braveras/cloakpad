@@ -38,16 +38,10 @@ I18N.add('es', {
   'lib.share': 'Compartir',
   'lib.share.tip': 'Exportar este perfil para pasarlo a otra persona o proponerlo a la biblioteca',
   'lib.share.title': 'Compartir «{name}»',
-  'lib.share.tab.text': 'Texto para importar',
-  'lib.share.tab.lib': 'Entrada de biblioteca',
-  'lib.share.hint.text': 'Mismo formato que «Exportar»: pégalo en «Importar lo pegado» (pestaña Experto). Ojo: ese importador sustituye tu lista de perfiles por la del texto.',
-  'lib.share.hint.lib': 'Para proponerlo: guárdalo como profiles/{file} en tu copia del repositorio y abre un pull request. Antes sustituye los «TODO» (descripción, autor y notas); si no lo has probado, deja «untested» en las notas.',
   'lib.share.nolib': 'Este perfil usa los ajustes globales, así que no hay nada propio que compartir con la biblioteca. Cambia algún ajuste del perfil primero.',
   'lib.share.copy': 'Copiar',
   'lib.share.copied': 'Copiado.',
   'lib.share.copyfail': 'No se pudo copiar: selecciona el texto y cópialo a mano.',
-  'lib.share.save': 'Guardar .json',
-  'lib.share.saved': 'Archivo {file} listo.',
 });
 I18N.add('en', {
   'lib.btn': 'Library',
@@ -84,16 +78,10 @@ I18N.add('en', {
   'lib.share': 'Share',
   'lib.share.tip': 'Export this profile to pass it on or propose it to the library',
   'lib.share.title': 'Share “{name}”',
-  'lib.share.tab.text': 'Text to import',
-  'lib.share.tab.lib': 'Library entry',
-  'lib.share.hint.text': 'Same format as “Export”: paste it into “Import pasted text” (Expert tab). Note that this importer replaces your profile list with the one in the text.',
-  'lib.share.hint.lib': 'To propose it: save it as profiles/{file} in your copy of the repository and open a pull request. First replace the “TODO” parts (description, author and notes); if you have not tested it, keep “untested” in the notes.',
   'lib.share.nolib': 'This profile uses the global settings, so there is nothing of its own to share with the library. Change a setting of the profile first.',
   'lib.share.copy': 'Copy',
   'lib.share.copied': 'Copied.',
   'lib.share.copyfail': 'Could not copy: select the text and copy it by hand.',
-  'lib.share.save': 'Save .json',
-  'lib.share.saved': 'File {file} ready.',
 });
 I18N.add('pt', {
   'lib.btn': 'Biblioteca',
@@ -130,16 +118,10 @@ I18N.add('pt', {
   'lib.share': 'Compartilhar',
   'lib.share.tip': 'Exportar este perfil para passar adiante ou propor à biblioteca',
   'lib.share.title': 'Compartilhar “{name}”',
-  'lib.share.tab.text': 'Texto para importar',
-  'lib.share.tab.lib': 'Entrada da biblioteca',
-  'lib.share.hint.text': 'Mesmo formato de “Exportar”: cole em “Importar o texto colado” (aba Especialista). Atenção: esse importador substitui sua lista de perfis pela do texto.',
-  'lib.share.hint.lib': 'Para propor: salve como profiles/{file} na sua cópia do repositório e abra um pull request. Antes, troque os trechos “TODO” (descrição, autor e notas); se não testou, mantenha “untested” nas notas.',
   'lib.share.nolib': 'Este perfil usa as configurações globais, então não há nada próprio para compartilhar com a biblioteca. Mude alguma configuração do perfil primeiro.',
   'lib.share.copy': 'Copiar',
   'lib.share.copied': 'Copiado.',
   'lib.share.copyfail': 'Não foi possível copiar: selecione o texto e copie manualmente.',
-  'lib.share.save': 'Salvar .json',
-  'lib.share.saved': 'Arquivo {file} pronto.',
 });
 I18N.add('fr', {
   'lib.btn': 'Bibliothèque',
@@ -176,16 +158,10 @@ I18N.add('fr', {
   'lib.share': 'Partager',
   'lib.share.tip': 'Exporter ce profil pour le transmettre ou le proposer à la bibliothèque',
   'lib.share.title': 'Partager « {name} »',
-  'lib.share.tab.text': 'Texte à importer',
-  'lib.share.tab.lib': 'Entrée de bibliothèque',
-  'lib.share.hint.text': 'Même format que « Exporter » : collez-le dans « Importer le texte collé » (onglet Expert). Attention : cet import remplace votre liste de profils par celle du texte.',
-  'lib.share.hint.lib': 'Pour le proposer : enregistrez-le sous profiles/{file} dans votre copie du dépôt et ouvrez une pull request. Remplacez d’abord les « TODO » (description, auteur et notes) ; si vous ne l’avez pas testé, gardez « untested » dans les notes.',
   'lib.share.nolib': 'Ce profil utilise les réglages globaux : il n’y a rien de propre à partager avec la bibliothèque. Modifiez d’abord un réglage du profil.',
   'lib.share.copy': 'Copier',
   'lib.share.copied': 'Copié.',
   'lib.share.copyfail': 'Copie impossible : sélectionnez le texte et copiez-le à la main.',
-  'lib.share.save': 'Enregistrer le .json',
-  'lib.share.saved': 'Fichier {file} prêt.',
 });
 I18N.add('de', {
   'lib.btn': 'Bibliothek',
@@ -222,16 +198,10 @@ I18N.add('de', {
   'lib.share': 'Teilen',
   'lib.share.tip': 'Dieses Profil exportieren, um es weiterzugeben oder der Bibliothek vorzuschlagen',
   'lib.share.title': '„{name}“ teilen',
-  'lib.share.tab.text': 'Text zum Importieren',
-  'lib.share.tab.lib': 'Bibliothekseintrag',
-  'lib.share.hint.text': 'Gleiches Format wie „Exportieren“: In „Eingefügtes importieren“ einfügen (Tab Experte). Achtung: Dieser Import ersetzt deine Profilliste durch die aus dem Text.',
-  'lib.share.hint.lib': 'Zum Vorschlagen: als profiles/{file} in deiner Kopie des Repositorys speichern und einen Pull Request öffnen. Ersetze vorher die „TODO“-Stellen (Beschreibung, Autor und Notizen); wenn du es nicht getestet hast, lass „untested“ in den Notizen stehen.',
   'lib.share.nolib': 'Dieses Profil nutzt die globalen Einstellungen, also gibt es nichts Eigenes für die Bibliothek. Ändere zuerst eine Einstellung des Profils.',
   'lib.share.copy': 'Kopieren',
   'lib.share.copied': 'Kopiert.',
   'lib.share.copyfail': 'Kopieren nicht möglich: Text markieren und von Hand kopieren.',
-  'lib.share.save': '.json speichern',
-  'lib.share.saved': 'Datei {file} bereit.',
 });
 I18N.add('it', {
   'lib.btn': 'Libreria',
@@ -268,16 +238,10 @@ I18N.add('it', {
   'lib.share': 'Condividi',
   'lib.share.tip': 'Esporta questo profilo per passarlo a qualcuno o proporlo alla libreria',
   'lib.share.title': 'Condividi “{name}”',
-  'lib.share.tab.text': 'Testo da importare',
-  'lib.share.tab.lib': 'Voce della libreria',
-  'lib.share.hint.text': 'Stesso formato di “Esporta”: incollalo in “Importa il testo incollato” (scheda Esperto). Attenzione: questo import sostituisce la tua lista di profili con quella del testo.',
-  'lib.share.hint.lib': 'Per proporlo: salvalo come profiles/{file} nella tua copia del repository e apri una pull request. Prima sostituisci i “TODO” (descrizione, autore e note); se non l’hai provato, lascia “untested” nelle note.',
   'lib.share.nolib': 'Questo profilo usa le impostazioni globali, quindi non c’è nulla di proprio da condividere con la libreria. Cambia prima un’impostazione del profilo.',
   'lib.share.copy': 'Copia',
   'lib.share.copied': 'Copiato.',
   'lib.share.copyfail': 'Impossibile copiare: seleziona il testo e copialo a mano.',
-  'lib.share.save': 'Salva .json',
-  'lib.share.saved': 'File {file} pronto.',
 });
 I18N.add('ja', {
   'lib.btn': 'ライブラリ',
@@ -313,16 +277,10 @@ I18N.add('ja', {
   'lib.share': '共有',
   'lib.share.tip': 'このプロファイルを書き出して、渡したりライブラリに提案したりします',
   'lib.share.title': '「{name}」を共有',
-  'lib.share.tab.text': 'インポート用テキスト',
-  'lib.share.tab.lib': 'ライブラリのエントリ',
-  'lib.share.hint.text': '「エクスポート」と同じ形式です。「貼り付けた内容をインポート」(上級者タブ)に貼り付けてください。注意: このインポートはプロファイル一覧をテキストの内容で置き換えます。',
-  'lib.share.hint.lib': '提案するには、リポジトリのコピーに profiles/{file} として保存し、プルリクエストを開きます。先に「TODO」の部分(説明、作者、メモ)を書き換えてください。未検証ならメモに「untested」を残します。',
   'lib.share.nolib': 'このプロファイルは共通設定を使っているため、ライブラリに共有できる独自の内容がありません。先にプロファイルの設定を変更してください。',
   'lib.share.copy': 'コピー',
   'lib.share.copied': 'コピーしました。',
   'lib.share.copyfail': 'コピーできませんでした。テキストを選択して手動でコピーしてください。',
-  'lib.share.save': '.json を保存',
-  'lib.share.saved': 'ファイル {file} を用意しました。',
 });
 I18N.add('zh-Hans', {
   'lib.btn': '配置文件库',
@@ -358,16 +316,10 @@ I18N.add('zh-Hans', {
   'lib.share': '分享',
   'lib.share.tip': '导出此配置,转给他人或提交到配置库',
   'lib.share.title': '分享“{name}”',
-  'lib.share.tab.text': '用于导入的文本',
-  'lib.share.tab.lib': '配置库条目',
-  'lib.share.hint.text': '与“导出”格式相同:粘贴到“导入粘贴的内容”(专家选项卡)。注意:该导入会用文本中的配置列表替换你现有的配置列表。',
-  'lib.share.hint.lib': '要提交:在你的仓库副本中保存为 profiles/{file},然后发起 pull request。请先替换其中的“TODO”(描述、作者和备注);如果没有测试过,请在备注里保留“untested”。',
   'lib.share.nolib': '此配置使用全局设置,没有可分享给配置库的独有内容。请先修改该配置的某项设置。',
   'lib.share.copy': '复制',
   'lib.share.copied': '已复制。',
   'lib.share.copyfail': '无法复制:请选中文本后手动复制。',
-  'lib.share.save': '保存 .json',
-  'lib.share.saved': '文件 {file} 已准备好。',
 });
 
 /* ───────────── interfaz ───────────── */
@@ -411,7 +363,11 @@ I18N.add('zh-Hans', {
   .libshare .tabs2 button.on { color: var(--ink); background: rgba(255,255,255,.1); }
   .libshare textarea.tx { color-scheme: dark; }
   .libshare .acts { display: flex; gap: 8px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
-  .libshare .msg { font-size: 12px; color: var(--muted); }
+  .libshare .msg { font-size: 12px; color: var(--muted); display: block; margin-top: 6px; }
+  .libshare .shrwhat { font: 600 12px "Inter", "Segoe UI", sans-serif; color: var(--dim); margin: 10px 0 4px; }
+  .libshare .shrfields { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 0; font-size: 12.5px; }
+  .libshare .shrfields dt { color: var(--dim); } .libshare .shrfields dd { margin: 0; overflow-wrap: anywhere; }
+  .libshare .tx { min-height: 120px; }
   .profile.hasshare { grid-template-columns: 1fr auto auto auto auto; }
   #libsuggest { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 60; width: min(560px, 92%); box-sizing: border-box; padding: 10px 14px; border-radius: 14px;
     background: #141622; border: 1px solid rgba(139,123,255,.45); box-shadow: 0 10px 40px rgba(0,0,0,.5); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
@@ -421,7 +377,7 @@ I18N.add('zh-Hans', {
   `;
   document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
 
-  const state = { entries: [], q: '', tag: '', asking: null, conflict: null, scroll: 0, sharing: null, shareTab: 'text', share: null, loaded: false };
+  const state = { entries: [], q: '', tag: '', asking: null, conflict: null, scroll: 0, sharing: null, loaded: false };
   const later = new Set(); // "Not now": only until the application is closed
   const E = (id) => document.getElementById(id);
 
@@ -535,7 +491,7 @@ I18N.add('zh-Hans', {
   }
   libBtn.onclick = () => { panel.hidden = !panel.hidden; if (!panel.hidden) refresh(); };
 
-  // ── per-profile "Share" ──
+  // ── per-profile "Share": preview of exactly what is shared + copy / save / prefilled issue (texts: share.js) ──
   function renderShare() {
     if (!state.sharing) { shareBox.hidden = true; return; }
     const { profile, data } = state.sharing;
@@ -543,42 +499,118 @@ I18N.add('zh-Hans', {
     shareBox.textContent = '';
     const close = h('button', { class: 'x', title: t('lib.close'), 'aria-label': t('lib.close') }, '✕');
     close.onclick = () => { state.sharing = null; renderShare(); };
-    shareBox.append(h('div', { class: 'libhead' }, h('h4', {}, t('lib.share.title', { name: profile.name })), close));
-    const tabs = h('div', { class: 'tabs2' });
-    for (const k of ['text', 'lib']) {
-      const b = h('button', { class: state.shareTab === k ? 'on' : '' }, t('lib.share.tab.' + k));
-      b.onclick = () => { state.shareTab = k; renderShare(); };
-      tabs.append(b);
-    }
-    shareBox.append(tabs);
-    const isLib = state.shareTab === 'lib';
-    if (isLib && !data.library_json) { shareBox.append(h('p', { class: 'hint' }, t('lib.share.nolib'))); return; }
-    const body = isLib ? data.library_json : data.text;
-    shareBox.append(h('p', { class: 'hint', style: 'margin:0 0 8px' }, isLib ? t('lib.share.hint.lib', { file: data.file_name }) : t('lib.share.hint.text')));
-    const tx = h('textarea', { class: 'tx', spellcheck: 'false', readonly: '' });
-    tx.value = body;
-    const msgEl = h('span', { class: 'msg' });
-    const copy = h('button', { class: 'btn sm' }, t('lib.share.copy'));
+    shareBox.append(h('div', { class: 'libhead' }, h('h4', {}, t('lib.share.title', { name: (data && (data.issue_fields.find((f) => f[0] === 'game') || [])[1]) || profile.name })), close));
+    if (!data) { shareBox.append(h('p', { class: 'hint' }, t('lib.share.nolib'))); return; }
+    shareBox.append(h('p', { class: 'hint', style: 'margin:8px 0' }, t('shr.hint')));
+    shareBox.append(h('div', { class: 'shrwhat' }, t('shr.what')));
+    const dl = h('dl', { class: 'shrfields' });
+    for (const [k, v] of data.issue_fields) dl.append(h('dt', {}, t('shr.f.' + k)), h('dd', {}, v));
+    shareBox.append(dl, h('div', { class: 'shrwhat' }, t('shr.json')));
+    const tx = h('textarea', { class: 'tx', id: 'shrjson', spellcheck: 'false', readonly: '' });
+    tx.value = data.json;
+    const msgEl = h('span', { class: 'msg', role: 'status' });
+    const copy = h('button', { class: 'btn sm', id: 'shrcopy' }, t('shr.copy'));
     copy.onclick = async () => {
-      try { await navigator.clipboard.writeText(body); msgEl.textContent = t('lib.share.copied'); } catch (e) { tx.select(); msgEl.textContent = t('lib.share.copyfail'); }
+      try { await navigator.clipboard.writeText(data.json); msgEl.textContent = t('lib.share.copied'); } catch (e) { tx.select(); msgEl.textContent = t('lib.share.copyfail'); }
     };
-    const acts = h('div', { class: 'acts' }, copy);
-    if (isLib) {
-      const save = h('button', { class: 'btn sm' }, t('lib.share.save'));
-      save.onclick = () => {
-        const a = h('a', { href: URL.createObjectURL(new Blob([body + '\n'], { type: 'application/json' })), download: data.file_name });
-        document.body.append(a); a.click(); a.remove();
-        msgEl.textContent = t('lib.share.saved', { file: data.file_name });
-      };
-      acts.append(save);
-    }
-    acts.append(msgEl);
-    shareBox.append(tx, acts);
+    const save = h('button', { class: 'btn sm', id: 'shrsave' }, t('shr.save'));
+    save.onclick = () => {
+      const a = h('a', { href: URL.createObjectURL(new Blob([data.json + '\n'], { type: 'application/json' })), download: data.file_name });
+      document.body.append(a); a.click(); a.remove();
+      msgEl.textContent = t('shr.saved', { file: data.file_name });
+    };
+    const issue = h('button', { class: 'btn sm primary', id: 'shrissue' }, t('shr.issue'));
+    issue.onclick = async () => {
+      let note = t('shr.issue.opened');
+      if (!data.issue_has_entry) {
+        // too long for the link: the clipboard carries the entry, the form opens blank
+        try { await navigator.clipboard.writeText(data.json); note = t('shr.issue.long'); } catch (e) { tx.select(); note = t('lib.share.copyfail'); }
+      }
+      try { await invoke('open_url', { url: data.issue_url }); msgEl.textContent = note; } catch (e) { say(e); }
+    };
+    shareBox.append(tx, h('p', { class: 'hint', style: 'margin:6px 0 0' }, t('shr.private')), h('div', { class: 'acts' }, copy, save, issue), msgEl);
   }
   async function openShare(p) {
-    try { state.sharing = { profile: p, data: await invoke('share_profile', { id: p.id }) }; state.shareTab = 'text'; renderShare(); shareBox.scrollIntoView({ block: 'nearest' }); }
+    try { state.sharing = { profile: p, data: await invoke('share_profile', { id: p.id }) }; renderShare(); shareBox.scrollIntoView({ block: 'nearest' }); }
     catch (e) { say(e); }
   }
+
+  // ── "Import shared profile": paste or open a file; validated by Rust before anything is added ──
+  const MAX_SHARED = 64 * 1024;
+  const imp = { open: false, text: '', pre: null, asking: false, conflict: null };
+  const impBtn = h('button', { class: 'btn libbtn', id: 'shrimpbtn' });
+  libBtn.after(impBtn);
+  const impBox = h('div', { class: 'libshare', id: 'shrimport', hidden: '' });
+  shareBox.after(impBox);
+  function renderImport() {
+    impBox.hidden = !imp.open;
+    if (!imp.open) return;
+    impBox.textContent = '';
+    const close = h('button', { class: 'x', title: t('lib.close'), 'aria-label': t('lib.close') }, '✕');
+    close.onclick = () => { imp.open = false; renderImport(); };
+    impBox.append(h('div', { class: 'libhead' }, h('h4', {}, t('shr.imp.title')), close), h('p', { class: 'hint', style: 'margin:8px 0' }, t('shr.imp.hint')));
+    const tx = h('textarea', { class: 'tx', id: 'shrpaste', spellcheck: 'false', placeholder: t('shr.imp.ph'), 'aria-label': t('shr.imp.ph') });
+    tx.value = imp.text;
+    tx.oninput = () => { imp.text = tx.value; imp.pre = null; imp.conflict = null; };
+    const file = h('input', { type: 'file', accept: '.json,application/json,text/plain', hidden: '' });
+    file.onchange = async () => {
+      const f = file.files && file.files[0];
+      if (!f) return;
+      if (f.size > MAX_SHARED) { toast(t('shr.imp.toolarge'), 'warn'); return; }
+      imp.text = await f.text(); imp.pre = null; imp.conflict = null; await check();
+    };
+    const open = h('button', { class: 'btn sm' }, t('shr.imp.file'));
+    open.onclick = () => file.click();
+    const chk = h('button', { class: 'btn sm primary', id: 'shrcheck' }, t('shr.imp.check'));
+    chk.onclick = () => check();
+    impBox.append(tx, h('div', { class: 'acts' }, open, chk, file));
+    if (imp.pre) renderPre();
+  }
+  function renderPre() {
+    const e = imp.pre;
+    const box = h('div', { class: 'libcard', id: 'shrpre', style: 'margin-top:10px' });
+    box.append(h('div', { class: 'nm' }, e.template ? t('shr.imp.generic', { name: e.name }) : t('shr.imp.sum', { name: e.name, list: e.exes.join(', ') })));
+    if (e.description) box.append(h('p', {}, e.description));
+    const facts = [];
+    if (e.passthrough) facts.push(t('shr.imp.direct'));
+    if (e.output) facts.push(t('shr.imp.out', { out: e.output }));
+    if (e.custom_tuning) facts.push(t('shr.imp.tuning'));
+    for (const f of facts) box.append(h('div', { class: 'meta' }, f));
+    if (e.notes) box.append(h('div', { class: 'meta' }, e.notes));
+    let inp = null;
+    if (e.template) { inp = h('input', { type: 'text', placeholder: t('lib.exe.ph'), spellcheck: 'false', 'aria-label': t('lib.exe.ph') }); box.append(h('div', { class: 'ask' }, inp)); }
+    const add = h('button', { class: 'btn sm primary', id: 'shradd' }, t('shr.imp.add'));
+    add.onclick = () => doShareImport(inp ? [inp.value.trim()].filter(Boolean) : null, false);
+    box.append(h('div', { class: 'ask' }, add));
+    if (imp.conflict) {
+      const c = imp.conflict[0];
+      const rep = h('button', { class: 'btn sm danger' }, t('lib.conflict.replace'));
+      const keep = h('button', { class: 'btn sm' }, t('lib.conflict.keep'));
+      rep.onclick = () => doShareImport(imp.exes, true);
+      keep.onclick = () => { imp.conflict = null; renderImport(); };
+      box.append(h('div', { class: 'conf' }, t('lib.conflict', { exe: c.exe, profile: c.profile_name }), h('div', { class: 'row' }, rep, keep)));
+    }
+    impBox.append(box);
+  }
+  async function check() {
+    try { imp.pre = await invoke('share_preview', { text: imp.text }); imp.conflict = null; }
+    catch (err) { imp.pre = null; say(err); }
+    renderImport();
+  }
+  async function doShareImport(exes, replace) {
+    try {
+      const r = await invoke('share_import', { text: imp.text, exes, replace });
+      if (r.status === 'done') {
+        const name = imp.pre ? imp.pre.name : '';
+        toast(t(r.replaced ? 'shr.imp.replaced' : 'shr.imp.done', { name }), 'done');
+        Object.assign(imp, { open: false, text: '', pre: null, conflict: null });
+        renderImport();
+      } else if (r.status === 'conflicts') { imp.conflict = r.conflicts; imp.exes = exes; renderImport(); }
+      else if (r.status === 'bad_exe') toast(t('lib.badexe', { exe: r.bad }), 'warn');
+      else if (r.status === 'needs_exe') toast(t('lib.exe.ph'), 'warn');
+    } catch (err) { say(err); }
+  }
+  impBtn.onclick = () => { imp.open = !imp.open; renderImport(); };
   // called by renderProfiles() (index.html) for each profile row
   function decorate(row, p) {
     const b = h('button', { class: 'btn sm', title: t('lib.share.tip') }, t('lib.share'));
@@ -614,7 +646,8 @@ I18N.add('zh-Hans', {
   }
   setInterval(poll, 3000);
 
-  I18N.onChange(() => { libBtn.textContent = t('lib.btn'); renderPanel(); renderShare(); if (shown) { const s = shown; shown = null; showSuggest(s); } });
+  I18N.onChange(() => { libBtn.textContent = t('lib.btn'); impBtn.textContent = t('shr.imp.btn'); renderPanel(); renderShare(); renderImport(); if (shown) { const s = shown; shown = null; showSuggest(s); } });
   libBtn.textContent = t('lib.btn');
+  impBtn.textContent = t('shr.imp.btn');
   window.Library = { decorate, refresh, poll };
 })();

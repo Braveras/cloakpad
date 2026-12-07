@@ -43,9 +43,9 @@ fn take_flag(args: &mut Vec<String>, names: &[&str]) -> bool {
 }
 
 const USAGE: &str = "Usage: cloakpad-cli [--json] [--yes] <command>
-  Queries (accept --json):  status | list | pad-info | diag | profiles list | library list | library search <text> [--verified] | library show <id>
+  Queries (accept --json):  status | list | pad-info | diag | profiles list | profiles export <id> | library list | library search <text> [--verified] | library show <id>
                             schema <settings|profile|library-entry|control> | hh-status | install-check <hidhide|vigem>
-  Actions:                  hh-restore | run [secs] [xbox360|ds4] | daemon [--simulate] [--seconds N] | ctl <command> [json-args] | mcp
+  Actions:                  profiles import <file|-> [--exe <name.exe>] [--replace] | hh-restore | run [secs] [xbox360|ds4] | daemon [--simulate] [--seconds N] | ctl <command> [json-args] | mcp
   Tools and tests:          read [secs] | imu [secs] | gyro-test [--auto] | gyro-analyze <data.csv> | selftest
   Exit codes: 0 ok | 1 error | 2 usage | 3 not found / no controller | 4 access denied | 5 busy | 6 no running instance
   --json prints one JSON line (ok:true with data, or ok:false with error); --yes (or no TTY) never prompts.";

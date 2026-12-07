@@ -101,6 +101,18 @@ impl Entry {
             if !is_slug(t, 24) { return Err(format!("invalid tag \"{t}\" (lowercase, digits and hyphens; max 24)")); }
             if !seen.insert(t) { return Err(format!("duplicate tag \"{t}\"")); }
         }
+        self.check_settings()?;
+        // `verified` and `notes` must be consistent: nothing "tested" without testing
+        let untested = self.notes.to_lowercase().contains("untested");
+        if self.verified && untested { return Err("`verified` is true but `notes` says \"untested\"".into()); }
+        if !self.verified && !untested { return Err("with `verified: false`, `notes` must start with \"Untested template\" (or explain what is left to test using \"untested\")".into()); }
+        if self.verified && self.notes.chars().count() < 40 { return Err("with `verified: true`, `notes` must explain what was tested and with which controller".into()); }
+        Ok(())
+    }
+
+    /// Checks shared by the strict library validation and the lenient validation of shared profiles: processes,
+    /// output, `passthrough` and the `tuning` ranges.
+    fn check_settings(&self) -> Result<(), String> {
         if self.exes.len() > 12 { return Err("`match`: max 12 processes".into()); }
         let mut seen = BTreeSet::new();
         for e in &self.exes {
@@ -126,12 +138,28 @@ impl Entry {
             diff_paths(&a, &b, "", &mut bad);
             if !bad.is_empty() { return Err(format!("`tuning` with out-of-range or invalid values: {}", bad.join(", "))); }
         }
-        // `verified` and `notes` must be consistent: nothing "tested" without testing
-        let untested = self.notes.to_lowercase().contains("untested");
-        if self.verified && untested { return Err("`verified` is true but `notes` says \"untested\"".into()); }
-        if !self.verified && !untested { return Err("with `verified: false`, `notes` must start with \"Untested template\" (or explain what is left to test using \"untested\")".into()); }
-        if self.verified && self.notes.chars().count() < 40 { return Err("with `verified: true`, `notes` must explain what was tested and with which controller".into()); }
         Ok(())
+    }
+
+    /// Lenient validation for a profile someone shared with us (paste, file, issue): the same checks on what the
+    /// profile DOES (processes, output, tuning), but the texts may still carry the "TODO" placeholders of "Share" and
+    /// `verified` is not enforced. The text fields are only bounded (length, no control characters).
+    pub fn validate_shared(&self) -> Result<(), String> {
+        if self.schema != SCHEMA { return Err(format!("`schema` must be {SCHEMA} (is {})", self.schema)); }
+        let bounded = |label: &str, s: &str, max: usize, required: bool| -> Result<(), String> {
+            if required && s.trim().is_empty() { return Err(format!("`{label}` is empty")); }
+            if s.chars().count() > max { return Err(format!("`{label}` exceeds {max} characters")); }
+            if s.chars().any(|c| c.is_control()) { return Err(format!("`{label}` contains control characters")); }
+            Ok(())
+        };
+        bounded("name", &self.name, 80, true)?;
+        bounded("id", &self.id, 48, false)?;
+        bounded("description", &self.description, 400, false)?;
+        bounded("author", &self.author, 60, false)?;
+        bounded("notes", &self.notes, 600, false)?;
+        if self.tags.len() > 8 { return Err("`tags`: max 8".into()); }
+        for t in &self.tags { bounded("tags", t, 24, false)?; }
+        self.check_settings()
     }
 
     /// Generic entry (no `match`): the user picks the process when adding it.
@@ -140,6 +168,26 @@ impl Entry {
 
 /// Reads an entry from JSON text and validates it (unknown fields, also inside `tuning`).
 pub fn parse(text: &str) -> Result<Entry, String> {
+    let e = parse_unchecked(text)?;
+    e.validate()?;
+    Ok(e)
+}
+
+/// Largest shared-profile text we accept (bytes). Library entries are around 1-3 KB.
+pub const MAX_SHARED_BYTES: usize = 64 * 1024;
+
+/// Reads a profile somebody shared (library-entry JSON) and validates it leniently (see [`Entry::validate_shared`]).
+/// Unknown fields are rejected at every level, so a shared text can never carry other settings (control, updates,
+/// language...): the result only describes one profile. The caller regenerates ids and decides the process names.
+pub fn parse_shared(text: &str) -> Result<Entry, String> {
+    if text.len() > MAX_SHARED_BYTES { return Err(format!("the text is larger than {} KB", MAX_SHARED_BYTES / 1024)); }
+    let e = parse_unchecked(text)?;
+    e.validate_shared()?;
+    Ok(e)
+}
+
+/// JSON -> `Entry` with unknown fields rejected (also inside `tuning`), no semantic validation yet.
+fn parse_unchecked(text: &str) -> Result<Entry, String> {
     let text = text.trim().trim_start_matches('\u{feff}');
     let v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("invalid JSON:{e}"))?;
     if let Some(t) = v.get("tuning").filter(|t| t.is_object()) {
@@ -148,9 +196,7 @@ pub fn parse(text: &str) -> Result<Entry, String> {
         unknown_keys(t, &tpl, "tuning.", &mut bad);
         if !bad.is_empty() { return Err(format!("unknown fields in `tuning`: {}", bad.join(", "))); }
     }
-    let e: Entry = serde_json::from_value(v).map_err(|e| e.to_string())?;
-    e.validate()?;
-    Ok(e)
+    serde_json::from_value(v).map_err(|e| e.to_string())
 }
 
 /// Validates a set of `(file_name, content)` files: each entry, the `<id>.json` name,

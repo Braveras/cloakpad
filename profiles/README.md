@@ -64,7 +64,11 @@ correct object is to configure a profile in the app and use **Share** on it (see
 ## How to contribute a profile
 
 1. In Cloakpad, add the game under *Profiles*, tune its settings (sticks, buttons, gyroscope) and play with it.
-2. Press **Share** on the profile and open the **Library entry** tab. Copy it or use *Save .json*.
+2. Press **Share** on the profile. The preview shows exactly what would be shared (game, process, settings: no paths, no
+   device serials, no user or computer name). Choose **Copy as text**, **Save as file…**, or **Open prefilled GitHub issue**
+   (the *New profile for the library* form with the fields already filled in; if the entry is too long for a link it is
+   copied to the clipboard and the form opens blank). Cloakpad itself sends nothing. From a terminal:
+   `cloakpad-cli --json profiles export <id>` prints the same entry.
 3. Save it as `profiles/<id>.json` in your fork (the `id` is already in the file; the file name must match).
 4. Replace the three `TODO` placeholders: `description`, `author` and `notes`. The validator rejects any text that still
    contains `TODO`, so a half-filled entry cannot be merged by accident.
@@ -74,6 +78,16 @@ correct object is to configure a profile in the app and use **Share** on it (see
    not, leave `verified: false` and keep the word "untested".
 7. Run `cargo test -p cloakpad-core library` and open a pull request (the template has a checklist). You can also open
    an issue with the "New library profile" form if you cannot make a PR.
+
+## Importing a shared profile
+
+Anyone can add a profile somebody shared with them (a library-entry JSON, even one still carrying the `TODO` texts):
+in the app, **Import shared profile** (paste the text or open the file; it is checked and summarised before anything is
+added), or `cloakpad-cli profiles import <file|-> [--exe <name.exe>] [--replace]` with Cloakpad closed. The import is
+deliberately narrow: at most 64 KB, unknown fields rejected at every level (so it cannot carry local control, update
+or any other setting), the same checks on processes, output and `tuning` ranges as the library, a new profile id
+every time, and an existing profile for the same process is only replaced if you say so. A generic template (empty
+`match`) needs you to name the process (`--exe` in the CLI).
 
 ## Validation
 

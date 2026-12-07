@@ -1,7 +1,7 @@
 //! Query commands for people and machines: `status`, `profiles list`, `library list|search|show`, `schema`, `diag`,
 //! `ctl`. Each one honours `--json` (see `out.rs`).
 use crate::{client, out::{self, exit}};
-use cloakpad_core::{control::{self, schema, COMMANDS}, library};
+use cloakpad_core::{control::{self, schema, COMMANDS}, library::{self, ImportResult}, lock::InstanceLock, redact::Redactor, report, settings::Settings, share};
 use serde_json::{json, Value};
 
 fn s<'a>(v: &'a Value, k: &str) -> &'a str { v.get(k).and_then(Value::as_str).unwrap_or("") }
@@ -36,7 +36,79 @@ pub fn profiles(args: &[String]) -> i32 {
                 if p["enabled"] == false { "  [disabled]" } else { "" }, if p["passthrough"] == true { "  [direct controller]" } else { "" },
             )).collect::<Vec<_>>().join("\n")
         }),
-        Some(o) => out::fail("usage", &format!("unknown profiles subcommand `{o}`; use: profiles list"), exit::USAGE),
+        Some("export") => profiles_export(&args[1..]),
+        Some("import") => profiles_import(&args[1..]),
+        Some(o) => out::fail("usage", &format!("unknown profiles subcommand `{o}`; use: profiles list | export <id> | import <file|-> [--exe <name.exe>]... [--replace]"), exit::USAGE),
+    }
+}
+
+/// `profiles export <id>`: the profile as a library entry, personal data removed (same text as the app's Share
+/// preview). Read-only: it reads `settings.json`, so it also works while the app runs. Nothing is sent anywhere.
+fn profiles_export(args: &[String]) -> i32 {
+    let Some(id) = args.first() else { return out::fail("usage", "usage: profiles export <id>   (ids: profiles list)", exit::USAGE) };
+    let settings = match Settings::read_only() { Ok(s) => s, Err(e) => return out::fail("failed", &e, exit::ERROR) };
+    let Some(p) = settings.profiles.iter().find(|p| &p.id == id) else {
+        return out::fail("not_found", &format!("no profile `{id}` (try: profiles list)"), exit::NOT_FOUND);
+    };
+    let red = Redactor::from_env();
+    match share::export(p, &red, env!("CARGO_PKG_VERSION"), &report::os_description()) {
+        Ok(Some(x)) => out::ok(
+            json!({ "file_name": x.file_name, "entry": x.entry, "json": x.json, "issue_url": x.issue_url, "issue_has_entry": x.issue_has_entry }),
+            || x.json.clone(),
+        ),
+        Ok(None) => out::fail("nothing_to_share", "this profile uses the global settings: there is nothing of its own to share", exit::USAGE),
+        Err(m) => out::fail("failed", &m, exit::ERROR),
+    }
+}
+
+/// Reads a file (or stdin for `-`) refusing anything over the shared-profile size cap.
+fn read_capped(src: &str) -> Result<String, String> {
+    use std::io::Read;
+    let cap = library::MAX_SHARED_BYTES as u64 + 1;
+    let mut buf = Vec::new();
+    let r = if src == "-" { std::io::stdin().take(cap).read_to_end(&mut buf) } else {
+        std::fs::File::open(src).map_err(|e| format!("cannot open {src}: {e}"))?.take(cap).read_to_end(&mut buf)
+    };
+    r.map_err(|e| format!("cannot read {src}: {e}"))?;
+    if buf.len() as u64 >= cap { return Err(format!("the text is larger than {} KB", library::MAX_SHARED_BYTES / 1024)); }
+    String::from_utf8(buf).map_err(|_| "the text is not valid UTF-8".to_string())
+}
+
+/// `profiles import <file|-> [--exe <name.exe>]... [--replace]`: adds a shared profile (library-entry JSON) to
+/// `settings.json`. Validated and size-capped; the id is regenerated; only the profile list can change (the format
+/// has no room for local control, updates or any other setting). Needs Cloakpad to be closed (it owns the file):
+/// with the app running, use its "Import a shared profile" button.
+fn profiles_import(args: &[String]) -> i32 {
+    let (mut src, mut exes, mut replace) = (None, Vec::<String>::new(), false);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--replace" => replace = true,
+            "--exe" => match it.next() { Some(x) => exes.push(x.clone()), None => return out::fail("usage", "--exe needs a process name", exit::USAGE) },
+            _ if src.is_none() => src = Some(a.clone()),
+            o => return out::fail("usage", &format!("unexpected argument `{o}`"), exit::USAGE),
+        }
+    }
+    let Some(src) = src else { return out::fail("usage", "usage: profiles import <file|-> [--exe <name.exe>]... [--replace]", exit::USAGE) };
+    let text = match read_capped(&src) { Ok(t) => t, Err(m) => return out::fail("invalid_args", &m, exit::USAGE) };
+    if let Err(m) = share::parse(&text) { return out::fail("invalid_args", &m, exit::USAGE); }
+    let Some(_lock) = InstanceLock::acquire() else {
+        return out::fail("busy", "Cloakpad (the app or another CLI) is running and owns settings.json: close it, or use \"Import a shared profile\" in the app", exit::BUSY);
+    };
+    let mut settings = match Settings::read_only() { Ok(s) => s, Err(e) => return out::fail("failed", &e, exit::ERROR) };
+    let chosen = if exes.is_empty() { None } else { Some(exes.as_slice()) };
+    match share::import(&mut settings, &text, chosen, replace) {
+        Ok(ImportResult::Done { ids, replaced }) => match settings.sanitized().save() {
+            Ok(()) => out::ok(json!({ "status": "done", "ids": ids, "replaced": replaced }), || format!("Imported profile {} ({replaced} replaced).", ids.join(", "))),
+            Err(e) => out::fail("failed", &format!("cannot save settings: {e}"), exit::ERROR),
+        },
+        Ok(ImportResult::Conflicts(c)) => {
+            let list = c.iter().map(|c| format!("{} (profile {} \"{}\")", c.exe, c.profile_id, c.profile_name)).collect::<Vec<_>>().join(", ");
+            out::fail("conflict", &format!("you already have a profile for: {list}; nothing was changed (add --replace to overwrite)"), exit::ERROR)
+        }
+        Ok(ImportResult::NeedsExe) => out::fail("invalid_args", "this is a generic template without a process: pass --exe <name.exe>", exit::USAGE),
+        Ok(ImportResult::BadExe(x)) => out::fail("invalid_args", &format!("`{x}` is not a valid process name"), exit::USAGE),
+        Err(m) => out::fail("invalid_args", &m, exit::USAGE),
     }
 }
 

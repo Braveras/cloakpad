@@ -17,6 +17,7 @@ pub mod launch;
 pub mod library;
 pub mod lock;
 pub mod settings;
+pub mod share;
 pub mod output;
 pub mod pad;
 pub mod platform;

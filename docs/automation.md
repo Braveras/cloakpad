@@ -32,6 +32,8 @@ human text and errors go to stderr. Keys are sorted alphabetically (stable outpu
 | `pad-info` | Raw HID game devices (`--json`: no `--probe`) | no |
 | `diag` | Diagnostics. Full with an instance; partial offline (`"partial":true`) | no (partial offline) |
 | `profiles list` | Per-game profiles (live from an instance, else `settings.json`, read-only) | no |
+| `profiles export <id>` | One profile as a library-entry JSON with personal data removed, plus a prefilled `new_profile` issue URL (`--json`: `entry`, `json`, `file_name`, `issue_url`, `issue_has_entry`). Reads `settings.json`; sends nothing. Exit 3 unknown id, 2 if the profile has nothing of its own to share | no |
+| `profiles import <file\|-> [--exe <name.exe>]... [--replace]` | Adds a shared profile (library-entry JSON, max 64 KB, validated, new id, never touches local control/updates) to `settings.json`. Exit 2 invalid input or generic template without `--exe`, 1 `conflict` (use `--replace`), 5 if Cloakpad is running (use the app's **Import shared profile**) | needs the instance lock |
 | `library list` / `library search <text> [--verified]` / `library show <id>` | Built-in profile library | no |
 | `schema <settings\|profile\|library-entry\|control>` | Prints the bare JSON Schema (compact with `--json`) | no |
 | `hh-status` / `install-check <hidhide\|vigem>` | HidHide report; dry-run installer check (downloads, verifies, never installs) | no |
