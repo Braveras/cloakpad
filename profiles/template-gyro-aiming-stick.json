@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "template-gyro-aiming-stick",
+  "name": "Gyro aiming on the right stick",
+  "description": "Adds gyroscope movement to the right stick while the left trigger is held (aim down sights). Needs a controller with a gyroscope (Switch Pro). Fine adjustments are left to the Gyroscope tab.",
+  "match": [],
+  "author": "cloakpad",
+  "tags": ["template", "gyro", "shooter", "switch-pro"],
+  "verified": false,
+  "notes": "Untested template. Sensitivity, smoothing and the LT activation button are common starting values, not measured in any game. The gyro test wizard (cloakpad-cli gyro-test) can validate axes on a real Switch Pro.",
+  "tuning": {
+    "deadzone_right": 5,
+    "gyro": {
+      "mode": "stick",
+      "axes": "turn",
+      "sensitivity": 1.0,
+      "deadzone": 2.0,
+      "smoothing": 20,
+      "button": "LT",
+      "gate": "hold"
+    }
+  }
+}

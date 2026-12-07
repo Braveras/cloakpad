@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "template-precise-aiming",
+  "name": "Precise aiming",
+  "description": "Radial dead zone on both sticks and a soft response curve on the right stick, for finer aim near the centre. Generic starting point for shooters and action games; no game is targeted.",
+  "match": [],
+  "author": "cloakpad",
+  "tags": ["template", "shooter", "aiming"],
+  "verified": false,
+  "notes": "Untested template. Values are a conservative starting point, not tuned for any particular game or controller. Adjust the dead zone to your own stick drift (Sticks tab, drift measurement).",
+  "tuning": {
+    "deadzone_left": 8,
+    "deadzone_right": 8,
+    "outer_left": 2,
+    "outer_right": 2,
+    "curve_right": "soft"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "template-nintendo-face-labels",
+  "name": "Nintendo face button labels",
+  "description": "Swaps A with B and X with Y so the buttons keep their printed Nintendo labels in games that show Xbox-style prompts. Without it, buttons are matched by position (bottom button = Xbox A).",
+  "match": [],
+  "author": "cloakpad",
+  "tags": ["template", "switch-pro", "buttons"],
+  "verified": false,
+  "notes": "Untested template. Only the A/B and X/Y swap switches are set; whether you prefer label or position matching is a personal choice.",
+  "tuning": {
+    "swap_ab": true,
+    "swap_xy": true
+  }
+}

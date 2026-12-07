@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "cemu-passthrough",
+  "name": "Cemu",
+  "description": "Use the controller directly: Cloak stays off while Cemu is running, so the emulator talks to the physical Switch Pro controller and can use its native gyroscope and HD rumble, which the virtual Xbox 360 / DualShock 4 does not carry.",
+  "match": ["cemu.exe"],
+  "author": "cloakpad",
+  "tags": ["emulator", "passthrough", "switch-pro", "gyro"],
+  "verified": false,
+  "notes": "Untested template. Process name Cemu.exe is the usual name of the Windows build but was not independently confirmed; check Task Manager if the profile never triggers. Native Switch Pro motion (SDL controller API) is described by community wikis; it was not tested together with Cloakpad.",
+  "passthrough": true
+}

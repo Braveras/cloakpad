@@ -47,6 +47,22 @@ comprueba `I18N.selfTest()`.
 4. Un mando sin probar con hardware real se documenta como **experimental** en la UI y en el README.
 5. Si un mando no se puede soportar aún, su VID/PID va a `devices::NOT_YET` con el motivo.
 
+## Añadir un perfil a la biblioteca
+
+La biblioteca (`profiles/*.json`, un archivo por entrada) se incrusta en el ejecutable: el efecto de red es que cualquiera
+puede proponer un perfil por juego con un PR y todos lo añaden con un clic (*Ajustes > Perfiles > Biblioteca*). El formato
+completo está en [`profiles/README.md`](profiles/README.md) (en inglés). En resumen:
+
+1. En Cloakpad crea el perfil del juego, ajústalo y juega con él.
+2. Pulsa **Compartir** en el perfil, pestaña *Entrada de biblioteca*, y guárdala como `profiles/<id>.json`.
+3. Sustituye los `TODO` (descripción, autor, notas): el validador los rechaza mientras queden.
+4. `verified: true` **solo** si lo has probado de verdad; entonces `notes` dice qué probaste y con qué mando. Si no, `verified: false`
+   y `notes` empieza por «Untested». Nada de ajustes «perfectos» inventados.
+5. `match` = nombre del proceso en minúsculas (Administrador de tareas > Detalles). Sin `match` es una plantilla genérica.
+6. `cargo test -p cloakpad-core library` valida **todos** los archivos de `profiles/`; cualquier CI que ejecute `cargo test --workspace` lo comprueba en cada PR.
+
+Si no puedes hacer un PR, abre una incidencia con el formulario [perfil nuevo](.github/ISSUE_TEMPLATE/perfil_nuevo.yml).
+
 ## Reglas
 
 * Cloakpad no hace peticiones de red ni telemetría; no la añadas.

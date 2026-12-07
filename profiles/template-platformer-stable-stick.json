@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "template-platformer-stable-stick",
+  "name": "Platformer: stable stick",
+  "description": "Larger left dead zone to ignore resting drift and an outer dead zone so the stick reaches full run speed before its physical limit. The D-pad is passed through untouched.",
+  "match": [],
+  "author": "cloakpad",
+  "tags": ["template", "platformer"],
+  "verified": false,
+  "notes": "Untested template. Cloakpad cannot give the D-pad priority over the stick, so this template does not try to; it only stabilises the left stick.",
+  "tuning": {
+    "deadzone_left": 15,
+    "outer_left": 6
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "template-driving-steering",
+  "name": "Driving: steady steering",
+  "description": "Small dead zone and outer dead zone on the left stick with a soft curve so steering is calmer around the centre and still reaches full lock. Analog triggers are not modified by Cloakpad, so throttle and brake stay linear.",
+  "match": [],
+  "author": "cloakpad",
+  "tags": ["template", "driving", "racing"],
+  "verified": false,
+  "notes": "Untested template. Cloakpad has no trigger settings: the linear triggers are simply its default behaviour (it passes them through unchanged). Only the steering stick is tuned here.",
+  "tuning": {
+    "deadzone_left": 4,
+    "outer_left": 4,
+    "curve_left": "soft"
+  }
+}

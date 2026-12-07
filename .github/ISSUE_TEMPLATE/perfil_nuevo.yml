@@ -1,0 +1,78 @@
+name: Perfil nuevo para la biblioteca
+description: Propón (o pide) un perfil por juego para la biblioteca de Cloakpad. / Propose or request a library profile.
+title: "[Perfil] "
+labels: ["perfil"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias. Si sabes hacer un pull request, es más rápido: mira [`profiles/README.md`](../blob/main/profiles/README.md).
+        Aquí puedes proponer un perfil aunque no puedas hacer el PR. *(English is fine too.)*
+        **Sé honesto con lo probado:** si no lo has probado de verdad, dilo; entrará como «plantilla sin probar».
+  - type: input
+    id: juego
+    attributes:
+      label: Juego o aplicación
+      placeholder: "Ej.: Elden Ring"
+    validations:
+      required: true
+  - type: input
+    id: proceso
+    attributes:
+      label: Nombre del proceso (.exe)
+      description: Administrador de tareas → Detalles. Déjalo vacío si es una plantilla genérica.
+      placeholder: "Ej.: eldenring.exe"
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: Qué tipo de perfil es
+      options:
+        - Ajustes de sticks / botones / giroscopio
+        - Usar el mando directamente (sin emular)
+        - Solo salida sugerida (Xbox 360 o DualShock 4)
+        - Plantilla genérica (sin juego concreto)
+    validations:
+      required: true
+  - type: textarea
+    id: entrada
+    attributes:
+      label: Entrada de biblioteca (JSON)
+      description: En Cloakpad, perfil → «Compartir» → pestaña «Entrada de biblioteca» → copia y pega aquí. Si no tienes el JSON, describe los ajustes que usas.
+      render: json
+  - type: input
+    id: mando
+    attributes:
+      label: Mando con el que lo has usado
+      placeholder: "Ej.: Switch Pro por USB"
+  - type: dropdown
+    id: probado
+    attributes:
+      label: ¿Lo has probado de verdad en el juego?
+      options:
+        - "Sí, con este mando y este juego"
+        - "No, es una propuesta sin probar"
+    validations:
+      required: true
+  - type: textarea
+    id: notas
+    attributes:
+      label: Qué probaste y qué resultado tuvo
+      description: Esto irá a las notas de la entrada. Sin afirmar nada que no hayas comprobado.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de Cloakpad y de Windows
+      placeholder: "Cloakpad 0.1.0 · Windows 11 23H2"
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmacion
+    attributes:
+      label: Confirmaciones
+      options:
+        - label: Los ajustes son míos o de uso libre, y acepto que se publiquen bajo la licencia del repositorio (MIT OR Apache-2.0).
+          required: true
+        - label: Si no lo he probado, lo he dicho arriba.
+          required: true

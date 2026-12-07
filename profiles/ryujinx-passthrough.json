@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "ryujinx-passthrough",
+  "name": "Ryujinx",
+  "description": "Use the controller directly: Cloak stays off while Ryujinx is running, so the emulator talks to the physical Switch Pro controller and can use its native gyroscope and HD rumble, which the virtual Xbox 360 / DualShock 4 does not carry.",
+  "match": ["ryujinx.exe"],
+  "author": "cloakpad",
+  "tags": ["emulator", "passthrough", "switch-pro", "gyro"],
+  "verified": false,
+  "notes": "Untested template. Process name Ryujinx.exe is the one launched from the official Windows zip; forks may use another name. Native Switch Pro motion is described by community wikis; it was not tested together with Cloakpad.",
+  "passthrough": true
+}
