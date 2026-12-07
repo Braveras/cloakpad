@@ -35,7 +35,7 @@ reales: eso se prueba a mano. En la UI, `I18N.selfTest()` en la consola de DevTo
 
 Sigue [`ui/I18N.md`](crates/cloakpad-app/ui/I18N.md): copia `es.js` a `ui/i18n/<código>.js` con **exactamente las mismas
 claves**, registra el script en `index.html`, añade las etiquetas de la bandeja en `tray_labels()` (`src/main.rs`) y
-comprueba `I18N.selfTest()`.
+comprueba `I18N.selfTest()` (en el CI: `node tools/check-i18n.js`). Las cadenas de «Instalar por mí» están en `ui/i18n/install.js`.
 
 ## Añadir un mando
 
@@ -65,6 +65,6 @@ Si no puedes hacer un PR, abre una incidencia con el formulario [perfil nuevo](.
 
 ## Reglas
 
-* Cloakpad no hace peticiones de red ni telemetría; no la añadas.
+* Cloakpad no hace telemetría ni peticiones de red, salvo la única excepción de «Instalar por mí» (`cloakpad-core/src/install.rs`): solo al pulsar el botón, con `curl.exe` y una lista cerrada de direcciones. No añadas otras ni bibliotecas de red.
 * Cualquier cambio que toque HidHide debe poder deshacerse (copia de seguridad + restauración).
 * Cambios pequeños y enfocados; describe cómo los probaste (la [plantilla de PR](.github/PULL_REQUEST_TEMPLATE.md) ayuda).

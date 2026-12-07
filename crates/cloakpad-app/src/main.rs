@@ -5,7 +5,7 @@ use cloakpad_core::{
     diag::{self, Check},
     engine::{DeviceView, Engine},
     lock::{self, InstanceLock},
-    launch,
+    install, launch,
     output::OutputKind,
     procs,
     settings::{normalize_exe, Profile, Settings, Tuning},
@@ -337,6 +337,36 @@ fn open_url(url: String) -> Result<(), String> {
     launch::open_url(&url)
 }
 
+/// Resultado de «Instalar por mí» para la interfaz (que traduce `code`; `detail` es solo diagnóstico).
+#[derive(Serialize)]
+struct InstallReply {
+    ok: bool,
+    /// `ok` | `reboot` | `dry_run` | código de error (`network`, `bad_signature`, `uac_cancelled`…)
+    code: String,
+    detail: String,
+    ready: bool,
+}
+
+/// «Instalar por mí»: descarga el instalador oficial de HidHide/ViGEmBus, comprueba su firma y lo ejecuta con UAC.
+/// Única conexión de red de la app; solo la inicia el botón del asistente. Con `CLOAKPAD_INSTALL_DRYRUN=1` en el
+/// entorno hace todo menos ejecutar el instalador (pruebas).
+#[tauri::command]
+async fn install_component(id: String, app: AppHandle) -> InstallReply {
+    use tauri::Emitter;
+    let Some(c) = install::Component::from_id(&id) else {
+        return InstallReply { ok: false, code: "failed".into(), detail: "componente desconocido".into(), ready: false };
+    };
+    let dry = std::env::var("CLOAKPAD_INSTALL_DRYRUN").is_ok_and(|v| v == "1");
+    let r = tauri::async_runtime::spawn_blocking(move || {
+        install::install(c, dry, &|stage| { let _ = app.emit("install-progress", (c.id(), stage)); })
+    }).await;
+    match r {
+        Ok(Ok(o)) => InstallReply { ok: true, code: o.status.into(), detail: o.tag, ready: o.ready },
+        Ok(Err(e)) => InstallReply { ok: false, code: e.code().into(), detail: e.detail(), ready: false },
+        Err(e) => InstallReply { ok: false, code: "failed".into(), detail: e.to_string(), ready: false },
+    }
+}
+
 /// Abre «Dispositivos de juego» de Windows para ver el mando virtual sin abrir un juego.
 #[tauri::command]
 fn open_game_controllers() -> Result<(), String> {
@@ -509,7 +539,7 @@ fn main() {
             get_status, set_enabled, set_output, select_device, recalibrate, calibrate_gyro, set_tuning, clear_profile_tuning, export_settings,
             import_settings, set_option, set_rumble_strength, test_rumble,
             add_profile, remove_profile, set_profile_enabled, set_profile_output, set_profile_passthrough, list_apps, diagnose, fix,
-            get_autostart, set_autostart, close_window, restore_now, dismiss_recovery, open_url, open_game_controllers, set_onboarded,
+            get_autostart, set_autostart, close_window, restore_now, dismiss_recovery, open_url, install_component, open_game_controllers, set_onboarded,
             set_language,
             library::library_list, library::library_import, library::library_suggest, library::library_pref, library::share_profile
         ])

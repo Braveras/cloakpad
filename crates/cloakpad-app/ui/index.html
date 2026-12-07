@@ -311,6 +311,8 @@
   .wrow .d { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--bad); box-shadow: 0 0 8px var(--bad); }
   .wrow.ok .d { background: var(--c); box-shadow: 0 0 8px var(--c); }
   .wrow.wait .d { background: var(--dim); box-shadow: none; }
+  .wiz .wnote { margin: 4px 0 0; font-size: 11.5px; color: var(--dim); }
+  .wrow .tx small.err { color: var(--bad); } .wrow .tx small.warn { color: #ffb454; }
   .wrow .tx { flex: 1; } .wrow .tx small { display: block; color: var(--dim); font-size: 11.5px; }
   .wiz .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
   .wiz .choice button { text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass); color: var(--ink); font: 600 14px "Inter", "Segoe UI", sans-serif; cursor: pointer; }
@@ -463,8 +465,9 @@
     <div class="pane" data-wz="0">
       <h2 data-i18n="wz.p0.title" tabindex="-1" id="wz-title">Componentes de Windows</h2>
       <p data-i18n="wz.p0.text">Cloakpad necesita dos componentes gratuitos: HidHide oculta tu mando real y ViGEmBus crea el mando virtual. Instálalos y reinicia Cloakpad.</p>
-      <div class="wrow" id="wz-hh"><i class="d"></i><span class="tx"><b>HidHide</b><small id="wz-hh-s"></small></span><button data-i18n="wz.dl" class="btn sm" id="wz-hh-get" hidden>Descargar</button></div>
-      <div class="wrow" id="wz-vg"><i class="d"></i><span class="tx"><b>ViGEmBus</b><small id="wz-vg-s"></small></span><button data-i18n="wz.dl" class="btn sm" id="wz-vg-get" hidden>Descargar</button></div>
+      <div class="wrow" id="wz-hh"><i class="d"></i><span class="tx"><b>HidHide</b><small id="wz-hh-s" aria-live="polite"></small></span><button data-i18n="inst.btn" class="btn sm primary" id="wz-hh-inst" hidden>Instalar por mí</button><button data-i18n="wz.dl" class="btn sm" id="wz-hh-get" hidden>Descargar</button></div>
+      <div class="wrow" id="wz-vg"><i class="d"></i><span class="tx"><b>ViGEmBus</b><small id="wz-vg-s" aria-live="polite"></small></span><button data-i18n="inst.btn" class="btn sm primary" id="wz-vg-inst" hidden>Instalar por mí</button><button data-i18n="wz.dl" class="btn sm" id="wz-vg-get" hidden>Descargar</button></div>
+      <p class="wnote" data-i18n="inst.note">«Instalar por mí» descarga el instalador oficial desde GitHub (es la única conexión que hace Cloakpad y solo ocurre al pulsarlo), comprueba su firma digital y te pedirá permiso de administrador. No se ejecuta nada si la firma no es válida.</p>
     </div>
 
     <div class="pane" data-wz="1" hidden>
@@ -701,6 +704,7 @@
 <script src="i18n/it.js"></script>
 <script src="i18n/ja.js"></script>
 <script src="i18n/zh-Hans.js"></script>
+<script src="i18n/install.js"></script>
 <script>
   const T = window.__TAURI__;
   const { invoke } = T.core;
@@ -1573,11 +1577,36 @@
     call('set_onboarded');
     if (wiz.from && wiz.from.focus) wiz.from.focus();
   }
+  // «Instalar por mí» (core/src/install.rs): descarga el instalador oficial, comprueba la firma y lo ejecuta con UAC.
+  const INST = { hh: ['hidhide', 'HidHide'], vg: ['vigem', 'ViGEmBus'] };
+  const inst = { busy: false, msg: { hh: null, vg: null }, kind: { hh: '', vg: '' } };
+  async function wizInstall(k) {
+    if (inst.busy) return;
+    inst.busy = true; inst.kind[k] = ''; inst.msg[k] = () => t('inst.stage.query');
+    if (last) wizRender(last);
+    let r;
+    try { r = await invoke('install_component', { id: INST[k][0] }); } catch (e) { r = { ok: false, code: 'failed', detail: String(e && e.message || e) }; }
+    inst.busy = false;
+    let key = (r.ok ? 'inst.ok.' : 'inst.err.') + r.code;
+    if (t(key) === key) key = 'inst.err.failed';
+    inst.kind[k] = key.startsWith('inst.err.') ? 'err' : (r.code === 'reboot' ? 'warn' : '');
+    inst.msg[k] = () => t(key, { name: INST[k][1], detail: r.detail });
+    if (last) wizRender(last);
+  }
+  T.event.listen('install-progress', (e) => {
+    const [cid, stage] = e.payload, k = cid === 'vigem' ? 'vg' : 'hh';
+    inst.msg[k] = () => t('inst.stage.' + stage, { name: INST[k][1] });
+    if (last && wiz.open) wizRender(last);
+  });
   function wizRender(s) {
     const row = (id, ok, okText, noText) => {
       $('wz-' + id).className = 'wrow' + (ok ? ' ok' : '');
-      $('wz-' + id + '-s').textContent = ok ? okText : noText;
+      const sm = $('wz-' + id + '-s');
+      sm.textContent = ok ? okText : (inst.msg[id] ? inst.msg[id]() : noText);
+      sm.className = ok ? '' : inst.kind[id];
       $('wz-' + id + '-get').hidden = ok;
+      $('wz-' + id + '-inst').hidden = ok;
+      $('wz-' + id + '-inst').disabled = inst.busy;
     };
     row('hh', s.hidhide_ok, t('wz.ok'), t('wz.missing'));
     row('vg', s.vigem_ok, t('wz.ok'), t('wz.missing'));
@@ -1589,6 +1618,8 @@
   }
   $('wz-hh-get').onclick = () => call('open_url', { url: URLS.hidhide });
   $('wz-vg-get').onclick = () => call('open_url', { url: URLS.vigem });
+  $('wz-hh-inst').onclick = () => wizInstall('hh');
+  $('wz-vg-inst').onclick = () => wizInstall('vg');
   for (const id of ['xbox360', 'ds4']) $('wz-o-' + id).onclick = () => call('set_output', { id });
   $('wz-back').onclick = () => wizShow(Math.max(0, wiz.step - 1));
   $('wz-next').onclick = () => { if (wiz.step < 2) wizShow(wiz.step + 1); else wizClose(); };
