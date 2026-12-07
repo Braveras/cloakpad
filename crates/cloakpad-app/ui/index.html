@@ -738,6 +738,12 @@
         <textarea class="tx" id="exp-tx" spellcheck="false" data-i18n-ph="ex.tx.ph" placeholder="Aquí aparece la configuración exportada. Para importar, pega aquí un JSON y pulsa «Importar lo pegado»."></textarea>
         <div class="sysmsg" id="expmsg" style="color:var(--muted)"></div>
       </section>
+      <section id="ctl-section">
+        <h3 data-i18n="ctl.title">Control local (CLI y asistentes de IA)</h3>
+        <p data-i18n="ctl.hint" class="hint">Permite que otros programas de tu cuenta de Windows (la CLI de Cloakpad o un asistente de IA mediante MCP) controlen Cloakpad por una tubería local. Viene desactivado.</p>
+        <label class="row"><span><span data-i18n="ctl.on">Permitir control local (CLI/MCP)</span><small data-i18n="ctl.on.s">Mientras esté activado, cualquier programa que se ejecute con tu usuario podrá controlar Cloakpad</small></span><input type="checkbox" class="sw" id="s-control_enabled"></label>
+        <div class="sysmsg" id="ctlmsg" style="color:var(--muted)"></div>
+      </section>
       <section id="fb-section">
         <h3 data-i18n="fb.title">Ayuda y comentarios</h3>
         <p data-i18n="fb.hint" class="hint">Cloakpad no tiene telemetría y no envía nada por sí mismo. Aquí preparas un informe, lo ves completo y decides si lo copias o abres una incidencia en GitHub (en tu navegador).</p>
@@ -782,6 +788,7 @@
 <script src="i18n/ja.js"></script>
 <script src="i18n/zh-Hans.js"></script>
 <script src="i18n/install.js"></script>
+<script src="i18n/control.js"></script><!-- control local (CLI/MCP): textos ctl.* en 8 idiomas -->
 <script src="i18n/gyro2.js"></script><!-- giroscopio avanzado: textos gy2.* en 8 idiomas -->
 <script src="feedback.js"></script>
 <script>
@@ -855,7 +862,7 @@
     gyro: { mode: 'off', axes: 'turn', sensitivity: 1, deadzone: 2, smoothing: 0, invert_x: false, invert_y: false, limit: 100, button: null, gate: 'hold',
       units: 'turn', turn_deg: 180, real_world: 1, stick_turn_dps: 180, mouse_px_360: 8000, ratchet_button: null, smooth_window_ms: 0, smooth_threshold: 30,
       accel: 0, accel_speed: 150, flick: false, flick_threshold: 90, flick_time_ms: 100, flick_smooth_ms: 0 } };
-  const DEF_SETTINGS = { output: 'xbox360', auto_enable_on_launch: false, keep_in_tray_when_active: true, auto_center: true, rumble_enabled: true, rumble_strength: 100, tuning: DT, profiles: [] };
+  const DEF_SETTINGS = { output: 'xbox360', auto_enable_on_launch: false, keep_in_tray_when_active: true, auto_center: true, rumble_enabled: true, rumble_strength: 100, tuning: DT, profiles: [], control: { enabled: false } };
 
   function tuningOf(st) {
     if (target) { const p = (st.profiles || []).find((x) => x.id === target); if (p && p.tuning) return Object.assign(clone(DT), clone(p.tuning)); }
@@ -1057,6 +1064,14 @@
   const TUNE_BOOL = ['swap_ab', 'swap_xy', 'swap_sticks', 'swap_triggers_bumpers'];
   for (const k of TUNE_BOOL) $('t-' + k).onchange = (e) => edit((t) => { t[k] = e.target.checked; });
   for (const k of ['auto_enable_on_launch', 'keep_in_tray_when_active', 'auto_center', 'rumble_enabled']) $('s-' + k).onchange = (e) => call('set_option', { key: k, on: e.target.checked });
+  // ── control local (CLI/MCP): interruptor de Ajustes > Experto; la tubería la abre/cierra la app (control.rs) ──
+  const showCtl = (i) => msg($('ctlmsg'), () => (i && i.running ? t('ctl.running', { pipe: i.pipe }) : t('ctl.off')));
+  const refreshCtl = () => invoke('control_info').then(showCtl).catch(() => {});
+  $('s-control_enabled').onchange = async (e) => {
+    const el = e.target;
+    try { showCtl(await invoke('set_control_enabled', { on: el.checked })); }
+    catch (err) { el.checked = false; msg($('ctlmsg'), () => t('ctl.err', { err: String(err) })); }
+  };
   $('s-autostart').onchange = async (e) => {
     const el = e.target;
     msg($('sysmsg'), null);
@@ -1635,7 +1650,7 @@
   function setDrawer(open) {
     $('drawer').classList.toggle('open', open); $('scrim').classList.toggle('open', open);
     $('drawer').setAttribute('aria-hidden', open ? 'false' : 'true'); $('gear').classList.toggle('open', open);
-    if (open) invoke('get_autostart').then((v) => { setChecked('s-autostart', v); }).catch(() => {});
+    if (open) { invoke('get_autostart').then((v) => { setChecked('s-autostart', v); }).catch(() => {}); refreshCtl(); }
   }
   $('gear').onclick = () => setDrawer(!$('drawer').classList.contains('open'));
   $('d-close').onclick = $('scrim').onclick = () => setDrawer(false);
@@ -1704,6 +1719,7 @@
     $('l1').classList.toggle('on', s.pad_connected); $('l2').classList.toggle('on', s.virtual_connected); $('l3').classList.toggle('on', s.virtual_connected);
 
     for (const k of ['auto_enable_on_launch', 'keep_in_tray_when_active', 'auto_center', 'rumble_enabled']) setChecked('s-' + k, st[k]);
+    setChecked('s-control_enabled', st.control && st.control.enabled);
     renderRumble(s, st);
     renderProfiles(st.profiles);
     renderTarget(st);

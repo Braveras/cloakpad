@@ -142,6 +142,10 @@ mod stack {
         assert_eq!(v["data"]["status"]["cloak"]["enabled"], true);
         let (_, v, _) = e.run(&["--json", "status"]);
         assert_eq!(v["data"]["cloak"]["enabled"], true);
+        // key=value shorthand (no shell quoting needed)
+        let (code, v, _) = e.run(&["--json", "ctl", "set_output", "output=ds4"]);
+        assert_eq!(code, 0, "{v}");
+        assert_eq!(v["data"]["status"]["output"]["id"], "ds4");
         let (code, v, _) = e.run(&["--json", "ctl", "select_device", r#"{"id":"missing"}"#]);
         assert_eq!((code, v["error"]["code"].clone()), (3, json!("not_found")));
         let (code, v, _) = e.run(&["--json", "ctl", "set_output", r#"{"output":"nope"}"#]);

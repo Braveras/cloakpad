@@ -1,0 +1,34 @@
+# Cloakpad
+
+> Cloakpad is a Windows (and experimental Linux) app that hides your physical game controller and presents a virtual Xbox 360 or DualShock 4 to games, with per-game profiles, button/stick/gyro tuning and a profile library. Rust workspace (core engine, CLI, Tauri v2 app with a dependency-free HTML/JS UI). Local only: no telemetry, no network. It can be driven by scripts and AI agents through a `--json` CLI, a local control pipe and an MCP server.
+
+Cloakpad is built on HidHide (hides the real controller) and ViGEmBus (creates the virtual one). The engine runs on one thread that owns HidHide and always restores it on exit or crash.
+
+## For AI agents
+
+- [AGENTS.md](AGENTS.md): architecture map, build/test commands, conventions, how to verify the UI, known traps. Read first.
+- [docs/automation.md](docs/automation.md): CLI `--json`, exit codes, `daemon`, control pipe protocol, MCP server and registration examples, security model.
+- [docs/schema/control.json](docs/schema/control.json): JSON Schema of the control protocol.
+- [docs/schema/settings.json](docs/schema/settings.json): JSON Schema of `settings.json`.
+- [docs/schema/profile.json](docs/schema/profile.json): JSON Schema of a per-game profile.
+- [docs/schema/library-entry.json](docs/schema/library-entry.json): JSON Schema of a profile library entry.
+
+## Using and contributing
+
+- [README.md](README.md): what it does, install, usage (English).
+- [README.es.md](README.es.md): the same in Spanish.
+- [CONTRIBUTING.md](CONTRIBUTING.md): build, tests, adding a language, a controller or a library profile (Spanish; English welcome).
+- [profiles/README.md](profiles/README.md): format and honesty rules of the profile library (English).
+- [SECURITY.md](SECURITY.md): reporting vulnerabilities.
+
+## Technical notes
+
+- [docs/FUNCIONES.md](docs/FUNCIONES.md): rumble, turbo, Shift layers, gyro internals (Spanish).
+- [docs/PLATAFORMAS.md](docs/PLATAFORMAS.md): Windows and Linux backends.
+- [docs/FEEDBACK-Y-PRIVACIDAD.md](docs/FEEDBACK-Y-PRIVACIDAD.md): what is logged, what is never sent.
+- [docs/RELEASE.md](docs/RELEASE.md): release process.
+
+## Optional
+
+- [crates/cloakpad-app/ui/I18N.md](crates/cloakpad-app/ui/I18N.md): UI localization (8 languages).
+- [docs/LICENCIA-OPCIONES.md](docs/LICENCIA-OPCIONES.md): license options (the project is MIT OR Apache-2.0).
