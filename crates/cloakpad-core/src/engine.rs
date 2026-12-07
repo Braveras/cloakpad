@@ -356,6 +356,8 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
     let mut pad: Option<Input> = None;
     let mut cur: Option<DeviceInfo> = None;
     let mut emu: Option<Emulation> = None;
+    // When Cloak turns off, other programs may renumber the visible pad (extra LEDs): put "player 1" back a bit later.
+    let mut led_fix: Vec<Instant> = Vec::new();
     let mut devices: Vec<DeviceInfo> = Vec::new();
     let mut last_scan: Option<Instant> = None; // None = scan now
     let (mut win_start, mut win_count) = (Instant::now(), 0u32);
@@ -575,6 +577,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                 }
             } else if !want && emu.is_some() {
                 emu = None;
+                led_fix = vec![Instant::now() + Duration::from_millis(1500), Instant::now() + Duration::from_secs(5)];
                 say("Emulation stopped; physical controller visible again.".into());
             }
         } else if emu.is_some() {
@@ -600,6 +603,13 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
 
         // The turbo state (toggles, phases) starts clean every time the emulation is enabled or disabled.
         if emu.is_some() != emu_prev { emu_prev = emu.is_some(); tstate = TuningState::default(); }
+
+        if let Some(due) = led_fix.first().copied() {
+            if Instant::now() >= due {
+                led_fix.remove(0);
+                if emu.is_none() { if let Some(p) = pad.as_ref() { p.reassert_player_light(); } }
+            }
+        }
 
         // 5. Read a sample, apply the button settings and forward it.
         let (mut lost, mut sample) = (false, None);

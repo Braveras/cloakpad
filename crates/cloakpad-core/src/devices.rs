@@ -168,6 +168,11 @@ impl Input {
         match self { Input::Switch(p) => Some(p.calibrate_gyro()), _ => None }
     }
 
+    /// Puts a Switch Pro's player lights back to "player 1" (no-op for other controllers).
+    pub fn reassert_player_light(&self) {
+        if let Input::Switch(p) = self { p.reassert_player_light(); }
+    }
+
     /// Sends an output report (rumble). Generic controllers do not support writing.
     pub fn send_report(&self, data: &[u8]) -> HidResult<()> {
         match self {

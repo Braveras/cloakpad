@@ -33,6 +33,9 @@ pub struct ProController {
     mode_kick: std::cell::Cell<Option<Instant>>,
 }
 
+/// Player-light bitfield for subcommand 0x30: only the first LED lit ("player 1").
+pub const PLAYER_1_LIGHT: u8 = 0x01;
+
 /// Size of the 0x01 output report (subcommands): USB 64 bytes, Bluetooth 49 (id + 48).
 pub const OUT_LEN_USB: usize = 64;
 pub const OUT_LEN_BT: usize = 49;
@@ -113,7 +116,7 @@ impl ProController {
             }
             // HD rumble enabled (0x48) and player 1 light (0x30): with it the controller stops blinking "unassigned".
             let _ = self.subcommand_reply(0x48, &[0x01], IMU_REPLY_TIMEOUT);
-            let _ = self.subcommand_reply(0x30, &[0x01], IMU_REPLY_TIMEOUT);
+            let _ = self.subcommand_reply(0x30, &[PLAYER_1_LIGHT], IMU_REPLY_TIMEOUT);
         } else {
             // 0x01 status/MAC, 0x02 UART handshake, 0x04 force USB-only (no timeout to Bluetooth)
             for cmd in [0x01u8, 0x02, 0x04] {
@@ -603,6 +606,10 @@ impl SwitchPad {
 
     /// Output report (rumble, see `rumble`).
     pub fn write_report(&self, data: &[u8]) -> HidResult<()> { self.pad.write_report(data) }
+
+    /// Sets the player lights back to "player 1" (first LED only). Other programs (Steam, SDL games) number the pad
+    /// themselves while it is visible, which leaves extra LEDs lit after Cloak turns off.
+    pub fn reassert_player_light(&self) { let _ = self.pad.subcommand(0x30, &[PLAYER_1_LIGHT]); }
 
     pub fn bus(&self) -> Bus { self.pad.bus() }
 }
