@@ -10,6 +10,7 @@ pub mod generic;
 pub mod gyro;
 pub mod gyrotest;
 pub mod launch;
+pub mod library;
 pub mod lock;
 pub mod settings;
 pub mod output;

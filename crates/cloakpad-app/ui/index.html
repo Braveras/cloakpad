@@ -1260,7 +1260,9 @@
       del.onclick = () => { if (confirm(t('pf.removeconfirm', { name: p.name }))) call('remove_profile', { id: p.id }); };
       const sub = p.passthrough ? p.exe + ' · ' + t('pf.direct.badge') : p.exe + (p.tuning ? ' · ' + t('pf.own') : '');
       sel.hidden = !!p.passthrough; sel.disabled = !!p.passthrough;
-      box.append(h('div', { class: 'profile' + (p.passthrough ? ' pt' : '') }, h('div', { class: 'nm' }, p.name, h('small', {}, sub)), sel, sw, del));
+      const row = h('div', { class: 'profile' + (p.passthrough ? ' pt' : '') }, h('div', { class: 'nm' }, p.name, h('small', {}, sub)), sel, sw, del);
+      if (window.Library) Library.decorate(row, p); // botón «Compartir» (i18n/library.js)
+      box.append(row);
     }
   }
   async function loadApps() {
@@ -1630,5 +1632,6 @@
   }
   if (!location.search.includes('demo')) tick();
 </script>
+<script src="i18n/library.js"></script><!-- biblioteca de perfiles: textos en 8 idiomas + su interfaz; debe ir después del script principal -->
 </body>
 </html>

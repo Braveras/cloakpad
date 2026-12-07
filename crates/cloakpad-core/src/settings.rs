@@ -246,6 +246,10 @@ pub struct Settings {
     pub rumble_enabled: bool,
     /// Fuerza de esa vibración, 0..=100 %.
     pub rumble_strength: u8,
+    /// Avisar (con la ventana visible) cuando se detecta un juego de la biblioteca de perfiles sin perfil propio.
+    pub library_suggestions: bool,
+    /// Ids de la biblioteca para los que el usuario eligió «No volver a preguntar».
+    pub library_ignored: Vec<String>,
     pub tuning: Tuning,
     pub profiles: Vec<Profile>,
 }
@@ -262,6 +266,8 @@ impl Default for Settings {
             onboarded: false,
             rumble_enabled: true,
             rumble_strength: 100,
+            library_suggestions: true,
+            library_ignored: vec![],
             tuning: Tuning::default(),
             profiles: vec![],
         }
@@ -288,6 +294,10 @@ impl Settings {
         if crate::output::OutputKind::from_id(&self.output).is_none() { self.output = "xbox360".into(); }
         self.tuning = self.tuning.sanitized();
         self.rumble_strength = self.rumble_strength.min(100);
+        self.library_ignored.retain(|i| !i.is_empty() && i.len() <= 64);
+        self.library_ignored.sort();
+        self.library_ignored.dedup();
+        self.library_ignored.truncate(500);
         let mut seen = std::collections::HashSet::new();
         self.profiles.retain_mut(|p| {
             let Some(exe) = normalize_exe(&p.exe) else { return false };

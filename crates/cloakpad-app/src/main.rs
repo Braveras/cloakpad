@@ -10,6 +10,8 @@ use cloakpad_core::{
     procs,
     settings::{normalize_exe, Profile, Settings, Tuning},
 };
+mod library;
+
 use serde::Serialize;
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
@@ -508,7 +510,8 @@ fn main() {
             import_settings, set_option, set_rumble_strength, test_rumble,
             add_profile, remove_profile, set_profile_enabled, set_profile_output, set_profile_passthrough, list_apps, diagnose, fix,
             get_autostart, set_autostart, close_window, restore_now, dismiss_recovery, open_url, open_game_controllers, set_onboarded,
-            set_language
+            set_language,
+            library::library_list, library::library_import, library::library_suggest, library::library_pref, library::share_profile
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {

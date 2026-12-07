@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "dolphin-passthrough",
+  "name": "Dolphin",
+  "description": "Use the controller directly: Cloak stays off while Dolphin is running, so the emulator talks to the physical Switch Pro controller and can use its native gyroscope and HD rumble, which the virtual Xbox 360 / DualShock 4 does not carry.",
+  "match": ["dolphin.exe"],
+  "author": "cloakpad",
+  "tags": ["emulator", "passthrough", "switch-pro", "gyro"],
+  "verified": false,
+  "notes": "Untested template. Process name Dolphin.exe is the one shown in Dolphin's own documentation and crash reports. Native Switch Pro motion (SDL controller API) is described by community wikis; it was not tested together with Cloakpad.",
+  "passthrough": true
+}

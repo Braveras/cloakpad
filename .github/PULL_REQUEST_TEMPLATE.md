@@ -15,3 +15,4 @@
 - [ ] Si añado un mando: está marcado como experimental hasta probarlo con hardware real
 - [ ] No añade telemetría ni peticiones de red
 - [ ] Documentación actualizada si procede
+- [ ] Si añado o cambio un perfil de `profiles/`: `cargo test -p cloakpad-core library` pasa, `verified: true` solo si lo he probado de verdad (y `notes` dice qué y con qué mando), `match` en minúsculas y comprobado en el Administrador de tareas
