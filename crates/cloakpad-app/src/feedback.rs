@@ -1,6 +1,6 @@
-//! Comandos de «Ayuda y comentarios»: informe de problema, informe de compatibilidad de mando y carpeta de registros.
-//! Nada de esto envía datos: se prepara un texto que la interfaz muestra COMPLETO al usuario; si él quiere, lo copia
-//! y/o abre en su navegador una página de incidencias de GitHub (lista cerrada en `cloakpad_core::issue`).
+//! "Help and feedback" commands: problem report, controller compatibility report and logs folder.
+//! None of this sends data: a text is prepared that the interface shows IN FULL to the user; if they want, they copy it
+//! and/or open a GitHub issues page in their browser (closed list in `cloakpad_core::issue`).
 use cloakpad_core::{
     applog, issue, launch,
     engine::{DeviceView, Engine},
@@ -22,7 +22,7 @@ pub struct CrashDto {
 #[derive(Serialize)]
 pub struct FeedbackState {
     version: &'static str,
-    /// Cierre inesperado de la sesión anterior (detectado al arrancar), si lo hubo.
+    /// Unexpected exit of the previous session (detected at startup), if there was one.
     crash: Option<CrashDto>,
 }
 
@@ -37,9 +37,9 @@ pub fn feedback_state() -> FeedbackState {
 
 #[derive(Serialize)]
 pub struct Prepared {
-    /// Texto completo que se mostrará en la vista previa y se copiará al portapapeles.
+    /// Full text shown in the preview and copied to the clipboard.
     preview: String,
-    /// Página de GitHub con un resumen corto ya rellenado (el texto completo va por portapapeles).
+    /// GitHub page with a short summary already filled in (the full text goes through the clipboard).
     url: String,
 }
 
@@ -47,8 +47,8 @@ fn line_of(d: &DeviceView) -> DeviceLine {
     DeviceLine { name: d.name.clone(), vid: d.vid, pid: d.pid, bus: d.bus.to_string(), family: d.family.to_string(), verified: d.verified, has_motion: d.has_motion }
 }
 
-/// `kind`: "bug" (informe de problema), "crash" (igual, desde el aviso de cierre inesperado) o "compat" (mando nuevo).
-/// Errores: "no-device" (compat sin mando conectado) o un texto de error.
+/// `kind`: "bug" (problem report), "crash" (same, from the unexpected-exit notice) or "compat" (new controller).
+/// Errors: "no-device" (compat without a connected controller) or an error text.
 #[tauri::command]
 pub async fn feedback_prepare(kind: String, include_processes: bool, engine: State<'_, Engine>) -> Result<Prepared, String> {
     let red = Redactor::from_env();
@@ -63,7 +63,7 @@ pub async fn feedback_prepare(kind: String, include_processes: bool, engine: Sta
             let d = snap.input.as_ref().or(snap.devices.first()).ok_or("no-device")?;
             let c = report::compat(&line_of(d), out_name, version, &os, &red);
             let fields: Vec<(&str, &str)> = c.fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
-            let url = issue::new_issue_url("new_controller.yml", &c.title, &fields).ok_or("No se pudo preparar la dirección de la incidencia.")?;
+            let url = issue::new_issue_url("new_controller.yml", &c.title, &fields).ok_or("Could not prepare the issue address.")?;
             Ok(Prepared { preview: c.preview, url })
         }
         "bug" | "crash" => {
@@ -78,23 +78,23 @@ pub async fn feedback_prepare(kind: String, include_processes: bool, engine: Sta
             let preview = report::build(&input, &red);
             let issues = diag.iter().filter(|c| c.level == cloakpad_core::diag::Level::Error).count();
             let warns = diag.iter().filter(|c| c.level == cloakpad_core::diag::Level::Warn).count();
-            let mut resumen = format!("Cloakpad {version}, {} mando(s), Cloak {}; diagnóstico: {issues} error(es), {warns} aviso(s).", devices.len(), if snap.enabled { "activo" } else { "apagado" });
+            let mut summary = format!("Cloakpad {version}, {} controller(s), Cloak {}; diagnostics: {issues} error(s), {warns} warning(s).", devices.len(), if snap.enabled { "on" } else { "off" });
             if let Some(p) = &prev {
-                resumen = format!("Cierre inesperado de la sesión anterior ({}). {resumen}", if p.kind == applog::PrevKind::Panic { "pánico, hay informe" } else { "sin informe" });
+                summary = format!("Unexpected exit of the previous session ({}). {summary}", if p.kind == applog::PrevKind::Panic { "panic, report available" } else { "no report" });
             }
-            let resumen = format!("{resumen}\n\nQué ha pasado (escríbelo aquí): ");
-            let mando = snap.input.as_ref().map(|d| format!("{} ({:04X}:{:04X}, {}) → {out_name}", d.name, d.vid, d.pid, report::bus_label(d.bus))).unwrap_or_default();
-            let title = if kind == "crash" { format!("[App] Cierre inesperado (Cloakpad {version})") } else { format!("[App] Problema con Cloakpad {version}") };
-            let (resumen, mando) = (red.apply(&resumen), red.apply(&mando));
-            let url = issue::new_issue_url("app_report.yml", &title, &[("what", &resumen), ("version", version), ("os", &red.apply(&os)), ("controller", &mando)])
-                .ok_or("No se pudo preparar la dirección de la incidencia.")?;
+            let summary = format!("{summary}\n\nWhat happened (write it here): ");
+            let pad = snap.input.as_ref().map(|d| format!("{} ({:04X}:{:04X}, {}) → {out_name}", d.name, d.vid, d.pid, report::bus_label(d.bus))).unwrap_or_default();
+            let title = if kind == "crash" { format!("[App] Unexpected exit (Cloakpad {version})") } else { format!("[App] Problem with Cloakpad {version}") };
+            let (summary, pad) = (red.apply(&summary), red.apply(&pad));
+            let url = issue::new_issue_url("app_report.yml", &title, &[("what", &summary), ("version", version), ("os", &red.apply(&os)), ("controller", &pad)])
+                .ok_or("Could not prepare the issue address.")?;
             Ok(Prepared { preview, url })
         }
-        _ => Err("Tipo de informe desconocido.".into()),
+        _ => Err("Unknown report type.".into()),
     }
 }
 
-/// «Abrir carpeta de registros».
+/// "Open logs folder".
 #[tauri::command]
 pub fn open_logs_folder() -> Result<(), String> {
     launch::open_logs_folder()

@@ -1,5 +1,5 @@
-//! Núcleo de Cloakpad: lectura de cualquier mando, ocultación del físico y emulación de un mando virtual.
-//! Lo que depende del sistema operativo está en [`platform`] (Windows: HidHide + ViGEmBus; Linux: evdev + uinput).
+//! Cloakpad core: reading any controller, hiding the physical one and emulating a virtual controller.
+//! Whatever depends on the operating system lives in [`platform`] (Windows: HidHide + ViGEmBus; Linux: evdev + uinput).
 pub mod applog;
 pub mod autostart;
 pub mod cloak;

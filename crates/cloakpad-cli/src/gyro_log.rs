@@ -1,6 +1,6 @@
-//! Registro del asistente `gyro-test`: todo lo que se imprime se copia a un `.txt` (sin colores ni retornos de
-//! carro) y todas las muestras del giroscopio van a un `.csv`. Los dos archivos se escriben de forma incremental
-//! y con flush en cada escritura: si el programa se interrumpe (Ctrl+C, error, ventana cerrada) queda lo ya hecho.
+//! Log of the `gyro-test` wizard: everything printed is copied to a `.txt` (without colours or carriage
+//! returns) and every gyroscope sample goes to a `.csv`. Both files are written incrementally
+//! and flushed on every write: if the program is interrupted (Ctrl+C, error, closed window) what was done is kept.
 use cloakpad_core::switch::ImuCal;
 use std::collections::HashMap;
 use std::fs::File;
@@ -8,7 +8,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-/// Columnas del CSV de datos (las líneas `M` son muestras y las `R` el resumen de cada prueba).
+/// Columns of the CSV data file (`M` lines are samples and `R` lines the summary of each test).
 pub const CSV_HEADER: &str = "tipo,paso,prueba,intento,t_ms,gyro_x,gyro_y,gyro_z,raw_gx,raw_gy,raw_gz,acc_x,acc_y,acc_z,dt_ms,ang_x,ang_y,ang_z,duracion_s,pico_dps";
 
 struct Session {
@@ -28,7 +28,7 @@ fn with<R>(f: impl FnOnce(&mut Session) -> R) -> Option<R> {
     SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_mut().map(f)
 }
 
-/// Fecha y hora locales (año, mes, día, hora, minuto, segundo).
+/// Local date and time (year, month, day, hour, minute, second).
 pub fn local_now() -> (u32, u32, u32, u32, u32, u32) {
     #[cfg(windows)]
     {
@@ -38,7 +38,7 @@ pub fn local_now() -> (u32, u32, u32, u32, u32, u32) {
         #[link(name = "kernel32")]
         extern "system" { fn GetLocalTime(t: *mut SystemTime); }
         let mut t = SystemTime::default();
-        // SAFETY: `t` es un SYSTEMTIME válido y escribible.
+        // SAFETY: `t` is a valid, writable SYSTEMTIME.
         unsafe { GetLocalTime(&mut t) };
         (t.y as u32, t.mo as u32, t.d as u32, t.h as u32, t.mi as u32, t.s as u32)
     }
@@ -46,7 +46,7 @@ pub fn local_now() -> (u32, u32, u32, u32, u32, u32) {
     {
         let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let (days, rem) = ((secs / 86400) as i64, secs % 86400);
-        // días desde 1970-01-01 → fecha civil (UTC)
+        // days since 1970-01-01 -> civil date (UTC)
         let z = days + 719468;
         let era = z.div_euclid(146097);
         let doe = z.rem_euclid(146097);
@@ -60,10 +60,10 @@ pub fn local_now() -> (u32, u32, u32, u32, u32, u32) {
     }
 }
 
-/// «2026-12-07 15:04:05»
+/// e.g. "2026-12-07 15:04:05"
 pub fn now_text() -> String { let (y, mo, d, h, mi, s) = local_now(); format!("{y:04}-{mo:02}-{d:02} {h:02}:{mi:02}:{s:02}") }
 
-/// Quita retornos de carro y secuencias de escape ANSI.
+/// Removes carriage returns and ANSI escape sequences.
 fn clean(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut it = s.chars().peekable();
@@ -77,22 +77,22 @@ fn clean(s: &str) -> String {
     out
 }
 
-/// Ruta absoluta legible (sin el prefijo `\\?\` de Windows).
+/// Readable absolute path (without the `\\?\` Windows prefix).
 fn absolute(p: &std::path::Path) -> PathBuf {
     let a = std::fs::canonicalize(p).unwrap_or_else(|_| std::env::current_dir().map(|d| d.join(p)).unwrap_or_else(|_| p.to_path_buf()));
     PathBuf::from(a.to_string_lossy().trim_start_matches(r"\\?\"))
 }
 
-/// Crea `logs/` en el directorio de trabajo y abre los dos archivos con la fecha actual. Devuelve (txt, csv).
+/// Creates `logs/` in the working directory and opens both files with the current date. Returns (txt, csv).
 pub fn init() -> Result<(PathBuf, PathBuf), String> {
     let (y, mo, d, h, mi, s) = local_now();
     let stamp = format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}");
     let dir = PathBuf::from("logs");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("no se pudo crear la carpeta logs: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("could not create the logs folder: {e}"))?;
     let dir = absolute(&dir);
     let (log_path, csv_path) = (dir.join(format!("gyro-test-resultado-{stamp}.txt")), dir.join(format!("gyro-test-datos-{stamp}.csv")));
-    let log = File::create(&log_path).map_err(|e| format!("no se pudo crear {}: {e}", log_path.display()))?;
-    let mut csv = File::create(&csv_path).map_err(|e| format!("no se pudo crear {}: {e}", csv_path.display()))?;
+    let log = File::create(&log_path).map_err(|e| format!("could not create {}: {e}", log_path.display()))?;
+    let mut csv = File::create(&csv_path).map_err(|e| format!("could not create {}: {e}", csv_path.display()))?;
     let _ = writeln!(csv, "{CSV_HEADER}");
     let _ = csv.flush();
     *SESSION.lock().unwrap_or_else(|e| e.into_inner()) = Some(Session {
@@ -102,15 +102,15 @@ pub fn init() -> Result<(PathBuf, PathBuf), String> {
     Ok((log_path, csv_path))
 }
 
-/// Rutas absolutas (txt, csv) si el registro está activo.
+/// Absolute paths (txt, csv) if logging is active.
 pub fn paths() -> Option<(PathBuf, PathBuf)> { with(|s| (s.log_path.clone(), s.csv_path.clone())) }
 
-/// Escribe en el `.txt` solamente (sin imprimir).
+/// Writes to the `.txt` only (no printing).
 pub fn log_only(text: &str) {
     with(|s| if let Some(f) = s.log.as_mut() { let _ = f.write_all(clean(text).as_bytes()); let _ = f.flush(); });
 }
 
-/// Imprime en la consola y copia al registro.
+/// Prints to the console and copies to the log.
 pub fn emit(text: &str, newline: bool) {
     if newline { std::println!("{text}"); } else { std::print!("{text}"); }
     if newline { log_only(&format!("{text}\n")); } else { log_only(text); }
@@ -120,13 +120,13 @@ fn csv_line(line: &str) {
     with(|s| if let Some(f) = s.csv.as_mut() { let _ = writeln!(f, "{line}"); let _ = f.flush(); });
 }
 
-/// Línea de metadatos del CSV: `# clave=valor`.
+/// CSV metadata line: `# key=value`.
 pub fn csv_meta(key: &str, value: &str) { csv_line(&format!("# {key}={}", value.replace(['\n', '\r'], " "))); }
 
-/// Calibración del IMU en uso (sirve para reconstruir el valor crudo de cada muestra).
+/// IMU calibration in use (used to reconstruct the raw value of each sample).
 pub fn set_cal(cal: ImuCal) { with(|s| s.cal = Some(cal)); }
 
-/// Empieza una prueba (cada intento nuevo de la misma prueba tiene su propio número).
+/// Starts a test (each new attempt of the same test gets its own number).
 pub fn csv_begin(step: u8, id: &str, name: &str) {
     let attempt = with(|s| {
         let n = s.attempts.entry((step, id.to_string())).or_insert(0);
@@ -138,9 +138,9 @@ pub fn csv_begin(step: u8, id: &str, name: &str) {
     csv_line(&format!("# PRUEBA paso={step} id={id} intento={attempt} nombre={}", name.replace(',', ";")));
 }
 
-/// Una muestra (un informe del mando): `t_ms` desde el inicio de la prueba, giro calibrado (°/s, sin sesgo),
-/// acelerómetro (g) y `bias` con el que se restó el sesgo. El valor crudo es la media de las 3 muestras del
-/// informe reconstruida con la calibración (el mando solo expone la media), no un i16 exacto.
+/// One sample (one controller report): `t_ms` since the start of the test, calibrated gyro (deg/s, bias removed),
+/// accelerometer (g) and the `bias` that was subtracted. The raw value is the mean of the report's 3 samples
+/// reconstructed with the calibration (the controller only exposes the mean), not an exact i16.
 pub fn csv_sample(t_ms: f32, gyro: [f32; 3], accel: [f32; 3], bias: [f32; 3]) {
     let line = with(|s| {
         let cal = s.cal.unwrap_or(ImuCal::THEORETICAL);
@@ -153,7 +153,7 @@ pub fn csv_sample(t_ms: f32, gyro: [f32; 3], accel: [f32; 3], bias: [f32; 3]) {
     if let Some(l) = line { csv_line(&l); }
 }
 
-/// Línea de resumen de una prueba de giro: ángulos integrados, duración y pico.
+/// Summary line of a rotation test: integrated angles, duration and peak.
 pub fn csv_summary(angles: [f32; 3], duration_s: f32, peak_dps: f32) {
     with(|s| format!("R,{},{},{},,,,,,,,,,,,{:.3},{:.3},{:.3},{duration_s:.3},{peak_dps:.1}", s.cur.0, s.cur.1, s.cur.2, angles[0], angles[1], angles[2]))
         .map(|l| csv_line(&l));

@@ -1,5 +1,5 @@
-//! Backend Windows: inicio con Windows. Valor en HKCU\...\Run (no requiere administrador).
-//! Se arranca con `--minimized` para que viva en la bandeja.
+//! Windows backend: start with Windows. Value in HKCU\...\Run (does not require administrator).
+//! It is started with `--minimized` so it lives in the tray.
 use windows_sys::Win32::System::Registry::{
     RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE, REG_SZ,
 };

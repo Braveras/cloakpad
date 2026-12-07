@@ -1,5 +1,5 @@
-//! Diagnóstico: comprueba por qué un juego podría ver el mando dos veces (o no verlo)
-//! y propone arreglos. Se ejecuta dentro del hilo del motor (HidHide solo admite un handle).
+//! Diagnostics: checks why a game might see the controller twice (or not at all) and suggests fixes. It runs
+//! inside the engine thread (HidHide only allows one handle).
 use serde::Serialize;
 use std::collections::HashSet;
 
@@ -12,7 +12,7 @@ pub struct Check {
     pub level: Level,
     pub title: String,
     pub detail: String,
-    /// Acción que la interfaz puede ofrecer para arreglarlo: "restore" | "recalibrate" | …
+    /// Action the UI can offer to fix it: "restore" | "recalibrate" | …
     pub fix: Option<&'static str>,
 }
 
@@ -20,21 +20,21 @@ fn c(level: Level, title: &str, detail: impl Into<String>) -> Check {
     Check { level, title: title.into(), detail: detail.into(), fix: None }
 }
 
-/// Qué sabe el motor en el momento de diagnosticar.
+/// What the engine knows at the moment of diagnosing.
 pub struct Facts {
-    /// ¿Funciona el mecanismo que oculta el mando (HidHide / evdev)? `None` = no se puede comprobar
-    /// ahora (el motor lo tiene en uso por la emulación).
+    /// Does the mechanism that hides the controller (HidHide / evdev) work? `None` = cannot be checked
+    /// right now (the engine has it in use for emulation).
     pub hider_ok: Option<bool>,
-    /// ¿Funciona el mecanismo que crea el mando virtual (ViGEmBus / uinput)?
+    /// Does the mechanism that creates the virtual controller (ViGEmBus / uinput) work?
     pub virtual_ok: bool,
     pub pending_backup: bool,
-    /// Mando físico que se está ocultando ahora (vid, pid), si hay emulación.
+    /// Physical controller currently being hidden (vid, pid), if emulating.
     pub emulating: Option<(u16, u16)>,
     pub pad_connected: bool,
     pub running: HashSet<String>,
 }
 
-/// Programas que también capturan o remapean mandos y pueden causar entradas duplicadas.
+/// Programs that also capture or remap controllers and can cause duplicate inputs.
 pub const CONFLICTS: &[(&str, &str)] = &[
     ("ds4windows.exe", "DS4Windows"),
     ("rewasd.exe", "reWASD"),
@@ -45,7 +45,7 @@ pub const CONFLICTS: &[(&str, &str)] = &[
     ("x360ce.exe", "x360ce"),
     ("vjoyconf.exe", "vJoy"),
     ("hidguardian.exe", "HidGuardian"),
-    // Linux (los nombres se normalizan con ".exe", ver `settings::normalize_exe`)
+    // Linux (names are normalised with ".exe", see `settings::normalize_exe`)
     ("antimicrox.exe", "AntiMicroX"),
     ("sc-controller.exe", "SC Controller"),
     ("inputplumber.exe", "InputPlumber"),
@@ -95,11 +95,11 @@ pub fn run(f: &Facts) -> Vec<Check> {
     out
 }
 
-/// Código de salida del proceso de prueba.
+/// Exit code of the probe process.
 pub const EXIT_VISIBLE: i32 = 10;
 pub const EXIT_HIDDEN: i32 = 11;
 
-/// Se ejecuta en el proceso de prueba (`--probe-visible vid:pid`, usado en Windows): ¿ve este proceso el mando?
+/// Runs in the probe process (`--probe-visible vid:pid`, used on Windows): does this process see the controller?
 pub fn probe_main(arg: &str) -> i32 {
     let Some((v, p)) = arg.split_once(':') else { return 2 };
     let (Ok(vid), Ok(pid)) = (u16::from_str_radix(v, 16), u16::from_str_radix(p, 16)) else { return 2 };
@@ -120,25 +120,25 @@ mod tests {
     }
 
     #[test]
-    fn detecta_programas_conflictivos_sin_repetir() {
+    fn detects_conflicting_programs_without_repeats() {
         let r: HashSet<String> = ["ds4windows.exe", "rewasd.exe", "rewasdservice.exe", "notepad.exe"].iter().map(|s| s.to_string()).collect();
         assert_eq!(conflicts(&r), vec!["DS4Windows", "reWASD"]);
         assert!(conflicts(&HashSet::new()).is_empty());
     }
 
     #[test]
-    fn copia_pendiente_ofrece_arreglo_solo_si_no_se_emula() {
+    fn pending_backup_offers_fix_only_when_not_emulating() {
         let mut f = facts();
         f.pending_backup = true;
         assert!(run(&f).iter().any(|c| c.fix == Some("restore")));
-        f.emulating = Some((0x057E, 0x2009)); // con emulación la copia es normal
-        // (no ejecutamos la prueba real aquí: solo comprobamos que no se ofrece restaurar)
+        f.emulating = Some((0x057E, 0x2009)); // while emulating the backup is normal
+        // (we do not run the real probe here: we only check that restoring is not offered)
         let no_pad = Facts { pad_connected: false, ..f };
         assert!(!run(&no_pad).iter().any(|c| c.fix == Some("restore")));
     }
 
     #[test]
-    fn errores_de_drivers_se_reportan() {
+    fn driver_errors_are_reported() {
         let mut f = facts();
         f.virtual_ok = false;
         f.hider_ok = Some(false);
@@ -147,14 +147,14 @@ mod tests {
     }
 
     #[test]
-    fn argumentos_de_prueba_invalidos() {
-        assert_eq!(probe_main("basura"), 2);
+    fn invalid_probe_arguments() {
+        assert_eq!(probe_main("garbage"), 2);
         assert_eq!(probe_main("zz:zz"), 2);
     }
 
     #[test]
-    fn prueba_de_mando_inexistente_dice_oculto() {
-        // 0000:0000 no existe en ningún equipo
+    fn probe_of_nonexistent_controller_says_hidden() {
+        // 0000:0000 does not exist on any machine
         assert_eq!(probe_main("0000:0000"), EXIT_HIDDEN);
     }
 }

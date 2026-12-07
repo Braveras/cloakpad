@@ -1,8 +1,8 @@
-//! Backend Linux: evdev `EVIOCGRAB` (ocultar), uinput (mando virtual), `/proc` (procesos),
-//! `.desktop` de autostart, `flock` (instancia única), `xdg-open` (lanzar).
+//! Linux backend: evdev `EVIOCGRAB` (hiding), uinput (virtual controller), `/proc` (processes),
+//! autostart `.desktop`, `flock` (single instance), `xdg-open` (launching).
 //!
-//! Los submódulos puros (`abi`, `mapping`, `ids`, `procinfo`, `desktop`, `udev`) se compilan en todos
-//! los sistemas para poder probarlos; el resto (`backend`) solo en Linux, porque usa `libc`.
+//! The pure submodules (`abi`, `mapping`, `ids`, `procinfo`, `desktop`, `udev`) compile on all
+//! systems so they can be tested; the rest (`backend`) only on Linux, because it uses `libc`.
 pub mod abi;
 pub mod desktop;
 pub mod ids;

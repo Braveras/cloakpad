@@ -1,6 +1,6 @@
-//! Backend para sistemas sin soporte (macOS, BSD…): permite que el crate COMPILE, pero todo lo
-//! que habría que hacer del sistema devuelve un error claro en español. macOS no tiene una forma
-//! estándar de crear un mando virtual sin un driver firmado (DriverKit/dext con entitlement de Apple).
+//! Backend for unsupported systems (macOS, BSD…): lets the crate COMPILE, but everything
+//! that would need the system returns a clear error in English. macOS has no standard way
+//! to create a virtual controller without a signed driver (DriverKit/dext with an Apple entitlement).
 use crate::diag::{Check, Facts, Level};
 use crate::output::OutputKind;
 use crate::pad::PadState;
@@ -11,10 +11,10 @@ use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 
-pub const UNSUPPORTED: &str = "macOS aún no está soportado: no hay una forma estándar de crear un mando virtual sin un driver firmado.";
+pub const UNSUPPORTED: &str = "macOS is not supported yet: there is no standard way to create a virtual controller without a signed driver.";
 
-pub const HIDER_NAME: &str = "el ocultador de mandos";
-pub const VIRTUAL_NAME: &str = "el mando virtual";
+pub const HIDER_NAME: &str = "the controller hider";
+pub const VIRTUAL_NAME: &str = "the virtual controller";
 
 pub struct HideGuard;
 
@@ -45,7 +45,7 @@ pub fn visible_apps() -> Vec<App> { Vec::new() }
 pub fn autostart_is_enabled() -> bool { false }
 pub fn autostart_set_enabled(_: bool) -> Result<(), String> { Err(UNSUPPORTED.into()) }
 
-/// Sin bloqueo real: nadie puede ocultar mandos en este sistema, así que no hay nada que proteger.
+/// No real lock: nobody can hide controllers on this system, so there is nothing to protect.
 pub struct InstanceLock;
 impl InstanceLock {
     pub fn acquire() -> Option<Self> { Some(Self) }
@@ -60,16 +60,16 @@ pub fn config_dir() -> PathBuf {
 }
 
 pub fn backend_checks(_: &Facts) -> Vec<Check> {
-    vec![Check { level: Level::Error, title: "Sistema no soportado".into(), detail: UNSUPPORTED.into(), fix: None }]
+    vec![Check { level: Level::Error, title: "Unsupported system".into(), detail: UNSUPPORTED.into(), fix: None }]
 }
 pub fn visibility_checks(_: u16, _: u16) -> Vec<Check> { Vec::new() }
 pub fn status_report() -> Result<String, String> { Err(UNSUPPORTED.into()) }
 
-/// Sin identidad de dispositivos HID en este sistema: no se listan mandos.
+/// No HID device identity on this system: no controllers are listed.
 pub fn instance_id_from_hid_path(_: &str) -> Option<String> { None }
 pub fn device_key(id: &str) -> &str { id }
 pub fn is_virtual(_: &str) -> bool { false }
 
-/// Sin ratón del giroscopio en este sistema.
+/// No gyro mouse on this system.
 pub fn mouse_supported() -> bool { false }
 pub fn mouse_move(_dx: i32, _dy: i32) {}

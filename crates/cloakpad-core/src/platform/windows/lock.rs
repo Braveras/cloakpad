@@ -1,4 +1,4 @@
-//! Backend Windows: instancia única con un mutex nombrado del sistema (ver `crate::lock`).
+//! Windows backend: single instance with a system named mutex (see `crate::lock`).
 use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE, LPARAM, TRUE, BOOL, HWND};
 use windows_sys::Win32::System::Threading::CreateMutexW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -7,12 +7,12 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 pub struct InstanceLock(HANDLE);
 
-// El handle es un identificador del sistema; se puede mover entre hilos.
+// The handle is a system identifier; it can be moved between threads.
 unsafe impl Send for InstanceLock {}
 unsafe impl Sync for InstanceLock {}
 
 impl InstanceLock {
-    /// `None` si ya hay otra instancia en ejecución.
+    /// `None` if another instance is already running.
     pub fn acquire() -> Option<Self> {
         let bs = '\u{5c}';
         let name: Vec<u16> = format!("Local{bs}CloakpadSingleInstance").encode_utf16().chain([0]).collect();
@@ -52,8 +52,8 @@ unsafe extern "system" fn enum_cb(hwnd: HWND, lp: LPARAM) -> BOOL {
     TRUE
 }
 
-/// Trae al frente la ventana de la instancia que ya está abierta (aunque esté oculta en la bandeja).
-/// Se busca por PID para no confundirla con otras ventanas llamadas igual (p. ej. una carpeta).
+/// Brings the window of the already-open instance to the front (even if hidden in the tray).
+/// It is looked up by PID so as not to confuse it with other windows with the same name (e.g. a folder).
 pub fn focus_primary() -> bool {
     let Ok(text) = std::fs::read_to_string(crate::lock::pid_file()) else { return false };
     let Ok(pid) = text.trim().parse::<u32>() else { return false };

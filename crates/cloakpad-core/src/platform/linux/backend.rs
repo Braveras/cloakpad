@@ -1,4 +1,4 @@
-//! Superficie del backend Linux (mismas firmas que el de Windows; ver `platform/mod.rs`).
+//! Linux backend surface (same signatures as the Windows one; see `platform/mod.rs`).
 use std::io;
 use std::time::Duration;
 
@@ -10,23 +10,23 @@ pub use super::system::{
 };
 pub use super::virtual_pad::{selftest_readback, virtual_check, VirtualPad};
 
-/// Nombre del mecanismo que oculta el mando (para los mensajes).
+/// Name of the mechanism that hides the controller (for messages).
 pub const HIDER_NAME: &str = "evdev";
-/// Nombre del mecanismo que crea el mando virtual (para los mensajes).
+/// Name of the mechanism that creates the virtual controller (for messages).
 pub const VIRTUAL_NAME: &str = "uinput";
 
-/// ¿Funciona la creación de mandos virtuales (`/dev/uinput`)?
+/// Does virtual controller creation (`/dev/uinput`) work?
 pub fn virtual_ready() -> bool { virtual_check().is_ok() }
 
-/// Clave que agrupa las interfaces de un mismo mando.
+/// Key that groups the interfaces of the same controller.
 pub fn device_key(id: &str) -> &str { super::ids::device_key(id) }
 
-// En Linux no hay estado persistente que restaurar: el agarre exclusivo se libera solo al soltar el
-// `HideGuard` o al morir el proceso.
+// On Linux there is no persistent state to restore: the exclusive grab is released on its own when the
+// `HideGuard` is dropped or the process dies.
 pub fn has_pending_backup() -> bool { false }
 pub fn restore() -> io::Result<()> { Ok(()) }
 pub fn restore_forced(_attempts: u32, _pause: Duration) -> io::Result<bool> { Ok(false) }
 
-/// Ratón del giroscopio: sin implementar en Linux todavía (haría falta un dispositivo uinput relativo).
+/// Gyro mouse: not implemented on Linux yet (it would need a relative uinput device).
 pub fn mouse_supported() -> bool { false }
 pub fn mouse_move(_dx: i32, _dy: i32) {}

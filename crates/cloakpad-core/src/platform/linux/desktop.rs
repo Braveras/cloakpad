@@ -1,12 +1,12 @@
-//! Autoarranque en Linux: entrada `.desktop` en `~/.config/autostart` (estándar XDG, lo respetan
-//! GNOME, KDE, XFCE, Cinnamon, MATE…). Código puro más lectura/escritura de un archivo.
+//! Autostart on Linux: `.desktop` entry in `~/.config/autostart` (XDG standard, honored by
+//! GNOME, KDE, XFCE, Cinnamon, MATE…). Pure code plus reading/writing one file.
 use std::path::{Path, PathBuf};
 
 pub const FILE_NAME: &str = "cloakpad.desktop";
 
-/// Escapa una ruta para la clave `Exec` de un `.desktop`: entre comillas dobles y con `\` delante de
-/// `"`, `` ` ``, `$` y `\` (reglas de la Desktop Entry Specification, «Exec key»). También se duplican
-/// los `%` porque en `Exec` introducen códigos de campo (`%f`, `%u`…).
+/// Escapes a path for the `Exec` key of a `.desktop`: in double quotes and with `\` before
+/// `"`, `` ` ``, `$` and `\` (rules of the Desktop Entry Specification, "Exec key"). `%` is also doubled
+/// because in `Exec` it introduces field codes (`%f`, `%u`…).
 pub fn exec_quote(arg: &str) -> String {
     let mut s = String::with_capacity(arg.len() + 2);
     s.push('"');
@@ -21,12 +21,12 @@ pub fn exec_quote(arg: &str) -> String {
     s
 }
 
-/// Contenido de la entrada de autoarranque. `exe` es la ruta del ejecutable (o del AppImage).
+/// Contents of the autostart entry. `exe` is the path of the executable (or the AppImage).
 pub fn entry(exe: &str) -> String {
-    // Las cadenas de un .desktop no admiten saltos de línea: se descartan por seguridad.
+    // .desktop strings do not allow line breaks: they are dropped for safety.
     let exe: String = exe.chars().filter(|c| !c.is_control()).collect();
     format!(
-        "[Desktop Entry]\nType=Application\nName=Cloakpad\nComment=Oculta tu mando físico y emula un mando virtual\n\
+        "[Desktop Entry]\nType=Application\nName=Cloakpad\nComment=Hides your physical controller and emulates a virtual one\n\
          Exec={} --minimized\nTerminal=false\nX-GNOME-Autostart-enabled=true\nStartupNotify=false\n",
         exec_quote(&exe)
     )
@@ -34,7 +34,7 @@ pub fn entry(exe: &str) -> String {
 
 pub fn entry_path(autostart_dir: &Path) -> PathBuf { autostart_dir.join(FILE_NAME) }
 
-/// Carpeta `autostart` según XDG: `$XDG_CONFIG_HOME/autostart` o `~/.config/autostart`.
+/// `autostart` folder per XDG: `$XDG_CONFIG_HOME/autostart` or `~/.config/autostart`.
 pub fn autostart_dir(xdg_config_home: Option<&str>, home: Option<&str>) -> PathBuf {
     crate::platform::paths::xdg_base_dir(xdg_config_home, home).join("autostart")
 }
@@ -55,7 +55,7 @@ mod tests {
         assert!(e.starts_with("[Desktop Entry]\n"));
         assert!(e.contains("Exec=\"/usr/bin/cloakpad-app\" --minimized\n"));
         assert!(e.contains("Type=Application") && e.contains("Terminal=false"));
-        // un salto de línea en la ruta no puede inyectar claves nuevas
+        // a line break in the path cannot inject new keys
         assert_eq!(entry("/a\nExec=evil").lines().filter(|l| l.starts_with("Exec=")).count(), 1);
     }
 

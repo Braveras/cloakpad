@@ -1,5 +1,5 @@
-//! Genera la lista de perfiles de la biblioteca (`profiles/*.json` de la raíz del repositorio) para
-//! incrustarlos con `include_str!`: la aplicación no lee archivos ni usa la red para la biblioteca.
+//! Generates the profile library list (`profiles/*.json` at the repository root) to
+//! embed them with `include_str!`: the app neither reads files nor uses the network for the library.
 use std::{env, fs, path::PathBuf};
 
 fn main() {

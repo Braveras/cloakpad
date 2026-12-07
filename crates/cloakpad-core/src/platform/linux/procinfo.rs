@@ -1,32 +1,32 @@
-//! Procesos en Linux leyendo `/proc`. El análisis de cada proceso es puro (se prueba en cualquier
-//! sistema); solo `scan` toca el sistema de archivos.
+//! Processes on Linux by reading `/proc`. The analysis of each process is pure (tested on any
+//! system); only `scan` touches the file system.
 //!
-//! Nombres normalizados igual que en Windows (`settings::normalize_exe`: minúsculas y `.exe`), de modo
-//! que un perfil `eldenring.exe` funciona con el juego nativo y con el de Windows bajo Wine/Proton.
+//! Names are normalized the same way as on Windows (`settings::normalize_exe`: lowercase and `.exe`), so
+//! that an `eldenring.exe` profile works with both the native game and the Windows one under Wine/Proton.
 //!
-//! Wine/Proton: el proceso de un juego de Windows tiene como `exe` el cargador de Wine
-//! (`wine64-preloader`, `wine-preloader`…) y el `.exe` real aparece en `/proc/<pid>/cmdline`, p. ej.
-//! `Z:\home\u\.steam\steamapps\common\ELDEN RING\Game\eldenring.exe` (con o sin barras de Windows).
-//! `/proc/<pid>/comm` se trunca a 15 caracteres, así que solo se usa como último recurso.
+//! Wine/Proton: the process of a Windows game has the Wine loader as its `exe`
+//! (`wine64-preloader`, `wine-preloader`…) and the real `.exe` shows up in `/proc/<pid>/cmdline`, e.g.
+//! `Z:\home\u\.steam\steamapps\common\ELDEN RING\Game\eldenring.exe` (with or without Windows slashes).
+//! `/proc/<pid>/comm` is truncated to 15 characters, so it is only used as a last resort.
 use crate::procs::App;
 use crate::settings::normalize_exe;
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
-/// Cargadores de Wine: su propio nombre no identifica ningún juego.
+/// Wine loaders: their own name does not identify any game.
 const WINE_LOADERS: &[&str] = &[
     "wine", "wine64", "wine-preloader", "wine64-preloader", "wine-stable", "wine-staging", "wine64-stable", "wine64-staging",
     "wineserver", "proton", "reaper", "pv-bwrap", "bwrap", "pressure-vessel-wrap", "srt-bwrap",
 ];
 
-/// Lo que se lee de `/proc/<pid>`.
+/// What is read from `/proc/<pid>`.
 #[derive(Debug, Default, Clone)]
 pub struct RawProc {
-    /// Destino de `/proc/<pid>/exe` (puede no ser legible).
+    /// Target of `/proc/<pid>/exe` (may not be readable).
     pub exe: Option<String>,
-    /// Contenido de `/proc/<pid>/comm` sin el salto de línea.
+    /// Contents of `/proc/<pid>/comm` without the trailing newline.
     pub comm: Option<String>,
-    /// Contenido de `/proc/<pid>/cmdline` (argumentos separados por NUL).
+    /// Contents of `/proc/<pid>/cmdline` (NUL-separated arguments).
     pub cmdline: Vec<u8>,
 }
 
@@ -39,12 +39,12 @@ fn is_wine_loader(base: &str) -> bool {
     WINE_LOADERS.contains(&b.as_str())
 }
 
-/// Argumentos de `cmdline` (sin vacíos), como texto.
+/// `cmdline` arguments (without empty ones), as text.
 pub fn split_cmdline(raw: &[u8]) -> Vec<String> {
     raw.split(|&b| b == 0).filter(|a| !a.is_empty()).map(|a| String::from_utf8_lossy(a).into_owned()).collect()
 }
 
-/// Rutas de `.exe` de Windows que aparecen entre los argumentos (juegos bajo Wine/Proton).
+/// Windows `.exe` paths that appear among the arguments (games under Wine/Proton).
 fn windows_exes(args: &[String]) -> Vec<&str> {
     args.iter()
         .map(String::as_str)
@@ -52,7 +52,7 @@ fn windows_exes(args: &[String]) -> Vec<&str> {
         .collect()
 }
 
-/// Nombres de ejecutable (normalizados, sin repetir) que identifican este proceso.
+/// Executable names (normalized, deduplicated) that identify this process.
 pub fn exes_of(p: &RawProc) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     fn add(out: &mut Vec<String>, name: &str) {
@@ -61,34 +61,34 @@ pub fn exes_of(p: &RawProc) -> Vec<String> {
     let args = split_cmdline(&p.cmdline);
     let exe_base = p.exe.as_deref().map(|e| base_name(e.trim_end_matches(" (deleted)")).to_string());
 
-    // 1. `.exe` de Windows en la línea de comandos: Wine/Proton, o un lanzador que los pasa como argumento.
-    //    Solo se acepta si el proceso ES un cargador de Wine o su argv[0] ya es un `.exe`, para no
-    //    confundir `bash -c "... foo.exe"` o un editor abriendo un `.exe` con el propio juego.
+    // 1. Windows `.exe` on the command line: Wine/Proton, or a launcher that passes them as an argument.
+    //    Only accepted if the process IS a Wine loader or its argv[0] is already an `.exe`, so as not to
+    //    confuse `bash -c "... foo.exe"` or an editor opening an `.exe` with the game itself.
     let loader = exe_base.as_deref().is_some_and(is_wine_loader)
         || args.first().is_some_and(|a| is_wine_loader(base_name(a)))
         || args.first().is_some_and(|a| a.to_ascii_lowercase().ends_with(".exe"));
     if loader {
         for w in windows_exes(&args) { add(&mut out, base_name(w)); }
     }
-    // 2. El ejecutable real del proceso (si no es un cargador de Wine).
+    // 2. The process's real executable (if it is not a Wine loader).
     if let Some(b) = exe_base.as_deref() {
         if !b.is_empty() && !is_wine_loader(b) { add(&mut out, b); }
     }
-    // 3. Sin `exe` legible (proceso de otro usuario): argv[0].
+    // 3. No readable `exe` (another user's process): argv[0].
     if out.is_empty() {
         if let Some(a0) = args.first() {
             let b = base_name(a0);
             if !is_wine_loader(b) { add(&mut out, b); }
         }
     }
-    // 4. Último recurso: `comm` (truncado a 15 caracteres, por eso va el último).
+    // 4. Last resort: `comm` (truncated to 15 characters, which is why it goes last).
     if out.is_empty() {
         if let Some(c) = p.comm.as_deref() { if !is_wine_loader(c) { add(&mut out, c); } }
     }
     out
 }
 
-/// Ruta completa de lo que se ve como "la aplicación" (para el título en la lista de perfiles).
+/// Full path of what is seen as "the application" (for the title in the profile list).
 fn display_of(p: &RawProc) -> String {
     let args = split_cmdline(&p.cmdline);
     windows_exes(&args).first().map(|s| s.to_string())
@@ -97,9 +97,9 @@ fn display_of(p: &RawProc) -> String {
         .unwrap_or_default()
 }
 
-/// ¿Parece un juego o una aplicación que el usuario querría vincular a un perfil?
-/// En Linux no hay una forma portable de enumerar ventanas (X11/Wayland), así que se usan
-/// los procesos de Wine/Proton y los que cuelgan de una biblioteca de Steam/Heroic/Lutris/GOG.
+/// Does it look like a game or an application the user would want to link to a profile?
+/// On Linux there is no portable way to enumerate windows (X11/Wayland), so we use
+/// Wine/Proton processes and those hanging under a Steam/Heroic/Lutris/GOG library.
 pub fn looks_like_game(p: &RawProc) -> bool {
     let args = split_cmdline(&p.cmdline);
     let wine = !windows_exes(&args).is_empty()
@@ -111,7 +111,7 @@ pub fn looks_like_game(p: &RawProc) -> bool {
     wine || in_library
 }
 
-/// Todos los procesos legibles de `/proc`.
+/// All readable processes in `/proc`.
 fn read_all(proc_root: &Path) -> Vec<RawProc> {
     let Ok(dir) = std::fs::read_dir(proc_root) else { return vec![] };
     dir.flatten()
@@ -144,7 +144,7 @@ pub fn visible_apps_in(proc_root: &Path, me: Option<&str>) -> Vec<App> {
         .collect()
 }
 
-/// Servicios internos de un prefijo de Wine y utilidades de Steam: nunca son "el juego".
+/// Internal services of a Wine prefix and Steam utilities: never "the game".
 const NOISE: &[&str] = &[
     "services.exe", "winedevice.exe", "plugplay.exe", "svchost.exe", "rpcss.exe", "wineboot.exe", "explorer.exe",
     "steam.exe", "steamwebhelper.exe", "gamescope.exe", "gamemoded.exe", "crashhandler.exe", "crashhandler64.exe",
@@ -186,7 +186,7 @@ mod tests {
 
     #[test]
     fn wine_con_ruta_unix_y_nombre_largo_no_depende_de_comm() {
-        // comm truncado a 15: "reallylongnamegam"; el nombre bueno está en el cmdline
+        // comm truncated to 15: "reallylongnamegam"; the good name is in the cmdline
         let p = raw(Some("/usr/bin/wine-preloader"), Some("reallylongnameg"), &["/usr/bin/wine-preloader", "/games/ReallyLongNameGame.exe", "-windowed"]);
         assert_eq!(exes_of(&p), vec!["reallylongnamegame.exe"]);
     }

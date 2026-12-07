@@ -1,8 +1,8 @@
-//! Estado de mando canónico. Todos los mandos de entrada se traducen a `PadState` y de él
-//! se generan todas las salidas: así cualquier entrada sirve para cualquier salida.
-//! Los botones se identifican por POSICIÓN física (sur/este/oeste/norte), no por su letra.
+//! Canonical controller state. Every input controller is translated to `PadState` and every output is
+//! generated from it, so any input works with any output.
+//! Buttons are identified by physical POSITION (south/east/west/north), not by their letter.
 
-/// Máscara de botones canónicos.
+/// Canonical button mask.
 pub mod btn {
     pub const SOUTH: u32 = 1 << 0; // Xbox A · PS ✕ · Nintendo B
     pub const EAST: u32 = 1 << 1; // Xbox B · PS ○ · Nintendo A
@@ -19,9 +19,9 @@ pub mod btn {
     pub const DOWN: u32 = 1 << 12;
     pub const LEFT: u32 = 1 << 13;
     pub const RIGHT: u32 = 1 << 14;
-    pub const MISC: u32 = 1 << 15; // Captura (Switch) · Mute (DualSense)
-    pub const TOUCH: u32 = 1 << 16; // clic del panel táctil
-    /// L2/R2 como botón digital (los analógicos van aparte en lt/rt)
+    pub const MISC: u32 = 1 << 15; // Capture (Switch) · Mute (DualSense)
+    pub const TOUCH: u32 = 1 << 16; // touchpad click
+    /// L2/R2 as a digital button (the analog values go separately in lt/rt)
     pub const LT: u32 = 1 << 17;
     pub const RT: u32 = 1 << 18;
 
@@ -33,7 +33,7 @@ pub mod btn {
     ];
 }
 
-/// Tipo de conexión del mando físico.
+/// Connection type of the physical controller.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Bus {
@@ -44,16 +44,16 @@ pub enum Bus {
 }
 
 impl Bus {
-    /// Identificador estable (el que ve la interfaz).
+    /// Stable identifier (the one the UI sees).
     pub fn id(self) -> &'static str {
         match self { Bus::Usb => "usb", Bus::Bluetooth => "bluetooth", Bus::Unknown => "unknown" }
     }
 
-    /// Deduce el bus por la ruta HID o el Instance ID cuando hidapi no lo informa.
-    /// Windows: un mando Bluetooth clásico cuelga de `BTHENUM` y su HID lleva el UUID del perfil HID
-    /// (`{00001124-0000-1000-8000-00805f9b34fb}`; BLE usa `BTHLEDEVICE` / `{00001812-...}`), y uno USB
-    /// es `HID\VID_xxxx&PID_xxxx`. Linux: el Instance ID es `<padre>/<BUS>:<VID>:<PID>.<n>` con BUS 0005 = Bluetooth
-    /// y 0003 = USB (`/dev/hidraw*` solo no dice nada).
+    /// Infers the bus from the HID path or the Instance ID when hidapi does not report it.
+    /// Windows: a classic Bluetooth controller hangs off `BTHENUM` and its HID carries the HID profile UUID
+    /// (`{00001124-0000-1000-8000-00805f9b34fb}`; BLE uses `BTHLEDEVICE` / `{00001812-...}`), and a USB one
+    /// is `HID\VID_xxxx&PID_xxxx`. Linux: the Instance ID is `<parent>/<BUS>:<VID>:<PID>.<n>` with BUS 0005 = Bluetooth
+    /// and 0003 = USB (`/dev/hidraw*` alone says nothing).
     pub fn deduce(path_or_id: &str) -> Bus {
         let u = path_or_id.to_uppercase();
         let has = |s: &str| u.contains(s);
@@ -72,7 +72,7 @@ pub struct PadState {
     pub buttons: u32,
     pub lt: u8,
     pub rt: u8,
-    /// Sticks normalizados: -32768..32767, Y positivo = arriba.
+    /// Normalized sticks: -32768..32767, positive Y = up.
     pub left: (i16, i16),
     pub right: (i16, i16),
 }
@@ -83,28 +83,28 @@ impl PadState {
     }
 }
 
-/// Batería del mando físico (no forma parte de `PadState`, que es `Copy` y va al mando virtual).
+/// Battery of the physical controller (not part of `PadState`, which is `Copy` and goes to the virtual pad).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Battery {
     pub percent: u8,
     pub charging: bool,
 }
 
-/// Movimiento del mando físico (giroscopio + acelerómetro), ya en unidades físicas y con el sesgo de reposo
-/// del giro restado. Va por un canal aparte (como la batería) porque `PadState` es `Copy`, viaja al mando
-/// virtual y lo comparan muchos tests: el movimiento solo lo usa el módulo `gyro`.
+/// Motion of the physical controller (gyroscope + accelerometer), already in physical units and with the gyro
+/// rest bias subtracted. It travels on a separate channel (like the battery) because `PadState` is `Copy`, goes to
+/// the virtual pad and is compared by many tests: only the `gyro` module uses motion.
 ///
-/// Ejes del mando (Switch Pro, ver `switch::imu_axes`): x = hacia la derecha, y = hacia delante (lejos del
-/// jugador), z = hacia arriba con el mando plano y los sticks hacia arriba. Giro con la regla de la mano derecha.
+/// Controller axes (Switch Pro, see `switch::imu_axes`): x = to the right, y = forward (away from the
+/// player), z = up with the controller flat and the sticks facing up. Rotation follows the right-hand rule.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize)]
 pub struct Motion {
-    /// Velocidad angular en grados por segundo.
+    /// Angular velocity in degrees per second.
     pub gyro: [f32; 3],
-    /// Aceleración en g (en reposo, la gravedad: |accel| ≈ 1).
+    /// Acceleration in g (at rest, gravity: |accel| ≈ 1).
     pub accel: [f32; 3],
 }
 
-/// Familia de nombres de botones (para etiquetar en la interfaz).
+/// Button-name family (for labeling in the UI).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Family {
     Nintendo,
@@ -118,13 +118,13 @@ impl Family {
     }
 }
 
-/// Modelos de mando físico reconocidos.
+/// Recognized physical controller models.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PadModel {
     SwitchPro,
     DualShock4,
     DualSense,
-    /// Cualquier otro Joystick/Game Pad HID, leído según su descriptor (experimental).
+    /// Any other HID Joystick/Game Pad, read according to its descriptor (experimental).
     Generic,
 }
 
@@ -138,28 +138,28 @@ impl PadModel {
     pub fn family(self) -> Family {
         match self { PadModel::SwitchPro => Family::Nintendo, PadModel::Generic => Family::Xbox, _ => Family::PlayStation }
     }
-    /// ¿Entrega movimiento (giroscopio + acelerómetro) que Cloakpad sepa leer?
-    /// Hoy solo el Switch Pro. Para añadir DualShock 4 / DualSense: el informe de entrada 0x01 (USB) trae el
-    /// giroscopio y el acelerómetro en i16 (DS4: bytes 13..25; DualSense: 16..28), con su calibración en el
-    /// informe de características (0x02 DS4 / 0x05 DualSense). Habría que parsearlos en `dualshock.rs`,
-    /// devolverlos como `Motion` y poner aquí `true` para ese modelo.
+    /// Does it deliver motion (gyroscope + accelerometer) that Cloakpad can read?
+    /// Today only the Switch Pro. To add DualShock 4 / DualSense: input report 0x01 (USB) carries the
+    /// gyroscope and accelerometer as i16 (DS4: bytes 13..25; DualSense: 16..28), with their calibration in the
+    /// feature report (0x02 DS4 / 0x05 DualSense). They would have to be parsed in `dualshock.rs`,
+    /// returned as `Motion`, and `true` set here for that model.
     pub fn has_motion(self) -> bool {
         matches!(self, PadModel::SwitchPro)
     }
-    /// ¿Probado con hardware real por el autor?
+    /// Tested with real hardware by the author?
     pub fn verified(self) -> bool {
         matches!(self, PadModel::SwitchPro)
     }
 }
 
-/// Convierte un eje de 8 bits sin signo (0..255, centro 128) a i16 con el signo indicado.
+/// Converts an unsigned 8-bit axis (0..255, center 128) to i16 with the given sign.
 pub fn axis_u8(v: u8, invert: bool) -> i16 {
-    let c = (v as i32 - 128) * 257; // 0→-32896, 255→32639 (≈ rango completo)
+    let c = (v as i32 - 128) * 257; // 0→-32896, 255→32639 (≈ full range)
     let c = c.clamp(-32768, 32767) as i16;
     if invert { c.saturating_neg() } else { c }
 }
 
-/// Decodifica un hat de 4 bits (0=N, 1=NE, … 7=NO, 8+=ninguno) a botones de cruceta.
+/// Decodes a 4-bit hat (0=N, 1=NE, … 7=NW, 8+=none) to d-pad buttons.
 pub fn hat_to_dpad(h: u8) -> u32 {
     use btn::*;
     match h & 0x0F {
@@ -174,11 +174,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ejes_u8() {
+    fn u8_axes() {
         assert_eq!(axis_u8(128, false), 0);
         assert!(axis_u8(255, false) > 32000);
         assert!(axis_u8(0, false) < -32000);
-        assert!(axis_u8(0, true) > 32000); // invertido: y de PlayStation (abajo+) → arriba+
+        assert!(axis_u8(0, true) > 32000); // inverted: PlayStation y (down+) → up+
     }
 
     #[test]
@@ -190,7 +190,7 @@ mod tests {
     }
 
     #[test]
-    fn nombres_pulsados() {
+    fn pressed_names() {
         let s = PadState { buttons: btn::SOUTH | btn::START, ..Default::default() };
         assert_eq!(s.pressed_names(), vec!["S", "START"]);
     }

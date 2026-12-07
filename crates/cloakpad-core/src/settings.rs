@@ -1,10 +1,10 @@
-//! Ajustes persistentes (JSON en `settings.json` dentro de la carpeta de ajustes de la plataforma).
-//! Escritura atómica; si el archivo está corrupto se aparta y se usan valores por defecto.
+//! Persistent settings (JSON in `settings.json` inside the platform's settings folder).
+//! Atomic writes; if the file is corrupt it is set aside and the defaults are used.
 use serde::{Deserialize, Serialize};
 use std::{fs, io, path::{Path, PathBuf}};
 
-/// Ajustes de botones y sticks que se aplican antes de emitir el mando virtual.
-/// Curva de respuesta de un stick tras la zona muerta.
+/// Button and stick settings applied before the virtual pad is emitted.
+/// Response curve of a stick after the deadzone.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -12,79 +12,79 @@ pub enum Curve {
     /// 1:1.
     #[default]
     Linear,
-    /// Menos sensible cerca del centro (más precisión fina).
+    /// Less sensitive near the center (finer precision).
     Soft,
-    /// Más sensible cerca del centro (reacciona antes).
+    /// More sensitive near the center (reacts sooner).
     Sharp,
 }
 
-/// Nombres de salida válidos para el remapeo (más "NONE" = desactivar el botón).
+/// Valid output names for remapping (plus "NONE" = disable the button).
 pub fn valid_button(name: &str) -> bool {
     name == "NONE" || crate::pad::btn::NAMES.iter().any(|(n, _)| *n == name)
 }
 
-/// Modo del turbo.
+/// Turbo mode.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum TurboMode {
-    /// Pulsa y suelta mientras mantienes el botón.
+    /// Presses and releases while the button is held.
     #[default]
     Hold,
-    /// Un toque deja el botón en turbo hasta el siguiente toque.
+    /// One tap leaves the button in turbo until the next tap.
     Toggle,
 }
 
-/// Qué hace el giroscopio.
+/// What the gyroscope does.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum GyroMode {
-    /// No hace nada.
+    /// Does nothing.
     #[default]
     Off,
-    /// Se suma al stick derecho (apuntado en shooters).
+    /// Added to the right stick (aiming in shooters).
     Stick,
-    /// Mueve el ratón (solo donde la plataforma lo admite; ver `platform::mouse_supported`).
+    /// Moves the mouse (only where the platform supports it; see `platform::mouse_supported`).
     Mouse,
 }
 
-/// Cómo se sostiene el mando: qué giros cuentan como «mirar a los lados».
+/// How the controller is held: which rotations count as "looking sideways".
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum GyroAxes {
-    /// Girar el mando en horizontal (guiñada) + subir/bajar el morro (cabeceo).
+    /// Turn the controller flat (yaw) + raise/lower the nose (pitch).
     #[default]
     Turn,
-    /// Inclinar el mando a izquierda/derecha (alabeo) + subir/bajar el morro (cabeceo).
+    /// Tilt the controller left/right (roll) + raise/lower the nose (pitch).
     Tilt,
 }
 
-/// Cómo se usa el botón de activación del giro.
+/// How the gyro activation button is used.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum GyroGate {
-    /// El giro actúa solo mientras se mantiene el botón.
+    /// The gyro acts only while the button is held.
     #[default]
     Hold,
-    /// El giro actúa siempre, salvo mientras se mantiene el botón.
+    /// The gyro always acts, except while the button is held.
     Disable,
 }
 
-/// En qué unidades se expresa la sensibilidad del giroscopio.
+/// The units in which the gyroscope sensitivity is expressed.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum GyroUnits {
-    /// Antigua (la de las versiones anteriores): `sensitivity` es un múltiplo sin referencia física
-    /// (stick: 1,0 = 100 °/s al tope; ratón: 4 px/grado). Es lo que se asigna a los archivos que no traen `units`.
+    /// Legacy (from earlier versions): `sensitivity` is a multiplier with no physical reference
+    /// (stick: 1.0 = 100 °/s at full tilt; mouse: 4 px/degree). Assigned to files that carry no `units`.
     Legacy,
-    /// «Una vuelta completa del juego = `turn_deg` grados de giro de muñeca» (valor por defecto de los perfiles nuevos).
+    /// "One full game turn = `turn_deg` degrees of wrist rotation" (default for new profiles).
     #[default]
     Turn,
-    /// Calibración «real world» clásica: grados del juego = grados reales × `real_world` × `sensitivity`.
+    /// Classic "real world" calibration: game degrees = real degrees × `real_world` × `sensitivity`.
     Real,
 }
 
@@ -123,59 +123,59 @@ pub const GYRO_DZ_DEFAULT: f32 = 2.0;
 pub const GYRO_DZ_MAX: f32 = 20.0;
 pub const GYRO_LIMIT_MIN: u8 = 10;
 
-/// Ajustes del giroscopio (dentro de `Tuning`, así que también por perfil). Ver `gyro.rs`.
+/// Gyroscope settings (inside `Tuning`, so also per profile). See `gyro.rs`.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct GyroTuning {
     pub mode: GyroMode,
     pub axes: GyroAxes,
-    /// Sensibilidad (0,1–10). Stick: 1,0 = una velocidad de giro de 100 °/s lleva el stick al tope.
-    /// Ratón: 1,0 = 4 px por grado girado.
+    /// Sensitivity (0.1–10). Stick: 1.0 = a turn rate of 100 °/s takes the stick to full tilt.
+    /// Mouse: 1.0 = 4 px per degree turned.
     pub sensitivity: f32,
-    /// Umbral antijitter en °/s (0–20): por debajo no hay movimiento; por encima se reescala sin salto.
+    /// Anti-jitter threshold in °/s (0–20): below it there is no movement; above it the output is rescaled without a jump.
     pub deadzone: f32,
-    /// Suavizado en % (0–100): 0 = sin filtro; 100 = constante de tiempo de 150 ms.
+    /// Smoothing in % (0–100): 0 = no filter; 100 = 150 ms time constant.
     pub smoothing: u8,
-    /// Invierte el giro horizontal (izquierda/derecha).
+    /// Inverts horizontal turning (left/right).
     pub invert_x: bool,
-    /// Invierte el giro vertical (arriba/abajo).
+    /// Inverts vertical turning (up/down).
     pub invert_y: bool,
-    /// Tope de lo que el giro puede sumar al stick, en % del recorrido (10–100).
+    /// Cap on what the gyro can add to the stick, in % of travel (10–100).
     pub limit: u8,
-    /// Botón canónico de activación (`None` = el giro actúa siempre).
+    /// Canonical activation button (`None` = the gyro always acts).
     pub button: Option<String>,
     pub gate: GyroGate,
 
-    // ── giroscopio avanzado (todo con valor por defecto: los archivos antiguos cargan sin estos campos) ──
-    /// Unidades de la sensibilidad. Un archivo antiguo sin este campo se interpreta como `Legacy`.
+    // ── advanced gyro (everything has a default: old files load without these fields) ──
+    /// Sensitivity units. An old file without this field is interpreted as `Legacy`.
     #[serde(default = "legacy_units")]
     pub units: GyroUnits,
-    /// `Turn`: grados de giro de muñeca para una vuelta completa (360°) del juego.
+    /// `Turn`: degrees of wrist rotation for a full (360°) game turn.
     pub turn_deg: f32,
-    /// `Real`: factor de calibración real (1,0 = el mando gira la vista 1:1). Se multiplica por `sensitivity`.
+    /// `Real`: real calibration factor (1.0 = the controller turns the view 1:1). Multiplied by `sensitivity`.
     pub real_world: f32,
-    /// Salida a stick (`Turn`/`Real`): velocidad de giro de la cámara del juego con el stick al tope (°/s).
+    /// Stick output (`Turn`/`Real`): in-game camera turn rate with the stick at full tilt (°/s).
     pub stick_turn_dps: f32,
-    /// Salida a ratón (`Turn`/`Real`): píxeles de ratón que dan una vuelta completa en el juego.
+    /// Mouse output (`Turn`/`Real`): mouse pixels that make a full turn in the game.
     pub mouse_px_360: f32,
-    /// Botón de «ratchet»: mientras se mantiene, el giro se pausa (como levantar el ratón).
+    /// "Ratchet" button: while held, the gyro is paused (like lifting the mouse).
     pub ratchet_button: Option<String>,
-    /// Suavizado por ventana corta (ms, 0 = sin él): media de las últimas muestras.
+    /// Short-window smoothing (ms, 0 = off): average of the latest samples.
     pub smooth_window_ms: u8,
-    /// Por encima de esta velocidad (°/s) el suavizado por ventana se anula (sin latencia en giros rápidos); 0 = siempre.
+    /// Above this speed (°/s) window smoothing is disabled (no latency on fast turns); 0 = always.
     pub smooth_threshold: f32,
-    /// Aceleración por velocidad: ganancia extra máxima (0 = sin aceleración; 1 = hasta el doble).
+    /// Speed-based acceleration: maximum extra gain (0 = no acceleration; 1 = up to double).
     pub accel: f32,
-    /// Velocidad (°/s del mando) a la que se alcanza la ganancia extra completa.
+    /// Speed (controller °/s) at which the full extra gain is reached.
     pub accel_speed: f32,
-    /// Flick stick: el stick derecho físico fija una dirección y gira la vista de golpe.
+    /// Flick stick: the physical right stick sets a direction and the view snaps to it.
     pub flick: bool,
-    /// Flick stick: umbral del stick (% del recorrido) a partir del cual se detecta la dirección.
+    /// Flick stick: stick threshold (% of travel) above which the direction is detected.
     pub flick_threshold: u8,
-    /// Flick stick: duración del giro inicial (ms).
+    /// Flick stick: duration of the initial turn (ms).
     pub flick_time_ms: u16,
-    /// Flick stick: suavizado (ms) del giro al mover el stick mientras se mantiene.
+    /// Flick stick: smoothing (ms) of the turn when moving the stick while held.
     pub flick_smooth_ms: u16,
 }
 
@@ -228,14 +228,14 @@ pub struct Tuning {
     pub swap_ab: bool,
     /// Intercambia Oeste↔Norte (X↔Y).
     pub swap_xy: bool,
-    /// Intercambia stick izquierdo y derecho (y sus clics).
+    /// Swaps left and right sticks (and their clicks).
     pub swap_sticks: bool,
-    /// Intercambia gatillos (LT/RT) y hombros (LB/RB).
+    /// Swaps triggers (LT/RT) and bumpers (LB/RB).
     pub swap_triggers_bumpers: bool,
-    /// Zona muerta radial en porcentaje (0–30).
+    /// Radial deadzone in percent (0–30).
     pub deadzone_left: u8,
     pub deadzone_right: u8,
-    /// Zona muerta exterior en porcentaje (0–20): el stick llega al máximo antes de llegar al tope físico.
+    /// Outer deadzone in percent (0–20): the stick reaches maximum before reaching the physical limit.
     pub outer_left: u8,
     pub outer_right: u8,
     pub curve_left: Curve,
@@ -244,20 +244,20 @@ pub struct Tuning {
     pub invert_ly: bool,
     pub invert_rx: bool,
     pub invert_ry: bool,
-    /// Remapeo botón de entrada → botón de salida (nombres canónicos de `pad::btn::NAMES`;
-    /// "NONE" desactiva el botón). Lo que no aparece pasa tal cual.
+    /// Remap input button → output button (canonical names from `pad::btn::NAMES`;
+    /// "NONE" disables the button). Anything not listed passes through unchanged.
     pub remap: std::collections::BTreeMap<String, String>,
-    /// Botón modificador (nombre canónico; `None` = sin capa Shift). Mientras está pulsado no se envía
-    /// a los juegos y el remapeo pasa a ser `shift_remap`.
+    /// Modifier button (canonical name; `None` = no Shift layer). While held it is not sent
+    /// to games and the remap becomes `shift_remap`.
     pub shift_button: Option<String>,
-    /// Segundo mapa de remapeo, activo con el botón Shift pulsado (mismas reglas que `remap`).
+    /// Second remap map, active while the Shift button is held (same rules as `remap`).
     pub shift_remap: std::collections::BTreeMap<String, String>,
-    /// Botones (de SALIDA, tras el remapeo) con turbo.
+    /// Buttons (OUTPUT, after remapping) with turbo.
     pub turbo_buttons: std::collections::BTreeSet<String>,
-    /// Pulsaciones por segundo del turbo (1–30).
+    /// Turbo presses per second (1–30).
     pub turbo_hz: u8,
     pub turbo_mode: TurboMode,
-    /// Giroscopio (mandos con IMU).
+    /// Gyroscope (controllers with an IMU).
     pub gyro: GyroTuning,
 }
 
@@ -275,7 +275,7 @@ impl Default for Tuning {
     }
 }
 
-/// Nombre de botón canónico real (no «NONE»).
+/// Real canonical button name (not "NONE").
 pub fn real_button(name: &str) -> bool { name != "NONE" && valid_button(name) }
 
 fn clean_map(m: &mut std::collections::BTreeMap<String, String>) {
@@ -304,15 +304,15 @@ impl Tuning {
 pub struct Profile {
     pub id: String,
     pub name: String,
-    /// Nombre del ejecutable en minúsculas, p. ej. "eldenring.exe".
+    /// Executable name in lowercase, e.g. "eldenring.exe".
     pub exe: String,
     pub enabled: bool,
-    /// "xbox360" | "ds4"; `None` = usar la salida global.
+    /// "xbox360" | "ds4"; `None` = use the global output.
     pub output: Option<String>,
-    /// `None` = usar los ajustes globales.
+    /// `None` = use the global settings.
     pub tuning: Option<Tuning>,
-    /// «Usar el mando directamente»: mientras el juego corre, Cloak no oculta ni emula nada (el juego
-    /// habla con el mando físico: giroscopio y vibración HD nativos). Ver `policy.rs`.
+    /// "Use the controller directly": while the game runs, Cloak neither hides nor emulates anything (the game
+    /// talks to the physical controller: native gyro and HD rumble). See `policy.rs`.
     pub passthrough: bool,
 }
 
@@ -329,25 +329,25 @@ pub struct Settings {
     pub version: u32,
     /// Salida global: "xbox360" | "ds4".
     pub output: String,
-    /// Modelo del último mando elegido (se prefiere al reconectar aunque cambie el puerto USB).
+    /// Model of the last chosen controller (preferred on reconnect even if the USB port changes).
     pub device_model: Option<String>,
-    /// Activar Cloak automáticamente al abrir Cloakpad.
+    /// Enable Cloak automatically when Cloakpad opens.
     pub auto_enable_on_launch: bool,
-    /// Si Cloak está activo, cerrar la ventana la deja en la bandeja en vez de salir.
+    /// If Cloak is active, closing the window leaves it in the tray instead of quitting.
     pub keep_in_tray_when_active: bool,
-    /// Medir el centro de los sticks al abrir el mando (compensa el drift de reposo). Si se
-    /// desactiva se usa el centro teórico y el drift se ve (y se corrige con la zona muerta).
+    /// Measure the stick centers when the controller opens (compensates resting drift). If
+    /// disabled, the theoretical center is used and the drift shows (and is fixed with the deadzone).
     pub auto_center: bool,
-    /// Ya se mostró (o se cerró) el asistente de primer uso. Los ajustes guardados antes de que
-    /// existiera este campo cuentan como «ya vio el asistente» (ver `load_from`).
+    /// The first-run wizard has already been shown (or closed). Settings saved before
+    /// this field existed count as "already saw the wizard" (see `load_from`).
     pub onboarded: bool,
-    /// Reenviar la vibración del juego al mando físico (si el modelo lo admite).
+    /// Forward the game's rumble to the physical controller (if the model supports it).
     pub rumble_enabled: bool,
-    /// Fuerza de esa vibración, 0..=100 %.
+    /// Strength of that rumble, 0..=100 %.
     pub rumble_strength: u8,
-    /// Avisar (con la ventana visible) cuando se detecta un juego de la biblioteca de perfiles sin perfil propio.
+    /// Warn (with the window visible) when a game from the profile library is detected that has no profile of its own.
     pub library_suggestions: bool,
-    /// Ids de la biblioteca para los que el usuario eligió «No volver a preguntar».
+    /// Library ids for which the user chose "Don't ask again".
     pub library_ignored: Vec<String>,
     pub tuning: Tuning,
     pub profiles: Vec<Profile>,
@@ -387,8 +387,8 @@ impl Default for Settings {
     }
 }
 
-/// Deja un nombre de ejecutable listo para comparar: solo el nombre de archivo, en minúsculas,
-/// con ".exe". Devuelve `None` si queda vacío o no es un nombre válido.
+/// Normalizes an executable name for comparison: file name only, lowercase,
+/// with ".exe". Returns `None` if it ends up empty or is not a valid name.
 pub fn normalize_exe(input: &str) -> Option<String> {
     let name = input.trim().trim_matches('"').rsplit(['/', '\u{5c}']).next()?.trim().to_lowercase();
     if name.is_empty() || name == ".exe" { return None; }
@@ -396,13 +396,13 @@ pub fn normalize_exe(input: &str) -> Option<String> {
     Some(if name.ends_with(".exe") { name } else { format!("{name}.exe") })
 }
 
-/// Carpeta de ajustes: `%APPDATA%\cloakpad` en Windows, `~/.config/cloakpad` (XDG) en Linux.
+/// Settings folder: `%APPDATA%\cloakpad` on Windows, `~/.config/cloakpad` (XDG) on Linux.
 pub fn dir() -> PathBuf { crate::platform::config_dir() }
 
 impl Settings {
     pub fn path() -> PathBuf { dir().join("settings.json") }
 
-    /// Valida y corrige lo que haga falta (valores fuera de rango, salidas desconocidas, duplicados).
+    /// Validates and fixes whatever is needed (out-of-range values, unknown outputs, duplicates).
     pub fn sanitized(mut self) -> Self {
         if crate::output::OutputKind::from_id(&self.output).is_none() { self.output = "xbox360".into(); }
         self.tuning = self.tuning.sanitized();
@@ -417,9 +417,9 @@ impl Settings {
             p.exe = exe;
             if p.output.as_deref().is_some_and(|o| crate::output::OutputKind::from_id(o).is_none()) { p.output = None; }
             p.tuning = p.tuning.take().map(Tuning::sanitized);
-            if p.passthrough { p.output = None; p.tuning = None; } // sin emulación no hay salida ni ajustes
+            if p.passthrough { p.output = None; p.tuning = None; } // without emulation there is no output or settings
             if p.name.trim().is_empty() { p.name = p.exe.trim_end_matches(".exe").to_string(); }
-            // id vacío o repetido: se regenera en vez de descartar el perfil
+            // empty or duplicate id: regenerate it instead of discarding the profile
             if p.id.is_empty() || seen.contains(&p.id) {
                 let mut n = seen.len() + 1;
                 while seen.contains(&format!("p{n}")) { n += 1; }
@@ -428,7 +428,7 @@ impl Settings {
             seen.insert(p.id.clone());
             true
         });
-        // un ejecutable solo puede estar en un perfil
+        // an executable can only be in one profile
         let mut exes = std::collections::HashSet::new();
         self.profiles.retain(|p| exes.insert(p.exe.clone()));
         self
@@ -451,20 +451,20 @@ impl Settings {
         let text = match fs::read_to_string(path) {
             Ok(t) => t,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return (Self::default(), None),
-            // el archivo existe: es un usuario que ya usaba Cloakpad, no hace falta el asistente
+            // the file exists: this is a user who already used Cloakpad, so the wizard is not needed
             Err(e) => return (Self { onboarded: true, ..Self::default() }, Some(format!("No se pudieron leer los ajustes: {e}"))),
         };
-        // Editores de Windows (Bloc de notas, PowerShell 5) pueden añadir una marca BOM al inicio.
+        // Windows editors (Notepad, PowerShell 5) may add a BOM mark at the start.
         let text = text.trim_start_matches('\u{feff}');
         match serde_json::from_str::<Settings>(text) {
             Ok(mut s) => {
-                // Archivo anterior a este campo → usuario existente: no se le enseña el asistente.
+                // File predates this field → existing user: do not show the wizard.
                 let has_field = serde_json::from_str::<serde_json::Value>(text).is_ok_and(|v| v.get("onboarded").is_some());
                 if !has_field { s.onboarded = true; }
                 (s.sanitized(), None)
             }
             Err(e) => {
-                // Se aparta el archivo malo para no perderlo ni volver a fallar con él.
+                // Set the bad file aside so it is neither lost nor fails again.
                 let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
                 let bad = path.with_extension(format!("bad-{ts}.json"));
                 let _ = fs::rename(path, &bad);
@@ -482,7 +482,7 @@ impl Settings {
             use std::io::Write;
             let mut f = fs::File::create(&tmp)?;
             f.write_all(serde_json::to_string_pretty(self).map_err(io::Error::other)?.as_bytes())?;
-            f.sync_all()?; // sin esto un corte de luz podría dejar un archivo vacío tras el rename
+            f.sync_all()?; // without this a power cut could leave an empty file after the rename
         }
         fs::rename(&tmp, path)
     }
@@ -493,8 +493,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn giro_ajustes_por_defecto_y_saneado() {
-        // un JSON antiguo sin «gyro» carga con el giro desactivado
+    fn gyro_defaults_and_sanitizing() {
+        // an old JSON without "gyro" loads with the gyro disabled
         let t: Tuning = serde_json::from_str("{}").unwrap();
         assert_eq!(t.gyro, GyroTuning::default());
         assert_eq!(t.gyro.mode, GyroMode::Off);
@@ -503,7 +503,7 @@ mod tests {
         assert_eq!((c.sensitivity, c.deadzone, c.smoothing, c.limit, c.button), (GYRO_SENS_DEFAULT, GYRO_DZ_MAX, 100, GYRO_LIMIT_MIN, None));
         let far = GyroTuning { sensitivity: 1e9, button: Some("LB".into()), ..Default::default() }.sanitized();
         assert_eq!((far.sensitivity, far.button.as_deref()), (GYRO_SENS_MAX, Some("LB")));
-        // ida y vuelta por JSON
+        // JSON round trip
         let g = GyroTuning { mode: GyroMode::Mouse, axes: GyroAxes::Tilt, gate: GyroGate::Disable, ..Default::default() };
         let back: GyroTuning = serde_json::from_str(&serde_json::to_string(&g).unwrap()).unwrap();
         assert_eq!(back, g);
@@ -517,7 +517,7 @@ mod tests {
     }
 
     #[test]
-    fn ids_repetidos_se_regeneran_sin_perder_perfiles() {
+    fn duplicate_ids_are_regenerated_without_losing_profiles() {
         let p = |id: &str, exe: &str| Profile { id: id.into(), exe: exe.into(), ..Default::default() };
         let s = Settings { profiles: vec![p("", "a.exe"), p("p1", "b.exe"), p("p1", "c.exe")], ..Default::default() }.sanitized();
         assert_eq!(s.profiles.len(), 3);
@@ -526,7 +526,7 @@ mod tests {
     }
 
     #[test]
-    fn exe_normalizado() {
+    fn exe_normalized() {
         assert_eq!(normalize_exe("EldenRing.exe").as_deref(), Some("eldenring.exe"));
         assert_eq!(normalize_exe("  eldenring ").as_deref(), Some("eldenring.exe"));
         assert_eq!(normalize_exe("\"C:/Juegos/Mi Juego/Game.EXE\"").as_deref(), Some("game.exe"));
@@ -538,7 +538,7 @@ mod tests {
     }
 
     #[test]
-    fn ida_y_vuelta() {
+    fn round_trip() {
         let d = tmpdir("rt");
         let p = d.join("s.json");
         let mut s = Settings::default();
@@ -550,31 +550,31 @@ mod tests {
         let (l, warn) = Settings::load_from(&p);
         assert!(warn.is_none());
         assert_eq!(l, s);
-        assert!(!d.join("s.json.tmp").exists(), "no debe quedar el temporal");
+        assert!(!d.join("s.json.tmp").exists(), "the temp file must not remain");
     }
 
     #[test]
-    fn archivo_inexistente_da_valores_por_defecto_sin_aviso() {
+    fn missing_file_gives_defaults_without_warning() {
         let d = tmpdir("nf");
-        let (s, warn) = Settings::load_from(&d.join("no-existe.json"));
+        let (s, warn) = Settings::load_from(&d.join("missing.json"));
         assert_eq!(s, Settings::default());
         assert!(warn.is_none());
     }
 
     #[test]
-    fn asistente_solo_para_instalaciones_nuevas() {
+    fn wizard_only_for_fresh_installs() {
         let d = tmpdir("onb");
-        // sin archivo: instalación nueva → asistente
-        assert!(!Settings::load_from(&d.join("nada.json")).0.onboarded);
-        // archivo previo sin el campo: usuario existente → sin asistente
+        // no file: fresh install → wizard
+        assert!(!Settings::load_from(&d.join("none.json")).0.onboarded);
+        // earlier file without the field: existing user → no wizard
         let p = d.join("viejo.json");
         fs::write(&p, r#"{"output":"ds4"}"#).unwrap();
         assert!(Settings::load_from(&p).0.onboarded);
-        // el campo explícito se respeta
-        let p2 = d.join("nuevo.json");
+        // the explicit field is respected
+        let p2 = d.join("new.json");
         fs::write(&p2, r#"{"onboarded":false}"#).unwrap();
         assert!(!Settings::load_from(&p2).0.onboarded);
-        // guardado y recargado: se conserva
+        // saved and reloaded: preserved
         let mut s = Settings::default();
         s.onboarded = true;
         s.save_to(&p2).unwrap();
@@ -582,10 +582,10 @@ mod tests {
     }
 
     #[test]
-    fn archivo_corrupto_se_aparta() {
+    fn corrupt_file_is_set_aside() {
         let d = tmpdir("bad");
         let p = d.join("s.json");
-        fs::write(&p, "{ esto no es json").unwrap();
+        fs::write(&p, "{ this is not json").unwrap();
         let (s, warn) = Settings::load_from(&p);
         assert_eq!(s, Settings { onboarded: true, ..Settings::default() });
         assert!(warn.is_some());
@@ -594,7 +594,7 @@ mod tests {
     }
 
     #[test]
-    fn tolera_bom_utf8() {
+    fn tolerates_utf8_bom() {
         let d = tmpdir("bom");
         let p = d.join("s.json");
         let mut bytes = vec![0xEF, 0xBB, 0xBF];
@@ -606,7 +606,7 @@ mod tests {
     }
 
     #[test]
-    fn campos_desconocidos_y_faltantes_no_rompen() {
+    fn unknown_and_missing_fields_do_not_break() {
         let d = tmpdir("fwd");
         let p = d.join("s.json");
         fs::write(&p, r#"{"output":"ds4","futuro":123,"profiles":[{"exe":"Game"}]}"#).unwrap();
@@ -616,15 +616,15 @@ mod tests {
         assert_eq!(s.profiles.len(), 1);
         assert_eq!(s.profiles[0].exe, "game.exe");
         assert!(s.profiles[0].enabled);
-        assert!(s.keep_in_tray_when_active); // por defecto
+        assert!(s.keep_in_tray_when_active); // default
     }
 
     #[test]
-    fn vibracion_por_defecto_y_saneada() {
+    fn rumble_default_and_sanitized() {
         let d = Settings::default();
         assert!(d.rumble_enabled);
         assert_eq!(d.rumble_strength, 100);
-        // un archivo antiguo sin los campos recibe los valores por defecto (activada, 100 %)
+        // an old file without the fields gets the defaults (enabled, 100 %)
         let (l, _) = Settings::load_from(&{
             let p = tmpdir("rumble").join("s.json");
             fs::write(&p, r#"{"output":"ds4"}"#).unwrap();
@@ -636,7 +636,7 @@ mod tests {
     }
 
     #[test]
-    fn turbo_y_shift_saneados() {
+    fn turbo_and_shift_sanitized() {
         let mut t = Tuning::default();
         assert_eq!((t.turbo_hz, t.turbo_mode, t.shift_button.clone()), (10, TurboMode::Hold, None));
         t.turbo_hz = 0;
@@ -657,10 +657,10 @@ mod tests {
     }
 
     #[test]
-    fn tuning_antiguo_sin_turbo_ni_shift_se_lee() {
+    fn old_tuning_without_turbo_or_shift_reads() {
         let t: Tuning = serde_json::from_str(r#"{"swap_ab":true,"remap":{"S":"N"}}"#).unwrap();
         assert!(t.swap_ab && t.turbo_hz == 10 && t.shift_button.is_none() && t.turbo_buttons.is_empty());
-        // ida y vuelta con turbo y shift
+        // round trip with turbo and shift
         let mut t = t;
         t.turbo_mode = TurboMode::Toggle;
         t.shift_button = Some("BACK".into());
@@ -670,39 +670,39 @@ mod tests {
     }
 
     #[test]
-    fn saneado_corrige_valores_raros() {
+    fn sanitizing_fixes_odd_values() {
         let mut s = Settings::default();
         s.output = "marciano".into();
         s.tuning.deadzone_left = 200;
         s.profiles = vec![
             Profile { id: "1".into(), exe: "a.exe".into(), output: Some("raro".into()), ..Default::default() },
-            Profile { id: "1".into(), exe: "b.exe".into(), ..Default::default() }, // id repetido
-            Profile { id: "3".into(), exe: "A.EXE".into(), ..Default::default() }, // exe repetido
-            Profile { id: "4".into(), exe: "".into(), ..Default::default() },       // inválido
+            Profile { id: "1".into(), exe: "b.exe".into(), ..Default::default() }, // repeated id
+            Profile { id: "3".into(), exe: "A.EXE".into(), ..Default::default() }, // repeated exe
+            Profile { id: "4".into(), exe: "".into(), ..Default::default() },       // invalid
         ];
         let s = s.sanitized();
         assert_eq!(s.output, "xbox360");
         assert_eq!(s.tuning.deadzone_left, 30);
-        assert_eq!(s.profiles.len(), 2); // a y b; el exe repetido y el vacío se descartan
+        assert_eq!(s.profiles.len(), 2); // a and b; the repeated and empty exes are discarded
         assert_eq!(s.profiles[0].output, None);
         assert_eq!(s.profiles[0].name, "a");
-        assert_ne!(s.profiles[0].id, s.profiles[1].id); // el id repetido se regenera
+        assert_ne!(s.profiles[0].id, s.profiles[1].id); // the repeated id is regenerated
     }
 
     #[test]
-    fn perfil_paso_a_traves_defecto_saneado_e_ida_y_vuelta() {
+    fn passthrough_profile_default_sanitized_and_round_trip() {
         assert!(!Profile::default().passthrough);
-        // ajustes antiguos sin el campo
+        // old settings without the field
         let p: Profile = serde_json::from_str(r#"{"exe":"dolphin.exe"}"#).unwrap();
         assert!(!p.passthrough);
-        // saneado: el paso-a-través descarta salida y ajustes propios
+        // sanitizing: passthrough discards its own output and settings
         let raw = Profile { id: "1".into(), exe: "Dolphin.exe".into(), passthrough: true, output: Some("ds4".into()), tuning: Some(Tuning::default()), ..Default::default() };
         let s = Settings { profiles: vec![raw], ..Default::default() }.sanitized();
         assert!(s.profiles[0].passthrough && s.profiles[0].output.is_none() && s.profiles[0].tuning.is_none());
-        // ida y vuelta por JSON (también lo que usa exportar/importar)
+        // JSON round trip (also what export/import uses)
         let back: Vec<Profile> = serde_json::from_str(&serde_json::to_string(&s.profiles).unwrap()).unwrap();
         assert_eq!(back, s.profiles);
-        // importación de un archivo antiguo con perfiles sin el campo
+        // importing an old file with profiles lacking the field
         let (l, w) = {
             let p = tmpdir("pt").join("s.json");
             fs::write(&p, r#"{"profiles":[{"id":"a","exe":"x.exe","output":"ds4"},{"id":"b","exe":"y.exe","passthrough":true}]}"#).unwrap();
@@ -713,7 +713,7 @@ mod tests {
         assert!(l.profiles[1].passthrough);
     }
 
-    // ── giroscopio avanzado: migración, saneado y exportación ──
+    // ── advanced gyro: migration, sanitizing and export ──
 
     fn advanced_gyro() -> GyroTuning {
         GyroTuning {
@@ -724,22 +724,22 @@ mod tests {
     }
 
     #[test]
-    fn ajustes_antiguos_del_giro_migran_a_unidades_antiguas_sin_cambiar_nada() {
-        // el JSON de la versión anterior (sin ninguno de los campos nuevos)
+    fn old_gyro_settings_migrate_to_legacy_units_unchanged() {
+        // the previous version's JSON (with none of the new fields)
         let old = r#"{"gyro":{"mode":"stick","axes":"tilt","sensitivity":2.5,"deadzone":3.0,"smoothing":20,"invert_x":true,"invert_y":false,"limit":80,"button":"LB","gate":"disable"}}"#;
         let t: Tuning = serde_json::from_str(old).unwrap();
         let g = t.gyro.clone();
         assert_eq!(g.units, GyroUnits::Legacy);
         assert_eq!((g.mode, g.axes, g.sensitivity, g.deadzone, g.smoothing, g.invert_x, g.limit, g.button.as_deref(), g.gate), (GyroMode::Stick, GyroAxes::Tilt, 2.5, 3.0, 20, true, 80, Some("LB"), GyroGate::Disable));
-        // lo nuevo está apagado o neutro
+        // the new things are off or neutral
         assert!(!g.flick && g.ratchet_button.is_none() && g.accel == 0.0 && g.smooth_window_ms == 0);
         assert_eq!(t.clone().sanitized().gyro, g);
-        // y se comporta como antes: 25 °/s con sensibilidad 2,5 (100 °/s = tope con 1,0) = 62,5 % del recorrido
+        // and it behaves as before: 25 °/s with sensitivity 2.5 (100 °/s = full tilt at 1.0) = 62.5 % of travel
         let m = crate::pad::Motion { gyro: [25.0, 0.0, 0.0], accel: [0.0, 0.0, 1.0] };
         let g = GyroTuning { smoothing: 0, deadzone: 0.0, ..g };
         let o = crate::gyro::process(Some(&m), &g, true, true, 10, &mut crate::gyro::GyroState::default());
         assert!((o.stick.1 as i32 - (0.625f32 * 32767.0) as i32).abs() <= 1, "{o:?}");
-        // y el ratón: 4 px por grado con sensibilidad 1,0
+        // and the mouse: 4 px per degree with sensitivity 1.0
         let gm = GyroTuning { mode: GyroMode::Mouse, sensitivity: 1.0, ..g };
         let mut st = crate::gyro::GyroState::default();
         // (Inclinar + invertir horizontal: h = -gy)
@@ -749,22 +749,22 @@ mod tests {
     }
 
     #[test]
-    fn perfil_antiguo_con_giro_activado_conserva_su_sensacion_y_los_nuevos_usan_unidades_reales() {
-        // un perfil guardado antes con el giro activado
+    fn old_profile_with_gyro_on_keeps_its_feel_and_new_ones_use_real_units() {
+        // a profile saved earlier with the gyro enabled
         let s: Settings = serde_json::from_str(r#"{"profiles":[{"id":"a","name":"A","exe":"a.exe","enabled":true,"tuning":{"gyro":{"mode":"mouse","sensitivity":3.0}}}]}"#).unwrap();
         let g = s.sanitized().profiles[0].tuning.clone().unwrap().gyro;
         assert_eq!((g.mode, g.units, g.sensitivity), (GyroMode::Mouse, GyroUnits::Legacy, 3.0));
-        // un perfil nuevo (por código) parte de unidades reales con valores sensatos
+        // a new profile (from code) starts from real units with sensible values
         let d = GyroTuning::default();
         assert_eq!((d.units, d.turn_deg, d.mode, d.flick, d.accel), (GyroUnits::Turn, 180.0, GyroMode::Off, false, 0.0));
         assert_eq!(d.clone().sanitized(), d);
-        // ajustes sin ninguna clave de giro: giro apagado
+        // settings without any gyro key: gyro off
         let t: Tuning = serde_json::from_str("{}").unwrap();
         assert_eq!(t.gyro.mode, GyroMode::Off);
     }
 
     #[test]
-    fn giro_avanzado_se_sanea_y_ida_y_vuelta_json() {
+    fn advanced_gyro_is_sanitized_and_json_round_trips() {
         let g = advanced_gyro();
         assert_eq!(g.clone().sanitized(), g);
         let back: GyroTuning = serde_json::from_str(&serde_json::to_string(&g).unwrap()).unwrap();
@@ -776,13 +776,13 @@ mod tests {
         assert_eq!((bad.turn_deg, bad.real_world, bad.stick_turn_dps, bad.mouse_px_360), (GYRO_TURN_DEG_DEFAULT, GYRO_REAL_MAX, GYRO_STICK_DPS_MIN, GYRO_PX360_DEFAULT));
         assert_eq!((bad.ratchet_button, bad.smooth_window_ms, bad.smooth_threshold, bad.accel, bad.accel_speed), (None, GYRO_WINDOW_MAX, GYRO_SMOOTH_THR_MAX, 0.0, GYRO_ACCEL_SPEED_MIN));
         assert_eq!((bad.flick_threshold, bad.flick_time_ms, bad.flick_smooth_ms), (GYRO_FLICK_THR_MIN, GYRO_FLICK_TIME_MAX, GYRO_FLICK_SMOOTH_MAX));
-        // valores raros de enumerados caen en error de JSON (no se aceptan en silencio)
+        // odd enum values fall into a JSON error (they are not accepted silently)
         assert!(serde_json::from_str::<GyroTuning>(r#"{"units":"furlongs"}"#).is_err());
     }
 
     #[test]
-    fn giro_avanzado_por_perfil_y_exportable() {
-        // cada perfil con sus propios ajustes (el global no se toca) y todo sobrevive a exportar/importar el JSON
+    fn advanced_gyro_per_profile_and_exportable() {
+        // each profile with its own settings (the global one is untouched) and everything survives exporting/importing the JSON
         let global = Tuning { gyro: GyroTuning { mode: GyroMode::Stick, ..Default::default() }, ..Default::default() };
         let prof = Profile { id: "p".into(), name: "P".into(), exe: "p.exe".into(), tuning: Some(Tuning { gyro: advanced_gyro(), ..Default::default() }), ..Default::default() };
         let s = Settings { tuning: global.clone(), profiles: vec![prof.clone()], ..Default::default() };
@@ -792,7 +792,7 @@ mod tests {
         assert_eq!(back.tuning, global);
         assert_eq!(back.profiles[0].tuning.as_ref().unwrap().gyro, advanced_gyro());
         for k in ["flick", "ratchet_button", "turn_deg", "units", "smooth_window_ms", "accel_speed"] { assert!(text.contains(k), "{k}"); }
-        // y la entrada de biblioteca que genera «Compartir» lleva los mismos ajustes
+        // and the library entry generated by "Share" carries the same settings
         let e = crate::library::entry_from_profile(&prof).unwrap();
         let j = serde_json::to_string(&e).unwrap();
         let e2: crate::library::Entry = serde_json::from_str(&j).unwrap();

@@ -1,5 +1,5 @@
-//! Backend Windows: HidHide (ocultar), ViGEmBus (mando virtual), Toolhelp/EnumWindows (procesos),
-//! registro (autoarranque), mutex nombrado (instancia única), rundll32/joy.cpl (lanzar).
+//! Windows backend: HidHide (hiding), ViGEmBus (virtual controller), Toolhelp/EnumWindows (processes),
+//! registry (autostart), named mutex (single instance), rundll32/joy.cpl (launching).
 mod autostart;
 pub mod cloak;
 pub mod hidhide;
@@ -21,17 +21,17 @@ pub use probe::{backend_checks, status_report, visibility_checks};
 pub use procs::{running_exes, visible_apps};
 pub use virtual_pad::{virtual_check, VirtualPad};
 
-/// Nombre del mecanismo que oculta el mando (para los mensajes).
+/// Name of the mechanism that hides the controller (for messages).
 pub const HIDER_NAME: &str = "HidHide";
-/// Nombre del mecanismo que crea el mando virtual (para los mensajes).
+/// Name of the mechanism that creates the virtual controller (for messages).
 pub const VIRTUAL_NAME: &str = "ViGEmBus";
 
-/// ¿Se puede usar HidHide ahora? (Abrir su dispositivo.)
+/// Can HidHide be used now? (Open its device.)
 pub fn hider_ready() -> bool { hidhide::HidHide::open().is_ok() }
-/// ¿Responde ViGEmBus?
+/// Does ViGEmBus respond?
 pub fn virtual_ready() -> bool { virtual_check().is_ok() }
 
-/// Carpeta de ajustes: `%APPDATA%\cloakpad`.
+/// Settings folder: `%APPDATA%\cloakpad`.
 pub fn config_dir() -> std::path::PathBuf {
     crate::platform::paths::config_dir_appdata(std::env::var("APPDATA").ok().as_deref())
 }

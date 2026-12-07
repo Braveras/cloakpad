@@ -1,54 +1,54 @@
-//! Mapeo del `PadState` canónico a los eventos evdev de un mando virtual uinput.
-//! Código puro (sin `/dev/uinput`): se prueba en cualquier sistema. El dispositivo real lo crea
-//! `virtual_pad.rs` a partir de [`spec`].
+//! Mapping of the canonical `PadState` to the evdev events of a uinput virtual controller.
+//! Pure code (no `/dev/uinput`): tested on any system. The real device is created
+//! by `virtual_pad.rs` from [`spec`].
 //!
-//! Los dos mandos imitan EXACTAMENTE lo que expone el driver real del kernel, porque juegos,
-//! SDL, Steam y Wine/Proton eligen su mapeo por VID/PID + capacidades:
+//! Both controllers imitate EXACTLY what the real kernel driver exposes, because games,
+//! SDL, Steam and Wine/Proton choose their mapping by VID/PID + capabilities:
 //!
-//! ## Xbox 360 (`xpad`, 045e:028e, «Microsoft X-Box 360 pad», bus USB)
+//! ## Xbox 360 (`xpad`, 045e:028e, "Microsoft X-Box 360 pad", bus USB)
 //!
-//! | PadState (posición física) | evdev                         | Notas                                   |
+//! | PadState (physical position) | evdev                         | Notes                                   |
 //! |----------------------------|-------------------------------|-----------------------------------------|
 //! | `SOUTH` (A)                | `BTN_SOUTH` = `BTN_A` 0x130   |                                         |
 //! | `EAST` (B)                 | `BTN_EAST` = `BTN_B` 0x131    |                                         |
-//! | `WEST` (X)                 | 0x133, llamado `BTN_X`/`BTN_NORTH` | xpad usa `BTN_X`; el código 0x133 es el que el kernel llama `BTN_NORTH` |
-//! | `NORTH` (Y)                | 0x134, llamado `BTN_Y`/`BTN_WEST`  | ídem: xpad usa `BTN_Y` = 0x134 = `BTN_WEST` |
+//! | `WEST` (X)                 | 0x133, called `BTN_X`/`BTN_NORTH` | xpad uses `BTN_X`; code 0x133 is what the kernel calls `BTN_NORTH` |
+//! | `NORTH` (Y)                | 0x134, called `BTN_Y`/`BTN_WEST`  | same: xpad uses `BTN_Y` = 0x134 = `BTN_WEST` |
 //! | `LB` / `RB`                | `BTN_TL` / `BTN_TR`           |                                         |
 //! | `BACK` / `START` / `GUIDE` | `BTN_SELECT` / `BTN_START` / `BTN_MODE` |                               |
 //! | `LSTICK` / `RSTICK`        | `BTN_THUMBL` / `BTN_THUMBR`   |                                         |
-//! | `UP/DOWN/LEFT/RIGHT`       | `ABS_HAT0Y` (-1 arriba) / `ABS_HAT0X` (-1 izq.) | sin botones de cruceta |
-//! | `left` (x, y)              | `ABS_X`, `ABS_Y`              | -32768..32767; Y invertida (abajo = positivo) |
-//! | `right` (x, y)             | `ABS_RX`, `ABS_RY`            | ídem                                    |
-//! | `lt` / `rt` (+ botón LT/RT)| `ABS_Z` / `ABS_RZ`            | 0..255; el botón digital = 255 si no hay analógico |
-//! | `MISC`, `TOUCH`            | (se descartan)                | el 360 no tiene esos botones            |
+//! | `UP/DOWN/LEFT/RIGHT`       | `ABS_HAT0Y` (-1 up) / `ABS_HAT0X` (-1 left) | no d-pad buttons |
+//! | `left` (x, y)              | `ABS_X`, `ABS_Y`              | -32768..32767; Y inverted (down = positive) |
+//! | `right` (x, y)             | `ABS_RX`, `ABS_RY`            | same                                    |
+//! | `lt` / `rt` (+ LT/RT button)| `ABS_Z` / `ABS_RZ`            | 0..255; the digital button = 255 if there is no analog |
+//! | `MISC`, `TOUCH`            | (dropped)                     | the 360 has no such buttons             |
 //!
 //! ## DualShock 4 (`hid-sony`, 054c:09cc, bus USB)
 //!
-//! | PadState                   | evdev                         | Notas                                   |
+//! | PadState                   | evdev                         | Notes                                   |
 //! |----------------------------|-------------------------------|-----------------------------------------|
 //! | `SOUTH` (✕) / `EAST` (○)   | `BTN_SOUTH` / `BTN_EAST`      |                                         |
-//! | `WEST` (□) / `NORTH` (△)   | `BTN_WEST` 0x134 / `BTN_NORTH` 0x133 | aquí el nombre coincide con la posición |
+//! | `WEST` (□) / `NORTH` (△)   | `BTN_WEST` 0x134 / `BTN_NORTH` 0x133 | here the name matches the position |
 //! | `LB` / `RB`                | `BTN_TL` / `BTN_TR`           | L1 / R1                                 |
-//! | `lt`/`rt` > 0              | `BTN_TL2` / `BTN_TR2`         | L2 / R2 digital, como el mando real     |
+//! | `lt`/`rt` > 0              | `BTN_TL2` / `BTN_TR2`         | digital L2 / R2, like the real controller |
 //! | `BACK` / `START` / `GUIDE` | `BTN_SELECT` / `BTN_START` / `BTN_MODE` | Share / Options / PS          |
 //! | `LSTICK` / `RSTICK`        | `BTN_THUMBL` / `BTN_THUMBR`   | L3 / R3                                 |
-//! | `TOUCH` / `MISC`           | `BTN_TOUCH`                   | clic del panel táctil                   |
+//! | `TOUCH` / `MISC`           | `BTN_TOUCH`                   | touchpad click                          |
 //! | cruceta                    | `ABS_HAT0X` / `ABS_HAT0Y`     |                                         |
-//! | `left` (x, y)              | `ABS_X`, `ABS_Y`              | 0..255, centro 128; Y invertida         |
-//! | `right` (x, y)             | `ABS_Z`, `ABS_RZ`             | 0..255 (así los expone hid-sony)        |
-//! | `lt` / `rt`                | `ABS_RX` / `ABS_RY`           | 0..255 (L2 / R2 analógicos)             |
+//! | `left` (x, y)              | `ABS_X`, `ABS_Y`              | 0..255, center 128; Y inverted         |
+//! | `right` (x, y)             | `ABS_Z`, `ABS_RZ`             | 0..255 (as hid-sony exposes them)      |
+//! | `lt` / `rt`                | `ABS_RX` / `ABS_RY`           | 0..255 (analog L2 / R2)                |
 //!
-//! NOTA: la tabla del DualShock 4 está escrita a partir del driver `hid-sony` y NO se ha contrastado
-//! con un dispositivo real (ver docs/PLATFORMS.md).
+//! NOTE: the DualShock 4 table is written from the `hid-sony` driver and has NOT been checked
+//! against a real device (see docs/PLATFORMS.md).
 use super::abi::*;
 use crate::output::OutputKind;
 use crate::pad::{btn, PadState};
 
-/// Descripción de un eje evdev.
+/// Description of an evdev axis.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AbsSpec { pub code: u16, pub min: i32, pub max: i32, pub fuzz: i32, pub flat: i32 }
 
-/// Identidad y capacidades del dispositivo uinput.
+/// Identity and capabilities of the uinput device.
 #[derive(Clone, Copy, Debug)]
 pub struct PadSpec {
     pub name: &'static str,
@@ -104,33 +104,33 @@ pub fn spec(kind: OutputKind) -> &'static PadSpec {
     match kind { OutputKind::Xbox360 => &XBOX360, OutputKind::DualShock4 => &DUALSHOCK4 }
 }
 
-/// Estado completo del mando virtual: valor de cada tecla y de cada eje, en el orden de [`PadSpec`].
+/// Full state of the virtual controller: value of every key and axis, in the order of [`PadSpec`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Frame {
     pub keys: Vec<(u16, i32)>,
     pub abs: Vec<(u16, i32)>,
 }
 
-/// Valor del gatillo: analógico si lo hay; si solo hay botón digital, a tope.
+/// Trigger value: analog if present; if only the digital button, fully pressed.
 fn trigger(analog: u8, digital: bool) -> u8 {
     if analog == 0 && digital { 255 } else { analog }
 }
 
-/// Eje de -1 a 1 (los opuestos se anulan).
+/// Axis from -1 to 1 (opposites cancel out).
 fn hat(neg: bool, pos: bool) -> i32 { pos as i32 - neg as i32 }
 
-/// i16 → 0..255 (centro 128). Misma fórmula que `output::to_ds4`; `invert` para la Y de PlayStation.
+/// i16 → 0..255 (center 128). Same formula as `output::to_ds4`; `invert` for the PlayStation Y.
 fn to_u8(v: i16, invert: bool) -> i32 {
     let u = ((v as i32 + 32768) / 257).clamp(0, 255);
     if invert { 255 - u } else { u }
 }
 
-/// Eje con signo de evdev: Y positiva = abajo, al revés que `PadState`.
+/// Signed evdev axis: positive Y = down, the opposite of `PadState`.
 fn flip(v: i16) -> i32 { v.saturating_neg() as i32 }
 
 fn pressed(p: &PadState, mask: u32) -> i32 { (p.buttons & mask != 0) as i32 }
 
-/// `PadState` → estado del mando virtual del tipo pedido.
+/// `PadState` → virtual controller state of the requested type.
 pub fn frame(kind: OutputKind, p: &PadState) -> Frame {
     let lt = trigger(p.lt, p.buttons & btn::LT != 0);
     let rt = trigger(p.rt, p.buttons & btn::RT != 0);
@@ -142,7 +142,7 @@ pub fn frame(kind: OutputKind, p: &PadState) -> Frame {
                 (BTN_SOUTH, pressed(p, btn::SOUTH)),
                 (BTN_EAST, pressed(p, btn::EAST)),
                 (BTN_NORTH, pressed(p, btn::WEST)), // Xbox X (izquierda) = BTN_X = 0x133
-                (BTN_WEST, pressed(p, btn::NORTH)), // Xbox Y (arriba)    = BTN_Y = 0x134
+                (BTN_WEST, pressed(p, btn::NORTH)), // Xbox Y (up)        = BTN_Y = 0x134
                 (BTN_TL, pressed(p, btn::LB)),
                 (BTN_TR, pressed(p, btn::RB)),
                 (BTN_SELECT, pressed(p, btn::BACK)),
@@ -193,11 +193,11 @@ pub fn frame(kind: OutputKind, p: &PadState) -> Frame {
     }
 }
 
-/// Un evento evdev `(tipo, código, valor)`.
+/// An evdev event `(type, code, value)`.
 pub type Ev = (u16, u16, i32);
 
-/// Eventos necesarios para pasar de `prev` a `next` (todo si `prev` es `None`), terminados en `SYN_REPORT`.
-/// Devuelve vacío si no hay cambios (no se emite ni el `SYN_REPORT`).
+/// Events needed to go from `prev` to `next` (everything if `prev` is `None`), ending in `SYN_REPORT`.
+/// Returns empty if nothing changed (not even the `SYN_REPORT` is emitted).
 pub fn diff(prev: Option<&Frame>, next: &Frame) -> Vec<Ev> {
     let mut out = Vec::new();
     for (i, &(code, v)) in next.keys.iter().enumerate() {
@@ -274,7 +274,7 @@ mod tests {
     fn xbox_botones_de_cara_por_posicion() {
         let f = frame(OutputKind::Xbox360, &pad(btn::SOUTH));
         assert_eq!((key(&f, 0x130), key(&f, 0x131), key(&f, 0x133), key(&f, 0x134)), (1, 0, 0, 0)); // A
-        // X de Xbox (oeste) es el código 0x133 (BTN_X) y Y (norte) el 0x134 (BTN_Y)
+        // Xbox X (west) is code 0x133 (BTN_X) and Y (north) is 0x134 (BTN_Y)
         assert_eq!(key(&frame(OutputKind::Xbox360, &pad(btn::WEST)), 0x133), 1);
         assert_eq!(key(&frame(OutputKind::Xbox360, &pad(btn::NORTH)), 0x134), 1);
     }
@@ -289,7 +289,7 @@ mod tests {
     fn xbox_y_invertida_y_extremos_sin_desbordar() {
         let f = frame(OutputKind::Xbox360, &PadState { left: (1000, 32767), right: (-5, -32768), ..Default::default() });
         assert_eq!(axis(&f, ABS_X), 1000);
-        assert_eq!(axis(&f, ABS_Y), -32767); // arriba = negativo en evdev
+        assert_eq!(axis(&f, ABS_Y), -32767); // up = negative in evdev
         assert_eq!(axis(&f, ABS_RX), -5);
         assert_eq!(axis(&f, ABS_RY), 32767); // -(-32768) saturado
     }
@@ -309,13 +309,13 @@ mod tests {
         assert_eq!(h(btn::UP), (0, -1));
         assert_eq!(h(btn::DOWN | btn::RIGHT), (1, 1));
         assert_eq!(h(btn::LEFT | btn::UP), (-1, -1));
-        assert_eq!(h(btn::LEFT | btn::RIGHT), (0, 0)); // opuestos se anulan
+        assert_eq!(h(btn::LEFT | btn::RIGHT), (0, 0)); // opposites cancel out
     }
 
     #[test]
     fn ds4_reposo_centro_128_y_sin_botones() {
         let f = frame(OutputKind::DualShock4, &PadState::default());
-        assert_eq!((axis(&f, ABS_X), axis(&f, ABS_Y), axis(&f, ABS_Z), axis(&f, ABS_RZ)), (127, 128, 127, 128)); // ±1 por redondeo
+        assert_eq!((axis(&f, ABS_X), axis(&f, ABS_Y), axis(&f, ABS_Z), axis(&f, ABS_RZ)), (127, 128, 127, 128)); // ±1 from rounding
         assert!(f.keys.iter().all(|k| k.1 == 0));
     }
 
@@ -324,8 +324,8 @@ mod tests {
         assert_eq!(key(&frame(OutputKind::DualShock4, &pad(btn::WEST)), BTN_WEST), 1); // □
         assert_eq!(key(&frame(OutputKind::DualShock4, &pad(btn::NORTH)), BTN_NORTH), 1); // △
         let f = frame(OutputKind::DualShock4, &PadState { left: (0, 32767), lt: 255, buttons: btn::GUIDE | btn::MISC, ..Default::default() });
-        assert_eq!(axis(&f, ABS_Y), 0); // arriba = 0 en PlayStation
-        assert_eq!(axis(&f, ABS_RX), 255); // L2 analógico
+        assert_eq!(axis(&f, ABS_Y), 0); // up = 0 on PlayStation
+        assert_eq!(axis(&f, ABS_RX), 255); // analog L2
         assert_eq!((key(&f, BTN_TL2), key(&f, BTN_TR2), key(&f, BTN_MODE), key(&f, BTN_TOUCH)), (1, 0, 1, 1));
     }
 
@@ -333,7 +333,7 @@ mod tests {
     fn ds4_derecho_y_gatillos_en_los_ejes_de_hid_sony() {
         let f = frame(OutputKind::DualShock4, &PadState { right: (32767, -32768), rt: 40, ..Default::default() });
         assert_eq!(axis(&f, ABS_Z), 255); // stick derecho X
-        assert_eq!(axis(&f, ABS_RZ), 255); // stick derecho Y: abajo (-32768) → 255
+        assert_eq!(axis(&f, ABS_RZ), 255); // right stick Y: down (-32768) → 255
         assert_eq!(axis(&f, ABS_RY), 40); // R2
     }
 

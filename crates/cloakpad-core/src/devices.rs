@@ -1,4 +1,4 @@
-//! Descubrimiento y apertura de mandos físicos.
+//! Discovery and opening of physical controllers.
 use crate::dualshock::HidPad;
 use crate::generic::GenericPad;
 use crate::platform::{device_key, instance_id_from_hid_path, is_virtual};
@@ -10,24 +10,24 @@ use std::ffi::CString;
 
 #[derive(Clone, Debug)]
 pub struct DeviceInfo {
-    /// Identificador estable del mando: Instance ID de PnP en Windows (sirve también para HidHide);
-    /// `<padre sysfs>/<dispositivo HID>` en Linux (de ahí se sacan sus nodos evdev).
+    /// Stable controller identifier: PnP Instance ID on Windows (also used for HidHide);
+    /// `<sysfs parent>/<HID device>` on Linux (its evdev nodes are derived from it).
     pub id: String,
     pub model: PadModel,
-    /// Nombre legible (el del modelo, o el del producto para los genéricos).
+    /// Human-readable name (the model's, or the product's for generic ones).
     pub name: String,
     pub vid: u16,
     pub pid: u16,
     pub path: CString,
-    /// Conexión del mando (USB / Bluetooth / desconocida).
+    /// Controller connection (USB / Bluetooth / unknown).
     pub bus: Bus,
-    /// Instance ID de TODAS las colecciones HID del mismo mando (incluye `id`; los mandos Bluetooth suelen exponer varias):
-    /// son las que hay que ocultar juntas.
+    /// Instance ID of ALL HID collections of the same controller (includes `id`; Bluetooth controllers often expose several):
+    /// these are the ones that must be hidden together.
     pub all_ids: Vec<String>,
 }
 
-/// Tipo de conexión de un dispositivo HID. La ruta / Instance ID manda cuando es concluyente (`BTHENUM`, el UUID del
-/// perfil HID, `HID\VID_`); si no, el `bus_type()` de hidapi.
+/// Connection type of an HID device. The path / Instance ID wins when conclusive (`BTHENUM`, the HID profile
+/// UUID, `HID\VID_`); otherwise hidapi's `bus_type()`.
 pub fn bus_of(d: &hidapi::DeviceInfo, id: &str) -> Bus {
     let deduced = Bus::deduce(id);
     let deduced = if deduced == Bus::Unknown { Bus::deduce(&d.path().to_string_lossy()) } else { deduced };
@@ -47,10 +47,10 @@ pub fn model_for(vid: u16, pid: u16) -> Option<PadModel> {
     }
 }
 
-/// Mandos que Cloakpad reconoce pero NO soporta aún (protocolo propietario que no se ha podido
-/// contrastar con documentación pública). No se listan como seleccionables ni caen en el lector genérico.
-/// Joy-Con (057E:2006/2007), adaptador GameCube (057E:0337), Switch 2 (057E:2066/2067/2069/2073),
-/// DualShock 3 (054C:0268, exige un informe de activación) y toda la familia Steam (28DE).
+/// Controllers that Cloakpad recognizes but does NOT support yet (proprietary protocol that could not be
+/// checked against public documentation). They are not listed as selectable nor fall into the generic reader.
+/// Joy-Con (057E:2006/2007), GameCube adapter (057E:0337), Switch 2 (057E:2066/2067/2069/2073),
+/// DualShock 3 (054C:0268, requires an activation report) and the whole Steam family (28DE).
 pub const NOT_YET: &[(u16, u16)] = &[
     (0x057E, 0x2006), (0x057E, 0x2007), (0x057E, 0x0337),
     (0x057E, 0x2066), (0x057E, 0x2067), (0x057E, 0x2069), (0x057E, 0x2073),
@@ -61,8 +61,8 @@ pub fn not_yet(vid: u16, pid: u16) -> bool {
     vid == 0x28DE || NOT_YET.contains(&(vid, pid))
 }
 
-/// Lista los mandos físicos (reconocidos y genéricos; sin los virtuales), una entrada por mando.
-/// Los genéricos son experimentales. Si un mando expone varias colecciones HID se queda la de Game Pad.
+/// Lists the physical controllers (recognized and generic; without the virtual ones), one entry per controller.
+/// Generic ones are experimental. If a controller exposes several HID collections, the Game Pad one is kept.
 pub fn list(api: &HidApi) -> Vec<DeviceInfo> {
     let mut out: Vec<(DeviceInfo, u16)> = Vec::new();
     for d in api.device_list() {
@@ -80,13 +80,13 @@ pub fn list(api: &HidApi) -> Vec<DeviceInfo> {
         let info = DeviceInfo { all_ids: vec![id.clone()], id, model, name, vid, pid, path: d.path().to_owned(), bus };
         match out.iter_mut().find(|(x, _)| device_key(&x.id) == device_key(&info.id)) {
             None => out.push((info, d.usage())),
-            // Prefiere la colección Game Pad (0x05) a la Joystick (0x04).
+            // Prefer the Game Pad collection (0x05) over the Joystick (0x04).
             Some(slot) if slot.1 == 0x04 && d.usage() == 0x05 => *slot = (info, 0x05),
             Some(_) => {}
         }
     }
     let mut out: Vec<DeviceInfo> = out.into_iter().map(|(i, _)| i).collect();
-    // Todas las colecciones HID del mismo mando (cualquier usage), para ocultarlas juntas.
+    // All HID collections of the same controller (any usage), to hide them together.
     for info in &mut out {
         for d in api.device_list() {
             if let Some(other) = instance_id_from_hid_path(&d.path().to_string_lossy()) {
@@ -99,8 +99,8 @@ pub fn list(api: &HidApi) -> Vec<DeviceInfo> {
     out
 }
 
-/// Entrada abierta solo para leer informes en crudo (diagnóstico). Aplica el protocolo de activación de cada modelo/bus
-/// (y nada más): handshake del Switch Pro, feature report de los mandos PlayStation por Bluetooth.
+/// Input opened only to read raw reports (diagnostics). Applies each model's/bus's activation protocol
+/// (and nothing else): Switch Pro handshake, feature report of PlayStation controllers over Bluetooth.
 pub enum RawInput {
     Switch(crate::switch::ProController),
     Hid(HidPad),
@@ -125,7 +125,7 @@ impl RawInput {
     }
 }
 
-/// Mando de entrada abierto, de cualquier modelo.
+/// Opened input controller, of any model.
 pub enum Input {
     Switch(SwitchPad),
     Hid(HidPad),
@@ -141,39 +141,39 @@ impl Input {
         }
     }
 
-    /// Vuelve a medir el centro de los sticks (solo el Switch Pro lo necesita).
-    /// `None` si este mando no necesita calibración.
+    /// Measures the stick centers again (only the Switch Pro needs it).
+    /// `None` if this controller needs no calibration.
     pub fn recalibrate(&mut self) -> Option<crate::switch::CalibReport> {
         match self { Input::Switch(p) => Some(p.recalibrate()), _ => None }
     }
 
-    /// Cambia entre centro medido y centro teórico.
+    /// Switches between measured center and theoretical center.
     pub fn set_auto_center(&mut self, on: bool) {
         if let Input::Switch(p) = self { if on { p.recalibrate(); } else { p.use_theoretical_center(); } }
     }
 
-    /// Batería del mando físico, si ya se ha leído y el modelo la informa.
+    /// Battery of the physical controller, if already read and the model reports it.
     pub fn battery(&self) -> Option<crate::pad::Battery> {
         match self { Input::Switch(p) => p.battery(), Input::Hid(p) => p.battery(), Input::Generic(_) => None }
     }
 
-    /// Movimiento del último informe leído (una sola vez por informe); `None` si el modelo no tiene IMU
-    /// (`PadModel::has_motion`) o no ha llegado uno nuevo.
+    /// Motion from the last report read (once per report); `None` if the model has no IMU
+    /// (`PadModel::has_motion`) or no new one has arrived.
     pub fn take_motion(&self) -> Option<crate::pad::Motion> {
         match self { Input::Switch(p) => p.take_motion(), _ => None }
     }
 
-    /// Mide el sesgo del giroscopio con el mando quieto. `None` si el mando no tiene giroscopio.
+    /// Measures the gyroscope bias with the controller at rest. `None` if the controller has no gyroscope.
     pub fn calibrate_gyro(&mut self) -> Option<crate::switch::GyroCalOutcome> {
         match self { Input::Switch(p) => Some(p.calibrate_gyro()), _ => None }
     }
 
-    /// Envía un informe de salida (vibración). Los mandos genéricos no admiten escritura.
+    /// Sends an output report (rumble). Generic controllers do not support writing.
     pub fn send_report(&self, data: &[u8]) -> HidResult<()> {
         match self {
             Input::Switch(p) => p.write_report(data),
             Input::Hid(p) => p.write_report(data),
-            Input::Generic(_) => Err(hidapi::HidError::HidApiError { message: "este mando no admite informes de salida".into() }),
+            Input::Generic(_) => Err(hidapi::HidError::HidApiError { message: "this controller does not support output reports".into() }),
         }
     }
 
@@ -187,19 +187,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn no_soportados() {
+    fn unsupported() {
         assert!(not_yet(0x057E, 0x2006)); // Joy-Con L
-        assert!(not_yet(0x057E, 0x0337)); // adaptador GameCube
+        assert!(not_yet(0x057E, 0x0337)); // GameCube adapter
         assert!(not_yet(0x28DE, 0x1205)); // Steam Deck / Steam Controller
-        assert!(!not_yet(0x057E, 0x2009)); // Switch Pro sí
+        assert!(!not_yet(0x057E, 0x2009)); // Switch Pro yes
         assert_eq!(model_for(0x054C, 0x0DF2), Some(PadModel::DualSense)); // DualSense Edge
-        assert_eq!(model_for(0x18D1, 0x9400), None); // Stadia → genérico
+        assert_eq!(model_for(0x18D1, 0x9400), None); // Stadia → generic
     }
 
     #[test]
-    fn bus_por_ruta_o_instance_id() {
+    fn bus_from_path_or_instance_id() {
         let bs = '\\';
-        // Windows, Switch Pro por USB y por Bluetooth (ruta de hidapi / Instance ID de PnP)
+        // Windows, Switch Pro over USB and Bluetooth (hidapi path / PnP Instance ID)
         let usb = format!("HID{bs}VID_057E&PID_2009{bs}8&35C399E5&0&0000");
         let bt = format!("HID{bs}{{00001124-0000-1000-8000-00805F9B34FB}}_VID&0002057E_PID&2009{bs}9&1A2B3C4D&0&0000");
         assert_eq!(Bus::deduce(&usb), Bus::Usb);
@@ -207,7 +207,7 @@ mod tests {
         assert_eq!(Bus::deduce(&format!("{bs}{bs}?{bs}hid#vid_057e&pid_2009#8&35c399e5&0&0000#{{4d1e55b2-f16f-11cf-88cb-001111000030}}")), Bus::Usb);
         assert_eq!(Bus::deduce(&format!("{bs}{bs}?{bs}hid#{{00001124-0000-1000-8000-00805f9b34fb}}_vid&0002057e_pid&2009#9&1a2b&0&0000#{{4d1e55b2-f16f-11cf-88cb-001111000030}}")), Bus::Bluetooth);
         assert_eq!(Bus::deduce(&format!("BTHENUM{bs}DEV_B88AEC123456{bs}7&1&0&BLUETOOTHDEVICE_B88AEC123456")), Bus::Bluetooth);
-        // Linux: Instance ID `<padre>/<bus>:<vid>:<pid>.<n>` (0003 USB, 0005 Bluetooth)
+        // Linux: Instance ID `<parent>/<bus>:<vid>:<pid>.<n>` (0003 USB, 0005 Bluetooth)
         assert_eq!(Bus::deduce("3-1.4.2:1.0/0003:057E:2009.0001"), Bus::Usb);
         assert_eq!(Bus::deduce("hci0:11/0005:057E:2009.0007"), Bus::Bluetooth);
         assert_eq!(Bus::deduce("/dev/hidraw0"), Bus::Unknown);
@@ -215,12 +215,12 @@ mod tests {
     }
 
     #[test]
-    fn un_mando_usb_y_otro_bluetooth_del_mismo_modelo_no_se_mezclan() {
+    fn a_usb_and_a_bluetooth_pad_of_the_same_model_are_not_mixed() {
         let bs = '\\';
         let usb = format!("HID{bs}VID_057E&PID_2009{bs}8&35C399E5&0&0000");
         let bt = format!("HID{bs}{{00001124-0000-1000-8000-00805F9B34FB}}_VID&0002057E_PID&2009{bs}9&1A2B3C4D&0&0000");
         let bt2 = format!("HID{bs}{{00001124-0000-1000-8000-00805F9B34FB}}_VID&0002057E_PID&2009{bs}9&1A2B3C4D&0&0001");
         assert_ne!(device_key(&usb), device_key(&bt));
-        assert_eq!(device_key(&bt), device_key(&bt2)); // las colecciones del mismo mando BT se agrupan
+        assert_eq!(device_key(&bt), device_key(&bt2)); // the collections of the same BT controller are grouped
     }
 }

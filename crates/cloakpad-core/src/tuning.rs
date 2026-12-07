@@ -1,27 +1,27 @@
-//! Ajustes que se aplican al estado canónico antes de emitir el mando virtual.
+//! Settings applied to the canonical state before emitting the virtual controller.
 //!
-//! ORDEN DE APLICACIÓN (`apply_at`; cambiarlo cambia lo que ve el usuario, así que se documenta aquí):
+//! ORDER OF APPLICATION (`apply_at`; changing it changes what the user sees, so it is documented here):
 //!
-//! 1. **Intercambios** (A↔B, X↔Y, gatillos↔hombros, sticks). Todo lo posterior habla ya de botones
-//!    «tras el intercambio», que son los que ve el usuario en la tabla de reasignación.
-//! 2. **Forma de los sticks** (inversión, zonas muertas, curva).
-//! 2b. **Giroscopio** (`gyro.rs`), justo DESPUÉS de dar forma a los sticks: en modo «stick derecho» su aportación
-//!    se SUMA (con saturación) al stick derecho ya formado. Así no pasa por la zona muerta, la curva ni la
-//!    inversión del stick físico (que están pensadas para un muelle analógico y apagarían los giros pequeños o
-//!    lo deformarían) y usa los suyos (umbral en °/s, suavizado, inversión, tope). «Derecho» es el derecho tras el
-//!    intercambio de sticks. El botón de activación del giro se lee en este punto (botón físico tras los
-//!    intercambios, antes de Shift/remapeo) y NO se consume. En modo «ratón» no se toca el stick: se devuelve
-//!    el desplazamiento en `Applied::mouse` y lo envía el motor. Con el flick stick activo, el stick derecho físico
-//!    se CONSUME (se pone a cero) y solo fija la dirección del giro; el botón de ratchet (pausa del giro) se lee
-//!    igual que el de activación y tampoco se consume.
-//! 3. **Shift / remapeo.** El estado de la capa se decide con el botón Shift tal como está en este punto
-//!    (antes de remapear: es el botón físico, no su destino). Con Shift pulsado el botón no llega al juego y
-//!    se usa `shift_remap` en vez de `remap`.
-//! 4. **Turbo**, sobre los botones de SALIDA (los que ve el juego tras remapear), para que «turbo en A»
-//!    afecte a lo que el juego recibe como A aunque venga de otro botón.
+//! 1. **Swaps** (A↔B, X↔Y, triggers↔shoulders, sticks). Everything after speaks of buttons
+//!    "after the swap", which are the ones the user sees in the remap table.
+//! 2. **Stick shaping** (inversion, dead zones, curve).
+//! 2b. **Gyroscope** (`gyro.rs`), right AFTER shaping the sticks: in "right stick" mode its contribution
+//!    is ADDED (with saturation) to the already shaped right stick. That way it does not go through the dead zone, curve or
+//!    inversion of the physical stick (which are meant for an analog spring and would kill small turns or
+//!    distort them) and it uses its own (threshold in deg/s, smoothing, inversion, cap). "Right" is the right one after the
+//!    stick swap. The gyro activation button is read at this point (physical button after the
+//!    swaps, before Shift/remap) and is NOT consumed. In "mouse" mode the stick is not touched: the
+//!    displacement is returned in `Applied::mouse` and the engine sends it. With flick stick active, the physical right stick
+//!    is CONSUMED (zeroed) and only sets the direction of the turn; the ratchet button (gyro pause) is read
+//!    the same way as the activation one and is not consumed either.
+//! 3. **Shift / remap.** The layer state is decided with the Shift button as it is at this point
+//!    (before remapping: it is the physical button, not its target). With Shift pressed the button does not reach the game and
+//!    `shift_remap` is used instead of `remap`.
+//! 4. **Turbo**, on the OUTPUT buttons (the ones the game sees after remapping), so that "turbo on A"
+//!    affects what the game receives as A even if it comes from another button.
 //!
-//! El tiempo entra como parámetro (`now_ms`) y el estado mínimo (turbo) vive en [`TuningState`], propiedad
-//! del motor: la lógica no usa relojes y es determinista.
+//! Time comes in as a parameter (`now_ms`) and the minimal state (turbo) lives in [`TuningState`], owned
+//! by the engine: the logic uses no clocks and is deterministic.
 use crate::gyro::{self, Controls, GyroInfo, GyroState};
 use crate::pad::{btn, Motion, PadState};
 use crate::settings::{Curve, Tuning, TurboMode};
@@ -43,9 +43,9 @@ fn curve(t: f32, c: Curve) -> f32 {
     }
 }
 
-/// Forma un stick: inversión, zona muerta interior (con reescalado), zona muerta exterior y curva.
+/// Shapes a stick: inversion, inner dead zone (with rescaling), outer dead zone and curve.
 pub fn shape_stick(v: (i16, i16), inner: u8, outer: u8, c: Curve, inv_x: bool, inv_y: bool) -> (i16, i16) {
-    // Sin ajustes, el stick pasa intacto (también las esquinas de mandos con puerta cuadrada).
+    // With no adjustments, the stick passes untouched (corners of square-gate controllers too).
     if inner == 0 && outer == 0 && c == Curve::Linear && !inv_x && !inv_y { return v; }
     let sx = if inv_x { -1.0 } else { 1.0 };
     let sy = if inv_y { -1.0 } else { 1.0 };
@@ -60,7 +60,7 @@ pub fn shape_stick(v: (i16, i16), inner: u8, outer: u8, c: Curve, inv_x: bool, i
     (f(x), f(y))
 }
 
-/// Zona muerta radial simple (sin curva ni zona exterior).
+/// Simple radial dead zone (no curve or outer zone).
 pub fn deadzone(v: (i16, i16), percent: u8) -> (i16, i16) {
     shape_stick(v, percent, 0, Curve::Linear, false, false)
 }
@@ -83,8 +83,8 @@ fn remap(s: &mut PadState, map: &BTreeMap<String, String>) {
         if dest == "LT" { lt = lt.max(analog); }
         if dest == "RT" { rt = rt.max(analog); }
     }
-    // Zona baja del gatillo analógico (por debajo del umbral de "pulsado"): si ese gatillo no se
-    // remapea a otro sitio, su valor pasa tal cual.
+    // Low zone of the analog trigger (below the "pressed" threshold): if that trigger is not
+    // remapped elsewhere, its value passes through as is.
     let keeps = |name: &str| map.get(name).map_or(true, |d| d == name);
     if keeps("LT") && src.lt > 0 { lt = lt.max(src.lt); }
     if keeps("RT") && src.rt > 0 { rt = rt.max(src.rt); }
@@ -95,7 +95,7 @@ fn remap(s: &mut PadState, map: &BTreeMap<String, String>) {
 
 fn mask_of(name: &str) -> Option<u32> { btn::NAMES.iter().find(|(n, _)| *n == name).map(|(_, m)| *m) }
 
-/// ¿Está pulsado el botón canónico `name`? Los gatillos cuentan por su valor analógico o su bit digital.
+/// Is the canonical button `name` pressed? Triggers count by their analog value or their digital bit.
 fn is_pressed(s: &PadState, name: &str) -> bool {
     match name {
         "LT" => s.lt > 30 || s.buttons & btn::LT != 0,
@@ -104,13 +104,13 @@ fn is_pressed(s: &PadState, name: &str) -> bool {
     }
 }
 
-/// Suelta un botón (y el analógico, si es un gatillo).
+/// Releases a button (and the analog value, if it is a trigger).
 fn release(s: &mut PadState, name: &str) {
     if let Some(m) = mask_of(name) { s.buttons &= !m; }
     match name { "LT" => s.lt = 0, "RT" => s.rt = 0, _ => {} }
 }
 
-/// Fuerza un botón pulsado (los gatillos, a fondo si no traían valor analógico).
+/// Forces a button pressed (triggers, fully, if they had no analog value).
 fn press(s: &mut PadState, name: &str) {
     if let Some(m) = mask_of(name) { s.buttons |= m; }
     match name { "LT" if s.lt == 0 => s.lt = 255, "RT" if s.rt == 0 => s.rt = 255, _ => {} }
@@ -118,15 +118,15 @@ fn press(s: &mut PadState, name: &str) {
 
 #[derive(Clone, Copy, Debug, Default)]
 struct TurboBtn {
-    /// ¿Estaba pulsado el botón (de entrada al turbo) en la muestra anterior?
+    /// Was the button (input to the turbo) pressed in the previous sample?
     prev: bool,
-    /// Solo modo toggle: ¿está en turbo?
+    /// Toggle mode only: is it in turbo?
     latched: bool,
-    /// Instante (ms) en que empezó el ciclo actual (la pulsación, o el toque que lo activó).
+    /// Instant (ms) at which the current cycle started (the press, or the tap that activated it).
     start: u64,
 }
 
-/// Estado mínimo que necesita el turbo entre muestras. Lo posee el motor; se reinicia al activar Cloak.
+/// Minimal state the turbo needs between samples. Owned by the engine; reset when Cloak is activated.
 #[derive(Clone, Debug, Default)]
 pub struct TuningState {
     turbo: BTreeMap<u32, TurboBtn>,
@@ -134,19 +134,19 @@ pub struct TuningState {
     gyro: GyroState,
 }
 
-/// Resultado de aplicar los ajustes.
+/// Result of applying the settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Applied {
     pub state: PadState,
-    /// ¿Está activa la capa Shift (el botón Shift configurado está pulsado)?
+    /// Is the Shift layer active (the configured Shift button is pressed)?
     pub shift: bool,
-    /// Desplazamiento de ratón (px) que pide el giroscopio en modo «ratón»; lo envía el motor.
+    /// Mouse displacement (px) requested by the gyroscope in "mouse" mode; the engine sends it.
     pub mouse: (i32, i32),
-    /// Estado del giroscopio para la vista previa de la interfaz (puerta, ratchet, salida, flick stick).
+    /// Gyroscope state for the interface preview (gate, ratchet, output, flick stick).
     pub gyro: GyroInfo,
 }
 
-/// Turbo sobre `s` (ya remapeado): ciclo de `1000 / hz` ms, mitad pulsado y mitad suelto, empezando pulsado.
+/// Turbo on `s` (already remapped): cycle of `1000 / hz` ms, half pressed and half released, starting pressed.
 fn turbo(s: &mut PadState, t: &Tuning, now_ms: u64, st: &mut TuningState) {
     if st.mode != t.turbo_mode { st.turbo.clear(); st.mode = t.turbo_mode; }
     let masks: Vec<u32> = t.turbo_buttons.iter().filter_map(|n| mask_of(n)).collect();
@@ -176,7 +176,7 @@ fn turbo(s: &mut PadState, t: &Tuning, now_ms: u64, st: &mut TuningState) {
     }
 }
 
-/// Aplica todos los ajustes sin estado (turbo en su primer instante). Útil para lógica sin turbo y para pruebas.
+/// Applies all settings statelessly (turbo at its first instant). Useful for logic without turbo and for tests.
 pub fn apply(s: PadState, t: &Tuning) -> PadState {
     apply_at(s, t, 0, &mut TuningState::default()).state
 }
@@ -185,12 +185,12 @@ pub fn apply_at(s: PadState, t: &Tuning, now_ms: u64, st: &mut TuningState) -> A
     apply_motion(s, t, now_ms, st, None, false)
 }
 
-/// Como [`apply_at`], con la muestra de movimiento del mando (si la hay) y si la plataforma puede mover el ratón.
+/// Like [`apply_at`], with the controller's motion sample (if any) and whether the platform can move the mouse.
 pub fn apply_motion(mut s: PadState, t: &Tuning, now_ms: u64, st: &mut TuningState, motion: Option<&Motion>, mouse_ok: bool) -> Applied {
     if t.swap_ab { s.buttons = swap_bits(s.buttons, btn::SOUTH, btn::EAST); }
     if t.swap_xy { s.buttons = swap_bits(s.buttons, btn::WEST, btn::NORTH); }
     if t.swap_triggers_bumpers {
-        // Gatillos ↔ hombros: el analógico del gatillo pasa a ser el digital del hombro y viceversa.
+        // Triggers ↔ shoulders: the trigger's analog value becomes the shoulder's digital one and vice versa.
         let (lt_on, rt_on) = (s.lt > 30 || s.buttons & btn::LT != 0, s.rt > 30 || s.buttons & btn::RT != 0);
         let (lb_on, rb_on) = (s.buttons & btn::LB != 0, s.buttons & btn::RB != 0);
         s.buttons &= !(btn::LT | btn::RT | btn::LB | btn::RB);
@@ -210,11 +210,11 @@ pub fn apply_motion(mut s: PadState, t: &Tuning, now_ms: u64, st: &mut TuningSta
     let held = |b: &Option<String>| b.as_deref().is_some_and(|b| is_pressed(&s, b));
     let ctl = Controls { gate: gyro::gate_open(&t.gyro, held(&t.gyro.button)), ratchet: held(&t.gyro.ratchet_button), right: s.right };
     let g = gyro::process_ex(motion, &t.gyro, &ctl, mouse_ok, now_ms, &mut st.gyro);
-    if g.consume_right { s.right = (0, 0); } // flick stick: el stick físico fija la dirección, no se envía como stick de cámara
+    if g.consume_right { s.right = (0, 0); } // flick stick: the physical stick sets the direction, it is not sent as a camera stick
     s.right = gyro::add_stick(s.right, g.stick);
     let shift = t.shift_button.as_deref().is_some_and(|b| is_pressed(&s, b));
     if shift {
-        if let Some(b) = t.shift_button.as_deref() { release(&mut s, b); } // el modificador no llega al juego
+        if let Some(b) = t.shift_button.as_deref() { release(&mut s, b); } // the modifier does not reach the game
         remap(&mut s, &t.shift_remap);
     } else {
         remap(&mut s, &t.remap);
@@ -230,13 +230,13 @@ mod tests {
     fn none() -> Tuning { Tuning::default() }
 
     #[test]
-    fn sin_ajustes_no_cambia_nada() {
+    fn no_settings_changes_nothing() {
         let s = PadState { buttons: btn::SOUTH | btn::LB, lt: 10, rt: 200, left: (100, -200), right: (5, 5) };
         assert_eq!(apply(s, &none()), s);
     }
 
     #[test]
-    fn intercambia_ab_y_xy_y_es_involutivo() {
+    fn swaps_ab_and_xy_and_is_involutive() {
         let s = PadState { buttons: btn::SOUTH | btn::NORTH | btn::START, ..Default::default() };
         let t = Tuning { swap_ab: true, swap_xy: true, ..none() };
         let r = apply(s, &t);
@@ -247,7 +247,7 @@ mod tests {
     }
 
     #[test]
-    fn intercambia_sticks_y_clics() {
+    fn swaps_sticks_and_clicks() {
         let s = PadState { buttons: btn::LSTICK, left: (1000, 2000), right: (-3, 4), ..Default::default() };
         let r = apply(s, &Tuning { swap_sticks: true, ..none() });
         assert_eq!(r.left, (-3, 4));
@@ -256,7 +256,7 @@ mod tests {
     }
 
     #[test]
-    fn gatillos_y_hombros_se_cruzan() {
+    fn triggers_and_shoulders_cross() {
         let t = Tuning { swap_triggers_bumpers: true, ..none() };
         let s = PadState { buttons: btn::LB, rt: 255, ..Default::default() };
         let r = apply(s, &t);
@@ -267,7 +267,7 @@ mod tests {
     }
 
     #[test]
-    fn zona_muerta() {
+    fn dead_zone_test() {
         assert_eq!(deadzone((1000, 1000), 0), (1000, 1000));
         assert_eq!(deadzone((1000, 1000), 10), (0, 0));
         assert_eq!(deadzone((32767, 0), 10), (32767, 0));
@@ -279,8 +279,8 @@ mod tests {
     }
 
     #[test]
-    fn zona_exterior_llega_al_maximo_antes() {
-        // con 10 % exterior, el 90 % del recorrido ya da el máximo
+    fn outer_zone_reaches_maximum_earlier() {
+        // with 10% outer, 90% of the travel already gives the maximum
         let (x, _) = shape_stick((29491, 0), 0, 10, Curve::Linear, false, false);
         assert!(x >= 32700, "x={x}");
         let (x, _) = shape_stick((16000, 0), 0, 10, Curve::Linear, false, false);
@@ -288,11 +288,11 @@ mod tests {
     }
 
     #[test]
-    fn curvas() {
+    fn curves() {
         let mid = |c| shape_stick((16384, 0), 0, 0, c, false, false).0;
         assert!(mid(Curve::Soft) < mid(Curve::Linear));
         assert!(mid(Curve::Sharp) > mid(Curve::Linear));
-        // los extremos no cambian
+        // the extremes do not change
         for c in [Curve::Linear, Curve::Soft, Curve::Sharp] {
             assert_eq!(shape_stick((32767, 0), 0, 0, c, false, false).0, 32767);
             assert_eq!(shape_stick((0, 0), 5, 5, c, false, false), (0, 0));
@@ -300,11 +300,11 @@ mod tests {
     }
 
     #[test]
-    fn inversion_de_ejes() {
+    fn axis_inversion() {
         let r = shape_stick((1000, -2000), 0, 0, Curve::Linear, true, true);
         assert_eq!(r, (-1000, 2000));
         let r = shape_stick((-32768, 0), 0, 0, Curve::Linear, true, false);
-        assert_eq!(r.0, 32767); // sin desbordar
+        assert_eq!(r.0, 32767); // without overflowing
     }
 
     fn map(pairs: &[(&str, &str)]) -> Tuning {
@@ -312,43 +312,43 @@ mod tests {
     }
 
     #[test]
-    fn remapeo_de_botones() {
+    fn button_remap() {
         let s = PadState { buttons: btn::SOUTH | btn::START, ..Default::default() };
-        // S -> N ; START intacto
+        // S -> N ; START untouched
         let r = apply(s, &map(&[("S", "N")]));
         assert_eq!(r.buttons, btn::NORTH | btn::START);
-        // desactivar
+        // disable
         let r = apply(s, &map(&[("S", "NONE")]));
         assert_eq!(r.buttons, btn::START);
-        // dos entradas al mismo destino: se mezclan
+        // two inputs to the same target: they are mixed
         let both = PadState { buttons: btn::SOUTH | btn::EAST, ..Default::default() };
         assert_eq!(apply(both, &map(&[("S", "W"), ("E", "W")])).buttons, btn::WEST);
     }
 
     #[test]
-    fn remapeo_con_gatillos_analogicos() {
-        // botón RB -> gatillo izquierdo: sale analógico completo
+    fn remap_with_analog_triggers() {
+        // button RB -> left trigger: comes out as full analog
         let s = PadState { buttons: btn::RB, ..Default::default() };
         let r = apply(s, &map(&[("RB", "LT")]));
         assert_eq!(r.lt, 255);
         assert!(r.buttons & btn::LT != 0 && r.buttons & btn::RB == 0);
-        // gatillo analógico parcial RT -> botón S: pulsa el botón; el gatillo ya no sale
+        // partial analog trigger RT -> button S: presses the button; the trigger no longer comes out
         let s = PadState { rt: 120, ..Default::default() };
         let r = apply(s, &map(&[("RT", "S")]));
         assert_eq!((r.rt, r.buttons), (0, btn::SOUTH));
-        // gatillo analógico parcial sin remapear conserva su valor, también la zona baja
+        // partial analog trigger without remap keeps its value, also the low zone
         for v in [120u8, 10] {
             let s = PadState { lt: v, ..Default::default() };
             let r = apply(s, &map(&[("S", "N")]));
             assert_eq!(r.lt, v);
         }
-        // esquinas de puerta cuadrada intactas sin ajustes
+        // square-gate corners intact without adjustments
         let s = PadState { left: (32767, 32767), ..Default::default() };
         assert_eq!(apply(s, &none()).left, (32767, 32767));
     }
 
     #[test]
-    fn remapeo_invalido_se_sanea() {
+    fn invalid_remap_is_sanitized() {
         let t = map(&[("S", "S"), ("ZZ", "N"), ("S", "ZZ"), ("E", "NONE"), ("NONE", "N")]).sanitized();
         assert_eq!(t.remap.len(), 1);
         assert_eq!(t.remap.get("E").map(String::as_str), Some("NONE"));
@@ -362,48 +362,48 @@ mod tests {
     fn run(s: PadState, t: &Tuning) -> Applied { apply_at(s, t, 0, &mut TuningState::default()) }
 
     #[test]
-    fn shift_cambia_de_mapa_y_no_llega_al_juego() {
+    fn shift_switches_map_and_does_not_reach_the_game() {
         let t = shifted("LB", &[("S", "E")], &[("S", "N")]);
-        // sin Shift: mapa normal
+        // without Shift: normal map
         let r = run(PadState { buttons: btn::SOUTH, ..Default::default() }, &t);
         assert_eq!((r.state.buttons, r.shift), (btn::EAST, false));
-        // con Shift: segundo mapa, y LB no sale
+        // with Shift: second map, and LB does not come out
         let r = run(PadState { buttons: btn::SOUTH | btn::LB, ..Default::default() }, &t);
         assert_eq!((r.state.buttons, r.shift), (btn::NORTH, true));
-        // Shift solo: nada sale
+        // Shift alone: nothing comes out
         let r = run(PadState { buttons: btn::LB, ..Default::default() }, &t);
         assert_eq!((r.state.buttons, r.shift), (0, true));
-        // los botones fuera de ambos mapas pasan igual con y sin Shift
+        // buttons outside both maps pass the same with and without Shift
         let r = run(PadState { buttons: btn::START | btn::LB, ..Default::default() }, &t);
         assert_eq!(r.state.buttons, btn::START);
     }
 
     #[test]
-    fn shift_en_gatillo_analogico() {
+    fn shift_on_analog_trigger() {
         let t = shifted("LT", &[], &[("S", "N")]);
         let r = run(PadState { buttons: btn::SOUTH, lt: 200, ..Default::default() }, &t);
         assert!(r.shift);
-        assert_eq!((r.state.lt, r.state.buttons), (0, btn::NORTH)); // ni digital ni analógico
-        // por debajo del umbral no activa la capa y el analógico pasa
+        assert_eq!((r.state.lt, r.state.buttons), (0, btn::NORTH)); // neither digital nor analog
+        // below the threshold it does not activate the layer and the analog passes
         let r = run(PadState { lt: 10, ..Default::default() }, &t);
         assert_eq!((r.shift, r.state.lt), (false, 10));
-        // el RT remapeado a otra cosa en la capa, digital
+        // RT remapped to something else in the layer, digital
         let t = shifted("RT", &[], &[("LB", "NONE")]);
         let r = run(PadState { buttons: btn::RT | btn::LB, rt: 255, ..Default::default() }, &t);
         assert_eq!((r.state.buttons, r.state.rt), (0, 0));
     }
 
     #[test]
-    fn shift_decide_antes_del_remapeo_pero_tras_los_intercambios() {
-        // LB remapeado a otra cosa en el mapa base: Shift sigue siendo LB físico
+    fn shift_decides_before_remap_but_after_swaps() {
+        // LB remapped to something else in the base map: Shift is still the physical LB
         let t = Tuning { shift_button: Some("LB".into()), remap: pairs(&[("LB", "S")]), shift_remap: pairs(&[("E", "W")]), ..none() };
         let r = run(PadState { buttons: btn::LB | btn::EAST, ..Default::default() }, &t);
         assert_eq!((r.state.buttons, r.shift), (btn::WEST, true));
-        // con swap_ab, el botón S del usuario es el E físico: Shift = S se activa con él
+        // with swap_ab, the user's button S is the physical E: Shift = S activates with it
         let t = Tuning { swap_ab: true, shift_button: Some("S".into()), shift_remap: pairs(&[("LB", "RB")]), ..none() };
         let r = run(PadState { buttons: btn::EAST | btn::LB, ..Default::default() }, &t);
         assert_eq!((r.state.buttons, r.shift), (btn::RB, true));
-        // sin Shift configurado nunca hay capa
+        // without Shift configured there is never a layer
         assert!(!run(PadState { buttons: btn::LB, ..Default::default() }, &none()).shift);
     }
 
@@ -417,19 +417,19 @@ mod tests {
     }
 
     #[test]
-    fn turbo_hold_a_10_hz_alterna_cada_50_ms() {
+    fn turbo_hold_at_10_hz_toggles_every_50_ms() {
         let t = turbo_t(&["S"], 10, TurboMode::Hold);
         let mut st = TuningState::default();
-        // pulsa en t=1000: periodo 100 ms → pulsado 0..50, suelto 50..100, …
+        // press at t=1000: period 100 ms → pressed 0..50, released 50..100, …
         let seq: Vec<bool> = [1000, 1010, 1049, 1050, 1099, 1100, 1149, 1150, 1200].iter().map(|ms| at(&t, &mut st, *ms, true) != 0).collect();
         assert_eq!(seq, vec![true, true, true, false, false, true, true, false, true]);
-        // soltar corta de inmediato y una nueva pulsación empieza pulsada
+        // releasing cuts off at once and a new press starts pressed
         assert_eq!(at(&t, &mut st, 1210, false), 0);
         assert!(at(&t, &mut st, 1333, true) != 0);
     }
 
     #[test]
-    fn turbo_frecuencias_limite_y_saneadas() {
+    fn turbo_frequency_limits_and_sanitized() {
         for hz in [1u8, 30] {
             let t = turbo_t(&["S"], hz, TurboMode::Hold).sanitized();
             let mut st = TuningState::default();
@@ -439,7 +439,7 @@ mod tests {
             assert_eq!(at(&t, &mut st, period / 2, true), 0);
             assert!(at(&t, &mut st, period, true) != 0);
         }
-        // 0 y 99 se sanean; 0 sin sanear no divide por cero
+        // 0 and 99 are sanitized; unsanitized 0 does not divide by zero
         assert_eq!(turbo_t(&["S"], 99, TurboMode::Hold).sanitized().turbo_hz, 30);
         let t = turbo_t(&["S"], 0, TurboMode::Hold);
         let mut st = TuningState::default();
@@ -447,41 +447,41 @@ mod tests {
     }
 
     #[test]
-    fn turbo_solo_en_los_botones_elegidos_y_sin_pulsar_no_hace_nada() {
+    fn turbo_only_on_chosen_buttons_and_does_nothing_unpressed() {
         let t = turbo_t(&["S"], 10, TurboMode::Hold);
         let mut st = TuningState::default();
         let s = PadState { buttons: btn::EAST | btn::SOUTH, ..Default::default() };
-        // en la fase suelta, S desaparece pero E sigue
+        // in the released phase, S disappears but E stays
         let _ = apply_at(s, &t, 0, &mut st);
         let r = apply_at(s, &t, 60, &mut st).state;
         assert_eq!(r.buttons, btn::EAST);
         assert_eq!(at(&t, &mut st, 70, false), 0);
-        // sin turbo configurado todo pasa tal cual
+        // without turbo configured everything passes as is
         let r = apply_at(s, &none(), 60, &mut TuningState::default()).state;
         assert_eq!(r.buttons, btn::EAST | btn::SOUTH);
     }
 
     #[test]
-    fn turbo_toggle_un_toque_lo_deja_y_otro_lo_quita() {
+    fn turbo_toggle_one_tap_sets_it_and_another_removes_it() {
         let t = turbo_t(&["S"], 10, TurboMode::Toggle);
         let mut st = TuningState::default();
-        // toque 1 (pulsa y suelta)
+        // tap 1 (presses and releases)
         assert!(at(&t, &mut st, 1000, true) != 0);
-        let _ = at(&t, &mut st, 1030, false); // suelta el botón: el turbo sigue
-        // ya soltado, sigue en turbo: 1100 pulsado (1000+100), 1160 suelto
+        let _ = at(&t, &mut st, 1030, false); // releases the button: the turbo continues
+        // already released, still in turbo: 1100 pressed (1000+100), 1160 released
         assert!(at(&t, &mut st, 1100, false) != 0);
         assert_eq!(at(&t, &mut st, 1160, false), 0);
         assert!(at(&t, &mut st, 1200, false) != 0);
-        // toque 2 en la fase suelta: lo quita y no sale nada más
+        // tap 2 in the released phase: removes it and nothing else comes out
         assert_eq!(at(&t, &mut st, 1260, true), 0);
         assert_eq!(at(&t, &mut st, 1300, false), 0);
         assert_eq!(at(&t, &mut st, 1400, false), 0);
-        // y otro toque lo vuelve a activar
+        // and another tap activates it again
         assert!(at(&t, &mut st, 2000, true) != 0);
     }
 
     #[test]
-    fn turbo_con_gatillo_digital_y_analogico() {
+    fn turbo_with_digital_and_analog_trigger() {
         let t = turbo_t(&["RT"], 10, TurboMode::Hold);
         let mut st = TuningState::default();
         let s = PadState { buttons: btn::RT, rt: 255, ..Default::default() };
@@ -489,7 +489,7 @@ mod tests {
         assert_eq!((on.rt, on.buttons & btn::RT != 0), (255, true));
         let off = apply_at(s, &t, 60, &mut st).state;
         assert_eq!((off.rt, off.buttons & btn::RT), (0, 0));
-        // toggle: queda en turbo sin tocar el gatillo, a fondo en la fase pulsada
+        // toggle: stays in turbo without touching the trigger, fully pressed in the pressed phase
         let t = turbo_t(&["RT"], 10, TurboMode::Toggle);
         let mut st = TuningState::default();
         let _ = apply_at(s, &t, 0, &mut st);
@@ -498,8 +498,8 @@ mod tests {
     }
 
     #[test]
-    fn turbo_actua_sobre_el_boton_de_salida_tras_el_remapeo() {
-        // E → S y turbo en S: pulsar E hace turbo de S; pulsar S físico (remapeado a otro) no
+    fn turbo_acts_on_the_output_button_after_remap() {
+        // E → S and turbo on S: pressing E turbos S; pressing the physical S (remapped to something else) does not
         let t = Tuning { remap: pairs(&[("E", "S"), ("S", "N")]), ..turbo_t(&["S"], 10, TurboMode::Hold) };
         let mut st = TuningState::default();
         let e = PadState { buttons: btn::EAST, ..Default::default() };
@@ -511,14 +511,14 @@ mod tests {
     }
 
     #[test]
-    fn turbo_y_shift_juntos_y_estado_se_reinicia_al_cambiar_de_modo() {
-        // el botón Shift no hace turbo aunque esté en la lista; la capa sí se aplica antes
+    fn turbo_and_shift_together_and_state_resets_on_mode_change() {
+        // the Shift button does not turbo even if it is in the list; the layer is applied before
         let t = Tuning { shift_button: Some("LB".into()), shift_remap: pairs(&[("E", "S")]), ..turbo_t(&["S", "LB"], 10, TurboMode::Hold) };
         let mut st = TuningState::default();
         let s = PadState { buttons: btn::LB | btn::EAST, ..Default::default() };
         assert_eq!(apply_at(s, &t, 0, &mut st).state.buttons, btn::SOUTH);
         assert_eq!(apply_at(s, &t, 60, &mut st).state.buttons, 0);
-        // toggle activado y se cambia a hold: se descarta el toggle
+        // toggle enabled and switched to hold: the toggle is discarded
         let tt = turbo_t(&["S"], 10, TurboMode::Toggle);
         let mut st = TuningState::default();
         let _ = at(&tt, &mut st, 0, true);
@@ -526,7 +526,7 @@ mod tests {
         assert_eq!(at(&th, &mut st, 10, false), 0);
     }
 
-    // ── giroscopio ──
+    // ── gyroscope ──
     use crate::settings::{GyroGate, GyroMode, GyroTuning};
 
     fn gyro_t(g: GyroTuning) -> Tuning { Tuning { gyro: g, ..none() } }
@@ -534,41 +534,41 @@ mod tests {
     fn turning(dps: f32) -> Motion { Motion { gyro: [0.0, 0.0, dps], accel: [0.0, 0.0, 1.0] } }
 
     #[test]
-    fn giro_se_suma_al_stick_derecho_despues_de_darle_forma() {
-        // la zona muerta del stick físico (30 %) apaga el stick, pero no el aporte del giro
+    fn gyro_is_added_to_right_stick_after_shaping() {
+        // the physical stick's dead zone (30%) kills the stick, but not the gyro's contribution
         let t = Tuning { deadzone_right: 30, ..gyro_t(stick_gyro()) };
         let s = PadState { right: (1000, 0), ..Default::default() };
         let a = apply_motion(s, &t, 0, &mut TuningState::default(), Some(&turning(-50.0)), false);
-        assert_eq!(a.state.right.0, 16384); // 50 °/s a la derecha = media carrera; el stick físico quedó en 0
+        assert_eq!(a.state.right.0, 16384); // 50 deg/s to the right = half travel; the physical stick stayed at 0
         assert_eq!(a.state.left, (0, 0));
         assert_eq!(a.mouse, (0, 0));
-        // y satura al sumar con un stick ya al tope
+        // and it saturates when added to a stick already at the cap
         let s = PadState { right: (30000, 0), ..Default::default() };
         let a = apply_motion(s, &gyro_t(stick_gyro()), 0, &mut TuningState::default(), Some(&turning(-100.0)), false);
         assert_eq!(a.state.right.0, 32767);
     }
 
     #[test]
-    fn giro_quieto_o_apagado_deja_el_stick_intacto() {
+    fn still_or_off_gyro_leaves_the_stick_intact() {
         let s = PadState { right: (1234, -4321), buttons: btn::SOUTH, ..Default::default() };
         let quiet = Motion { gyro: [0.3, -0.2, 0.5], accel: [0.0, 0.0, 1.0] };
         let on = Tuning { gyro: GyroTuning { deadzone: 2.0, ..stick_gyro() }, ..none() };
         assert_eq!(apply_motion(s, &on, 0, &mut TuningState::default(), Some(&quiet), false).state, s);
         let off = none();
         assert_eq!(apply_motion(s, &off, 0, &mut TuningState::default(), Some(&turning(500.0)), false).state, s);
-        // sin muestra (mando sin IMU) tampoco cambia nada
+        // without a sample (controller without IMU) nothing changes either
         assert_eq!(apply_motion(s, &on, 0, &mut TuningState::default(), None, false).state, s);
     }
 
     #[test]
-    fn giro_con_boton_de_activacion() {
+    fn gyro_with_activation_button() {
         let hold = GyroTuning { button: Some("LB".into()), gate: GyroGate::Hold, ..stick_gyro() };
         let t = gyro_t(hold);
         let m = turning(-50.0);
         let free = PadState::default();
         let held = PadState { buttons: btn::LB, ..Default::default() };
         assert_eq!(apply_motion(free, &t, 0, &mut TuningState::default(), Some(&m), false).state.right, (0, 0));
-        // el botón no se consume: sigue llegando al juego
+        // the button is not consumed: it still reaches the game
         let a = apply_motion(held, &t, 0, &mut TuningState::default(), Some(&m), false).state;
         assert_eq!((a.right.0, a.buttons), (16384, btn::LB));
         let dis = gyro_t(GyroTuning { button: Some("LB".into()), gate: GyroGate::Disable, ..stick_gyro() });
@@ -577,7 +577,7 @@ mod tests {
     }
 
     #[test]
-    fn giro_modo_raton_no_toca_el_stick() {
+    fn gyro_mouse_mode_does_not_touch_the_stick() {
         let t = gyro_t(GyroTuning { mode: GyroMode::Mouse, deadzone: 0.0, units: crate::settings::GyroUnits::Legacy, ..Default::default() });
         let mut st = TuningState::default();
         let m = turning(-50.0);
@@ -585,12 +585,12 @@ mod tests {
         let a = apply_motion(PadState::default(), &t, 10, &mut st, Some(&m), true);
         assert_eq!(a.state.right, (0, 0));
         assert!((1..=2).contains(&a.mouse.0));
-        // plataforma sin ratón: nada
+        // platform without a mouse: nothing
         let a = apply_motion(PadState::default(), &t, 20, &mut TuningState::default(), Some(&m), false);
         assert_eq!(a.mouse, (0, 0));
     }
 
-    // ── giroscopio avanzado en la cadena completa ──
+    // ── advanced gyro in the full chain ──
     fn adv_t(g: GyroTuning) -> Tuning { Tuning { gyro: GyroTuning { deadzone: 0.0, ..g }, ..none() } }
     fn gmouse(g: GyroTuning) -> GyroTuning { GyroTuning { mode: GyroMode::Mouse, ..g } }
     fn mouse_total(t: &Tuning, pad: PadState, m: &Motion, n: u64) -> (i32, PadState) {
@@ -605,7 +605,7 @@ mod tests {
     }
 
     #[test]
-    fn ratchet_por_boton_pausa_el_giro_sin_consumir_el_boton() {
+    fn ratchet_by_button_pauses_gyro_without_consuming_the_button() {
         let t = adv_t(GyroTuning { ratchet_button: Some("RB".into()), ..gmouse(GyroTuning::default()) });
         let m = turning(-90.0);
         let (free, _) = mouse_total(&t, PadState::default(), &m, 30);
@@ -613,8 +613,8 @@ mod tests {
         let held = PadState { buttons: btn::RB, ..Default::default() };
         let (px, out) = mouse_total(&t, held, &m, 30);
         assert_eq!(px, 0);
-        assert_eq!(out.buttons, btn::RB); // el botón sigue llegando al juego
-        // modo stick: tampoco hay aportación al stick derecho
+        assert_eq!(out.buttons, btn::RB); // the button still reaches the game
+        // stick mode: there is no contribution to the right stick either
         let ts = adv_t(GyroTuning { ratchet_button: Some("RB".into()), ..GyroTuning { mode: GyroMode::Stick, ..Default::default() } });
         let a = apply_motion(held, &ts, 0, &mut TuningState::default(), Some(&m), false);
         assert_eq!(a.state.right, (0, 0));
@@ -624,40 +624,40 @@ mod tests {
     }
 
     #[test]
-    fn activacion_siempre_mantener_y_desactivar_con_el_mismo_boton() {
+    fn activation_always_hold_and_disable_with_the_same_button() {
         let m = turning(-90.0);
         let lt = PadState { lt: 255, ..Default::default() };
         let base = gmouse(GyroTuning::default());
-        // siempre activo (sin botón)
+        // always active (no button)
         let (a, _) = mouse_total(&adv_t(base.clone()), PadState::default(), &m, 30);
         assert!(a > 100);
-        // solo mientras mantengo ZL (gatillo analógico)
+        // only while I hold ZL (analog trigger)
         let hold = adv_t(GyroTuning { button: Some("LT".into()), gate: GyroGate::Hold, ..base.clone() });
         assert_eq!(mouse_total(&hold, PadState::default(), &m, 30).0, 0);
         assert!(mouse_total(&hold, lt, &m, 30).0 > 100);
-        // desactivado mientras mantengo ZL
+        // disabled while I hold ZL
         let dis = adv_t(GyroTuning { button: Some("LT".into()), gate: GyroGate::Disable, ..base });
         assert!(mouse_total(&dis, PadState::default(), &m, 30).0 > 100);
         assert_eq!(mouse_total(&dis, lt, &m, 30).0, 0);
     }
 
     #[test]
-    fn flick_stick_consume_el_stick_fisico_y_gira_en_la_cadena_completa() {
+    fn flick_stick_consumes_the_physical_stick_and_turns_in_the_full_chain() {
         let g = GyroTuning { flick: true, flick_time_ms: 50, mouse_px_360: 3600.0, ..gmouse(GyroTuning::default()) };
         let t = adv_t(g);
         let still = Motion { gyro: [0.0; 3], accel: [0.0, 0.0, 1.0] };
         let pad = PadState { right: (32767, 0), buttons: btn::SOUTH, ..Default::default() };
         let (px, out) = mouse_total(&t, pad, &still, 20);
         assert!((px - 900).abs() <= 2, "{px}"); // 90° · 10 px/°
-        assert_eq!(out.right, (0, 0)); // el stick físico no llega como stick de cámara
+        assert_eq!(out.right, (0, 0)); // the physical stick does not arrive as a camera stick
         assert_eq!(out.buttons, btn::SOUTH);
-        // el stick izquierdo no se toca
+        // the left stick is not touched
         let pad = PadState { left: (1234, -5), right: (32767, 0), ..Default::default() };
         assert_eq!(mouse_total(&t, pad, &still, 5).1.left, (1234, -5));
-        // sin flick, el stick derecho pasa tal cual
+        // without flick, the right stick passes as is
         let t0 = adv_t(gmouse(GyroTuning::default()));
         assert_eq!(mouse_total(&t0, PadState { right: (32767, 0), ..Default::default() }, &still, 5).1.right, (32767, 0));
-        // flick con salida a stick: el stick resultante es la rampa horizontal (nunca el stick físico crudo)
+        // flick with stick output: the resulting stick is the horizontal ramp (never the raw physical stick)
         let ts = adv_t(GyroTuning { flick: true, flick_time_ms: 100, stick_turn_dps: 360.0, mode: GyroMode::Stick, ..Default::default() });
         let mut st = TuningState::default();
         let mut xs = vec![];
@@ -665,18 +665,18 @@ mod tests {
             let a = apply_motion(PadState { right: (0, 32767), ..Default::default() }, &ts, i * 10, &mut st, Some(&still), false);
             xs.push(a.state.right);
         }
-        assert!(xs.iter().all(|r| *r == (0, 0))); // adelante: sin giro, y el stick de «delante» no se envía
+        assert!(xs.iter().all(|r| *r == (0, 0))); // forward: no turn, and the "forward" stick is not sent
         let mut deg = 0.0f32;
         for i in 60..200 {
             let a = apply_motion(PadState { right: (23170, 23170), ..Default::default() }, &ts, i * 10, &mut st, Some(&still), false);
             deg += a.state.right.0 as f32 / 32767.0 * 360.0 * 0.010;
             assert_eq!(a.state.right.1, 0);
         }
-        assert!(deg > 40.0 && deg < 50.0, "{deg}"); // 45° (más el barrido desde 0° al engancharse el ángulo)
+        assert!(deg > 40.0 && deg < 50.0, "{deg}"); // 45° (plus the sweep from 0° when the angle locks on)
     }
 
     #[test]
-    fn vista_previa_en_applied() {
+    fn preview_in_applied() {
         let t = adv_t(gmouse(GyroTuning::default()));
         let mut st = TuningState::default();
         let m = turning(-90.0);
@@ -684,14 +684,14 @@ mod tests {
         for i in 0..40 { last = Some(apply_motion(PadState::default(), &t, i * 10, &mut st, Some(&m), true)); }
         let g = last.unwrap().gyro;
         assert!(g.active && g.gate_open && g.mouse_rate.0 > 100.0);
-        // sin Cloak/giro apagado: informa de puerta y ratchet pero no de actividad
+        // without Cloak/gyro off: reports gate and ratchet but not activity
         let off = apply_motion(PadState::default(), &none(), 0, &mut TuningState::default(), Some(&m), true).gyro;
         assert!(!off.active && off.stick == (0, 0));
     }
 
     #[test]
-    fn giro_clasico_no_cambia_con_los_ajustes_nuevos_en_su_valor_neutro() {
-        // mismas entradas que el test clásico, con todos los campos nuevos explícitos en su valor neutro
+    fn classic_gyro_unchanged_with_new_settings_at_neutral_value() {
+        // same inputs as the classic test, with all the new fields explicit at their neutral value
         let g = GyroTuning {
             units: crate::settings::GyroUnits::Legacy, mode: GyroMode::Stick, deadzone: 0.0, ratchet_button: None, smooth_window_ms: 0, accel: 0.0, flick: false, ..Default::default()
         };

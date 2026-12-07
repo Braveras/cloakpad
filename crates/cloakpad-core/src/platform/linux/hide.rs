@@ -1,14 +1,14 @@
-//! Ocultar el mando físico en Linux: se abren TODOS sus nodos evdev y se agarran en exclusiva con
-//! `EVIOCGRAB`. Mientras dure el agarre, el kernel entrega los eventos solo a Cloakpad: los demás
-//! procesos que lean `/dev/input/eventN` no reciben nada del mando físico.
+//! Hiding the physical controller on Linux: ALL its evdev nodes are opened and grabbed exclusively with
+//! `EVIOCGRAB`. While the grab lasts, the kernel delivers events only to Cloakpad: other
+//! processes reading `/dev/input/eventN` receive nothing from the physical controller.
 //!
-//! * Cloakpad sigue leyendo el mando por hidraw (hidapi), que el agarre de evdev no afecta.
-//! * Restauración: soltar el agarre. No hay estado persistente que restaurar: si Cloakpad muere
-//!   (incluso con `kill -9`), el kernel cierra sus descriptores y libera el agarre solo. Es una ventaja
-//!   frente a HidHide, cuya configuración queda modificada tras un cierre brusco.
-//! * LÍMITES (documentados en docs/PLATFORMS.md): el agarre no quita el dispositivo de la lista ni
-//!   bloquea `/dev/hidraw*`; programas que lean el mando por hidraw (SDL con HIDAPI, Steam Input)
-//!   pueden seguir viéndolo.
+//! * Cloakpad keeps reading the controller through hidraw (hidapi), which the evdev grab does not affect.
+//! * Restore: release the grab. There is no persistent state to restore: if Cloakpad dies
+//!   (even with `kill -9`), the kernel closes its descriptors and releases the grab on its own. This is an advantage
+//!   over HidHide, whose configuration stays modified after an abrupt exit.
+//! * LIMITS (documented in docs/PLATFORMS.md): the grab does not remove the device from the list nor
+//!   block `/dev/hidraw*`; programs that read the controller through hidraw (SDL with HIDAPI, Steam Input)
+//!   may still see it.
 use super::abi::EVIOCGRAB;
 use super::{ids, sys, udev};
 use crate::platform::Hider;
@@ -17,7 +17,7 @@ use std::io;
 use std::os::fd::AsRawFd;
 use std::path::PathBuf;
 
-/// Mientras exista, el mando está agarrado. Al soltarla se libera.
+/// While it exists, the controller is grabbed. Dropping it releases the grab.
 pub struct HideGuard {
     grabs: Vec<(PathBuf, File)>,
 }
@@ -27,15 +27,15 @@ impl Hider for HideGuard {
         let nodes = ids::event_nodes_of_hid(instance_id);
         if nodes.is_empty() {
             return Err(io::Error::other(
-                "no se encontró ningún nodo /dev/input/event* de este mando (¿falta el driver del kernel hid-sony / hid-playstation / hid-nintendo?)",
+                "no /dev/input/event* node found for this controller (is the hid-sony / hid-playstation / hid-nintendo kernel driver missing?)",
             ));
         }
         let pads = ids::gamepad_event_nodes();
         let mut guard = HideGuard { grabs: Vec::new() };
         let mut fatal: Option<io::Error> = None;
         for node in nodes {
-            // El nodo del mando en sí es imprescindible; los de sensores o panel táctil son opcionales
-            // (suelen no llevar el permiso `uaccess` y no pasa nada si se quedan sin agarrar).
+            // The controller's own node is essential; sensor or touchpad nodes are optional
+            // (they usually lack the `uaccess` permission and it does not matter if they stay ungrabbed).
             let essential = pads.contains(&node);
             let r = sys::open(&node, true, false).and_then(|f| {
                 sys::ioctl_int(f.as_raw_fd(), EVIOCGRAB, 1).map(|_| f)
@@ -60,19 +60,19 @@ impl Hider for HideGuard {
 impl Drop for HideGuard {
     fn drop(&mut self) {
         for (_, f) in &self.grabs {
-            let _ = sys::ioctl_int(f.as_raw_fd(), EVIOCGRAB, 0); // explícito; cerrar el fd también lo libera
+            let _ = sys::ioctl_int(f.as_raw_fd(), EVIOCGRAB, 0); // explicit; closing the fd also releases it
         }
     }
 }
 
-/// ¿Puede este usuario agarrar mandos? `true` si no hay ningún mando conectado (no hay nada que
-/// comprobar todavía) o si al menos un nodo evdev de mando se puede abrir.
+/// Can this user grab controllers? `true` if no controller is connected (nothing to
+/// check yet) or if at least one controller evdev node can be opened.
 pub fn hider_ready() -> bool {
     let pads = ids::gamepad_event_nodes();
     pads.is_empty() || pads.iter().any(|n| sys::open(n, true, false).is_ok())
 }
 
-/// Para el diagnóstico: de los mandos conectados, cuántos nodos se pueden abrir y el primer error.
+/// For diagnostics: of the connected controllers, how many nodes can be opened and the first error.
 pub fn evdev_access() -> (usize, usize, Option<io::ErrorKind>) {
     let pads = ids::gamepad_event_nodes();
     let mut ok = 0;
@@ -83,9 +83,9 @@ pub fn evdev_access() -> (usize, usize, Option<io::ErrorKind>) {
     (pads.len(), ok, err)
 }
 
-/// Estado del agarre de los nodos físicos con este VID:PID: `Some(true)` si todos están agarrados
-/// (por Cloakpad), `Some(false)` si alguno se pudo agarrar (= nadie lo tenía), `None` si no se pudo comprobar.
-/// Se prueba intentando agarrarlo: `EBUSY` significa que otro descriptor ya lo tiene.
+/// Grab state of the physical nodes with this VID:PID: `Some(true)` if all are grabbed
+/// (by Cloakpad), `Some(false)` if any could be grabbed (= nobody had it), `None` if it could not be checked.
+/// It is tested by trying to grab it: `EBUSY` means another descriptor already holds it.
 pub fn grab_state(vid: u16, pid: u16) -> Option<bool> {
     let nodes = ids::event_nodes_by_usb_id(vid, pid);
     if nodes.is_empty() { return None; }

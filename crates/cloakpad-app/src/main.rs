@@ -64,14 +64,14 @@ struct Status {
     hidhide_ok: bool,
     vigem_ok: bool,
     pad_connected: bool,
-    /// Cloak activo ahora (botón o perfil).
+    /// Cloak is active right now (button or profile).
     enabled: bool,
-    /// Lo que pidió el usuario con el botón.
+    /// What the user asked for with the button.
     manual: bool,
-    /// Activo por un perfil de juego.
+    /// Active because of a game profile.
     auto: bool,
     profile: Option<String>,
-    /// Perfil «usar el mando directamente» que pausa Cloak ahora mismo.
+    /// "Use the controller directly" profile that is pausing Cloak right now.
     paused_by: Option<String>,
     hidden: bool,
     virtual_connected: bool,
@@ -79,31 +79,31 @@ struct Status {
     hz: f32,
     message: String,
     crashed: bool,
-    /// Botones canónicos pulsados (por posición): S, E, W, N, LB, RB, LT, RT, UP…
+    /// Canonical buttons pressed (by position): S, E, W, N, LB, RB, LT, RT, UP…
     pressed: Vec<&'static str>,
     left: [f32; 2],
     right: [f32; 2],
-    /// Sticks y botones del mando físico, antes de los ajustes del usuario (para ver el drift).
+    /// Sticks and buttons of the physical controller, before the user's settings (to see drift).
     raw_left: [f32; 2],
     raw_right: [f32; 2],
     raw_pressed: Vec<&'static str>,
-    /// Capa Shift activa (botón Shift pulsado).
+    /// Shift layer active (Shift button pressed).
     shift_active: bool,
-    /// El mando en uso admite vibración.
+    /// The controller in use supports rumble.
     rumble_supported: bool,
     calib: Option<CalibDto>,
-    /// Calibración del giroscopio (mismo formato que `calib`).
+    /// Gyroscope calibration (same format as `calib`).
     gyro_calib: Option<CalibDto>,
-    /// Giroscopio (°/s, sin sesgo) y acelerómetro (g) del mando físico; ceros si no hay movimiento.
+    /// Gyroscope (°/s, bias removed) and accelerometer (g) of the physical controller; zeros if there is no motion.
     gyro: [f32; 3],
     accel: [f32; 3],
-    /// Vista previa del giroscopio: salida resultante, puerta, ratchet y flick stick.
+    /// Gyroscope preview: resulting output, gate, ratchet and flick stick.
     gyro_out: GyroOutDto,
-    /// La plataforma puede mover el ratón (giroscopio → ratón).
+    /// The platform can move the mouse (gyroscope → mouse).
     mouse_supported: bool,
-    /// Batería del mando físico; ausente si el modelo no la informa.
+    /// Battery of the physical controller; absent if the model does not report it.
     battery: Option<cloakpad_core::pad::Battery>,
-    /// Aviso persistente de cierre inesperado (se descarta con `dismiss_recovery`).
+    /// Persistent unexpected-exit notice (dismissed with `dismiss_recovery`).
     recovery: Option<RecoveryDto>,
     input: Option<Device>,
     devices: Vec<Device>,
@@ -111,19 +111,19 @@ struct Status {
     settings: Settings,
 }
 
-/// Vista previa del giroscopio para la interfaz (`gyro::GyroInfo` con el stick normalizado a -1..1).
+/// Gyroscope preview for the interface (`gyro::GyroInfo` with the stick normalized to -1..1).
 #[derive(Serialize)]
 struct GyroOutDto {
     active: bool,
     gate_open: bool,
     ratchet: bool,
-    /// Aportación del giro (y del flick stick) al stick derecho, -1..1 (Y positivo = arriba).
+    /// Contribution of the gyro (and flick stick) to the right stick, -1..1 (positive Y = up).
     stick: [f32; 2],
-    /// Velocidad de ratón resultante en píxeles/s (x derecha, y abajo).
+    /// Resulting mouse speed in pixels/s (x right, y down).
     mouse_rate: [f32; 2],
     flick_down: bool,
     flick_active: bool,
-    /// Último ángulo de flick stick detectado (°, 0 = delante, + = derecha).
+    /// Last flick stick angle detected (°, 0 = forward, + = right).
     flick_angle: Option<f32>,
 }
 
@@ -215,13 +215,13 @@ fn recalibrate(engine: State<Engine>) {
     engine.recalibrate();
 }
 
-/// «Calibrar giroscopio»: mide el sesgo en reposo (el resultado llega en `gyro_calib`).
+/// "Calibrate gyroscope": measures the bias at rest (the result arrives in `gyro_calib`).
 #[tauri::command]
 fn calibrate_gyro(engine: State<Engine>) {
     engine.calibrate_gyro();
 }
 
-/// Ajustes de botones y sticks: los globales, o los propios de un perfil si se da su id.
+/// Button and stick settings: the global ones, or a profile's own if its id is given.
 #[tauri::command]
 fn set_tuning(tuning: Tuning, profile_id: Option<String>, engine: State<Engine>) {
     engine.update(move |s| match profile_id {
@@ -230,13 +230,13 @@ fn set_tuning(tuning: Tuning, profile_id: Option<String>, engine: State<Engine>)
     });
 }
 
-/// El perfil vuelve a usar los ajustes globales.
+/// The profile goes back to using the global settings.
 #[tauri::command]
 fn clear_profile_tuning(id: String, engine: State<Engine>) {
     engine.update(move |s| if let Some(p) = s.profiles.iter_mut().find(|p| p.id == id) { p.tuning = None });
 }
 
-/// Lo que se comparte entre equipos: ajustes de botones, perfiles y salida (no las preferencias del sistema).
+/// What is shared between computers: button settings, profiles and output (not the system preferences).
 #[derive(Serialize, serde::Deserialize, Default)]
 struct Shareable {
     #[serde(default)]
@@ -260,19 +260,19 @@ fn import_settings(json: String, engine: State<Engine>) -> Result<usize, String>
     if sh.output.is_none() && sh.tuning.is_none() && sh.profiles.is_none() {
         return Err("El texto no parece una configuración de Cloakpad (faltan output, tuning y profiles).".into());
     }
-    // Recuento tras sanear, igual que quedará guardado.
+    // Count after sanitizing, same as it will be saved.
     let n = sh.profiles.as_ref().map_or(0, |p| {
         cloakpad_core::settings::Settings { profiles: p.clone(), ..Default::default() }.sanitized().profiles.len()
     });
     engine.update(move |s| {
         if let Some(o) = sh.output { if !o.is_empty() { s.output = o; } }
         if let Some(t) = sh.tuning { s.tuning = t; }
-        if let Some(p) = sh.profiles { s.profiles = p; } // `sanitized` corrige ids, ejecutables y salidas
+        if let Some(p) = sh.profiles { s.profiles = p; } // `sanitized` fixes ids, executables and outputs
     });
     Ok(n)
 }
 
-/// Opciones simples de tipo sí/no.
+/// Simple yes/no options.
 #[tauri::command]
 fn set_option(key: String, on: bool, engine: State<Engine>) {
     engine.update(move |s| match key.as_str() {
@@ -284,13 +284,13 @@ fn set_option(key: String, on: bool, engine: State<Engine>) {
     });
 }
 
-/// Fuerza de la vibración devuelta al mando físico (0–100 %; el motor lo limita).
+/// Strength of the rumble sent back to the physical controller (0–100 %; the engine clamps it).
 #[tauri::command]
 fn set_rumble_strength(value: u8, engine: State<Engine>) {
     engine.update(move |s| s.rumble_strength = value);
 }
 
-/// «Probar vibración»: vibra 0,4 s el mando físico. Devuelve el motivo si no se puede.
+/// "Test rumble": vibrates the physical controller for 0.4 s. Returns the reason if it cannot.
 #[tauri::command]
 async fn test_rumble(engine: State<'_, Engine>) -> Result<(), String> {
     engine.test_rumble()
@@ -317,13 +317,13 @@ fn set_profile_enabled(id: String, on: bool, engine: State<Engine>) {
     engine.update(move |s| if let Some(p) = s.profiles.iter_mut().find(|p| p.id == id) { p.enabled = on });
 }
 
-/// `output` = None → usa la salida global.
+/// `output` = None → uses the global output.
 #[tauri::command]
 fn set_profile_output(id: String, output: Option<String>, engine: State<Engine>) {
     engine.update(move |s| if let Some(p) = s.profiles.iter_mut().find(|p| p.id == id) { p.output = output });
 }
 
-/// «Usar el mando directamente (no emular)» para un perfil.
+/// "Use the controller directly (do not emulate)" for a profile.
 #[tauri::command]
 fn set_profile_passthrough(id: String, on: bool, engine: State<Engine>) {
     engine.update(move |s| if let Some(p) = s.profiles.iter_mut().find(|p| p.id == id) { p.passthrough = on });
@@ -351,7 +351,7 @@ fn fix(what: String, engine: State<Engine>) {
     engine.fix(&what);
 }
 
-/// «Restaurar mi mando»: apaga Cloak y fuerza la restauración de HidHide. Devuelve el motivo si falla.
+/// "Restore my controller": turns Cloak off and forces the HidHide restore. Returns the reason if it fails.
 #[tauri::command]
 async fn restore_now(engine: State<'_, Engine>) -> Result<String, String> {
     engine.restore_now()
@@ -362,30 +362,30 @@ fn dismiss_recovery(engine: State<Engine>) {
     engine.dismiss_recovery();
 }
 
-/// Abre una página de descarga de la lista cerrada de `launch::ALLOWED_URLS`.
+/// Opens a download page from the closed list in `launch::ALLOWED_URLS`.
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
     launch::open_url(&url)
 }
 
-/// Resultado de «Instalar por mí» para la interfaz (que traduce `code`; `detail` es solo diagnóstico).
+/// Result of "Install for me" for the interface (which translates `code`; `detail` is diagnostic only).
 #[derive(Serialize)]
 struct InstallReply {
     ok: bool,
-    /// `ok` | `reboot` | `dry_run` | código de error (`network`, `bad_signature`, `uac_cancelled`…)
+    /// `ok` | `reboot` | `dry_run` | error code (`network`, `bad_signature`, `uac_cancelled`…)
     code: String,
     detail: String,
     ready: bool,
 }
 
-/// «Instalar por mí»: descarga el instalador oficial de HidHide/ViGEmBus, comprueba su firma y lo ejecuta con UAC.
-/// Única conexión de red de la app; solo la inicia el botón del asistente. Con `CLOAKPAD_INSTALL_DRYRUN=1` en el
-/// entorno hace todo menos ejecutar el instalador (pruebas).
+/// "Install for me": downloads the official HidHide/ViGEmBus installer, checks its signature and runs it with UAC.
+/// The app's only network connection; only the wizard button starts it. With `CLOAKPAD_INSTALL_DRYRUN=1` in the
+/// environment it does everything except run the installer (tests).
 #[tauri::command]
 async fn install_component(id: String, app: AppHandle) -> InstallReply {
     use tauri::Emitter;
     let Some(c) = install::Component::from_id(&id) else {
-        return InstallReply { ok: false, code: "failed".into(), detail: "componente desconocido".into(), ready: false };
+        return InstallReply { ok: false, code: "failed".into(), detail: "unknown component".into(), ready: false };
     };
     let dry = std::env::var("CLOAKPAD_INSTALL_DRYRUN").is_ok_and(|v| v == "1");
     let r = tauri::async_runtime::spawn_blocking(move || {
@@ -398,13 +398,13 @@ async fn install_component(id: String, app: AppHandle) -> InstallReply {
     }
 }
 
-/// Abre «Dispositivos de juego» de Windows para ver el mando virtual sin abrir un juego.
+/// Opens Windows "Game Controllers" to see the virtual controller without opening a game.
 #[tauri::command]
 fn open_game_controllers() -> Result<(), String> {
     launch::open_game_controllers()
 }
 
-/// El asistente de primer uso se terminó o se cerró.
+/// The first-run wizard was finished or closed.
 #[tauri::command]
 fn set_onboarded(engine: State<Engine>) {
     engine.update(|s| s.onboarded = true);
@@ -421,13 +421,13 @@ fn set_autostart(on: bool) -> Result<bool, String> {
     Ok(autostart::is_enabled())
 }
 
-/// Con Cloak activo, cerrar la ventana la manda a la bandeja en vez de apagar el mando virtual.
+/// With Cloak active, closing the window sends it to the tray instead of shutting down the virtual controller.
 fn keep_in_tray(app: &AppHandle) -> bool {
     let s = app.state::<Engine>().snapshot();
     s.enabled && s.settings.keep_in_tray_when_active && !s.crashed
 }
 
-/// Botón X de la barra de título propia (el cierre del sistema pasa por `on_window_event`).
+/// X button of the custom title bar (the system close goes through `on_window_event`).
 #[tauri::command]
 fn close_window(window: tauri::WebviewWindow, app: AppHandle) {
     if keep_in_tray(&app) { let _ = window.hide(); } else { app.exit(0); }
@@ -441,7 +441,7 @@ fn show_window(app: &AppHandle) {
     }
 }
 
-/// «Encendido» para el usuario: activo, o pausado por un perfil «mando directo» (sigue pedido).
+/// "On" for the user: active, or paused by a "direct controller" profile (still requested).
 fn cloak_on(s: &cloakpad_core::engine::Snapshot) -> bool { s.enabled || s.paused_by.is_some() }
 
 fn toggle_cloak(app: &AppHandle) {
@@ -449,8 +449,8 @@ fn toggle_cloak(app: &AppHandle) {
     engine.set_manual(!cloak_on(&engine.snapshot()));
 }
 
-/// Entrada «Restaurar mi mando» de la bandeja: en un hilo, porque espera al motor.
-/// El resultado queda en el mensaje de estado y se muestra la ventana para que se vea.
+/// Tray entry "Restore my controller": on a thread, because it waits for the engine.
+/// The result stays in the status message and the window is shown so it can be seen.
 fn restore_from_tray(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
@@ -484,7 +484,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     if let Some(icon) = app.default_window_icon() { b = b.icon(icon.clone()); }
     b.build(app)?;
 
-    // El texto del menú y el tooltip siguen el estado real y el idioma elegido en la interfaz.
+    // The menu text and tooltip follow the real state and the language chosen in the interface.
     app.manage(TrayItems { open, toggle, restore, quit });
     let app = app.clone();
     std::thread::spawn(move || {
@@ -501,9 +501,9 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-// ── localización de la bandeja ──
-// El idioma lo decide la interfaz (selector de Ajustes, guardado en localStorage) y lo manda con
-// `set_language` al arrancar y al cambiarlo. Hasta entonces, español.
+// ── tray localization ──
+// The language is decided by the interface (Settings selector, stored in localStorage) and sent with
+// `set_language` at startup and on change. Until then, Spanish.
 struct TrayItems {
     open: MenuItem<tauri::Wry>,
     toggle: MenuItem<tauri::Wry>,
@@ -513,7 +513,7 @@ struct TrayItems {
 
 static TRAY_LANG: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
-/// (abrir, activar, desactivar, restaurar, salir, tooltip con Cloak activo). Añadir un idioma = una fila aquí.
+/// (open, turn on, turn off, restore, quit, tooltip with Cloak active). Adding a language = one row here.
 fn tray_labels(lang: &str) -> [&'static str; 6] {
     match lang {
         "en" => ["Open Cloakpad", "Turn Cloak on", "Turn Cloak off", "Restore my controller", "Quit", "Cloakpad — Cloak on"],
@@ -541,7 +541,7 @@ fn refresh_tray(app: &AppHandle) {
     }
 }
 
-/// La interfaz avisa de su idioma (al arrancar y al cambiarlo) para traducir el menú de la bandeja.
+/// The interface reports its language (at startup and on change) to translate the tray menu.
 #[tauri::command]
 fn set_language(lang: String, app: AppHandle) {
     if let Ok(mut l) = TRAY_LANG.lock() { *l = lang; }
@@ -550,27 +550,27 @@ fn set_language(lang: String, app: AppHandle) {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // Proceso de prueba del diagnóstico (copia de este exe lanzada desde %TEMP%): no abre ventana.
+    // Diagnostic probe process (copy of this exe launched from %TEMP%): opens no window.
     if args.first().map(String::as_str) == Some("--probe-visible") {
         std::process::exit(diag::probe_main(args.get(1).map(String::as_str).unwrap_or("")));
     }
     let minimized = args.iter().any(|a| a == "--minimized");
 
-    // Una sola copia: la segunda solo trae al frente la primera. Se comprueba ANTES de crear el
-    // motor, que restaura/modifica HidHide.
+    // Single instance: the second one only brings the first to the front. Checked BEFORE creating the
+    // engine, which restores/modifies HidHide.
     let Some(_lock) = InstanceLock::acquire() else {
-        // Un arranque automático (--minimized) no debe sacar la ventana de la instancia en bandeja.
+        // An automatic start (--minimized) must not bring up the window of the instance in the tray.
         if !minimized { lock::focus_primary(); }
         return;
     };
 
-    // Registro local (sin red) e informe de cierre inesperado: ver docs/FEEDBACK-AND-PRIVACY.md.
+    // Local log (no network) and unexpected-exit report: see docs/FEEDBACK-AND-PRIVACY.md.
     applog::init();
     applog::install_panic_hook(env!("CARGO_PKG_VERSION"));
     applog::begin_session(env!("CARGO_PKG_VERSION"));
     applog::info(format!(
-        "Cloakpad {} arrancado · {} · {}{}",
-        env!("CARGO_PKG_VERSION"), cloakpad_core::report::os_description(), if cfg!(debug_assertions) { "compilación debug" } else { "compilación release" },
+        "Cloakpad {} started · {} · {}{}",
+        env!("CARGO_PKG_VERSION"), cloakpad_core::report::os_description(), if cfg!(debug_assertions) { "debug build" } else { "release build" },
         if minimized { " · --minimized" } else { "" }
     ));
 
@@ -595,14 +595,14 @@ fn main() {
             }
         })
         .setup(move |app| {
-            // En Linux, tray-icon carga libayatana-appindicator en tiempo de ejecución y entra en pánico si falta:
-            // se captura para seguir sin bandeja (en Windows nunca ocurre).
+            // On Linux, tray-icon loads libayatana-appindicator at runtime and panics if it is missing:
+            // it is caught so we carry on without a tray (never happens on Windows).
             match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| setup_tray(app.handle()))) {
                 Ok(Ok(())) => {}
-                Ok(Err(e)) => eprintln!("No se pudo crear el icono de bandeja: {e}"),
-                Err(_) => eprintln!("No se pudo crear el icono de bandeja (en Linux instala libayatana-appindicator3)."),
+                Ok(Err(e)) => eprintln!("Could not create the tray icon: {e}"),
+                Err(_) => eprintln!("Could not create the tray icon (on Linux install libayatana-appindicator3)."),
             }
-            // Sin bandeja no se puede arrancar oculto: nadie podría abrir la ventana.
+            // Without a tray we cannot start hidden: nobody could open the window.
             let has_tray = app.handle().tray_by_id("main").is_some();
             if !(minimized && has_tray) { show_window(app.handle()); }
             // Local control (CLI/MCP) only if the user switched it on in an earlier session.
@@ -610,10 +610,10 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error al construir la aplicación")
+        .expect("error while building the application")
         .run(|app, event| {
             if let RunEvent::Exit = event {
-                // Al cerrar: cerrar el canal de control local y detener el motor, que restaura las listas de HidHide.
+                // On exit: close the local control channel and stop the engine, which restores the HidHide lists.
                 app.state::<control::ControlHost>().stop();
                 app.state::<Engine>().shutdown();
                 lock::clear_pid_file();

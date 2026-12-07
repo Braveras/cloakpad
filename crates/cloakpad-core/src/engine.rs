@@ -1,9 +1,8 @@
-//! Motor: un hilo que detecta mandos, lee el elegido y, según la política (botón del usuario +
-//! perfiles por juego), lo oculta con HidHide y emite el mando virtual. Publica un `Snapshot`.
+//! Engine: one thread that detects controllers, reads the chosen one and, according to the policy (user button +
+//! per-game profiles), hides it with HidHide and emits the virtual controller. Publishes a `Snapshot`.
 //!
-//! Todo lo que toca el ocultador (HidHide en Windows, que solo admite un handle abierto) vive en este
-//! hilo, y la
-//! interfaz se comunica con él por un canal, así que no hay candados que se puedan envenenar.
+//! Everything that touches the hider (HidHide on Windows, which only allows one open handle) lives in this
+//! thread, and the UI talks to it over a channel, so there are no locks that can be poisoned.
 use crate::{
     applog, cloak,
     devices::{self, DeviceInfo, Input},
@@ -23,7 +22,7 @@ use std::sync::{mpsc, Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-/// Descripción de un mando físico para la interfaz.
+/// Description of a physical controller for the UI.
 #[derive(Clone, Debug)]
 pub struct DeviceView {
     pub id: String,
@@ -32,9 +31,9 @@ pub struct DeviceView {
     pub pid: u16,
     pub family: &'static str,
     pub verified: bool,
-    /// El mando entrega movimiento (giroscopio + acelerómetro).
+    /// The controller provides motion (gyroscope + accelerometer).
     pub has_motion: bool,
-    /// Conexión: "usb" | "bluetooth" | "unknown".
+    /// Connection: "usb" | "bluetooth" | "unknown".
     pub bus: &'static str,
 }
 
@@ -44,73 +43,73 @@ impl From<&DeviceInfo> for DeviceView {
     }
 }
 
-/// Estado de la última recalibración, para que la interfaz pueda dar feedback.
+/// State of the last recalibration, so the UI can give feedback.
 #[derive(Clone, Debug)]
 pub struct Calib {
-    /// Contador: cambia en cada recalibración (la interfaz lo usa para mostrar un aviso nuevo).
+    /// Counter: changes on every recalibration (the UI uses it to show a new notice).
     pub id: u32,
     /// "running" | "done" | "warn" | "na" | "error"
     pub state: &'static str,
     pub text: String,
 }
 
-/// Aviso persistente: la sesión anterior terminó sin restaurar HidHide (cierre inesperado).
-/// Se mantiene hasta que el usuario lo descarta.
+/// Persistent notice: the previous session ended without restoring HidHide (unexpected close).
+/// It stays until the user dismisses it.
 #[derive(Clone, Debug)]
 pub struct Recovery {
-    /// `true` = el mando ya se restauró; `false` = falló y se sigue reintentando.
+    /// `true` = the controller has been restored; `false` = it failed and retrying continues.
     pub ok: bool,
     pub text: String,
 }
 
 #[derive(Clone, Debug)]
 pub struct Snapshot {
-    /// El mecanismo que oculta el mando está disponible (HidHide en Windows, evdev en Linux).
-    /// El nombre del campo se conserva por compatibilidad con la interfaz.
+    /// The mechanism that hides the controller is available (HidHide on Windows, evdev on Linux).
+    /// The field name is kept for compatibility with the UI.
     pub hidhide_ok: bool,
-    /// El mecanismo que crea el mando virtual está disponible (ViGEmBus en Windows, uinput en Linux).
+    /// The mechanism that creates the virtual controller is available (ViGEmBus on Windows, uinput on Linux).
     pub vigem_ok: bool,
     pub pad_connected: bool,
-    /// Cloak está activo ahora (por el botón o por un perfil).
+    /// Cloak is active now (through the button or a profile).
     pub enabled: bool,
-    /// Lo que el usuario pidió con el botón (puede diferir de `enabled` por los perfiles).
+    /// What the user asked for with the button (may differ from `enabled` because of profiles).
     pub manual: bool,
-    /// Activo gracias a un perfil, no al botón.
+    /// Active thanks to a profile, not the button.
     pub auto: bool,
     pub profile: Option<String>,
-    /// Perfil «usar el mando directamente» que tiene a Cloak en pausa (ver `policy::Decision::paused_by`).
+    /// "Use the controller directly" profile that has Cloak paused (see `policy::Decision::paused_by`).
     pub paused_by: Option<String>,
     pub hidden: bool,
     pub virtual_connected: bool,
     pub xinput_slot: Option<u32>,
-    /// Lo que ven los juegos (tras remapeo y ajustes).
+    /// What games see (after remapping and tuning).
     pub state: Option<PadState>,
-    /// Lo que entrega el mando físico (ya normalizado, sin ajustes del usuario).
+    /// What the physical controller delivers (already normalised, without user tuning).
     pub raw: Option<PadState>,
     pub calib: Option<Calib>,
-    /// Batería del mando físico (si el modelo la informa y ya se ha leído).
+    /// Battery of the physical controller (if the model reports it and it has been read).
     pub battery: Option<Battery>,
-    /// Último movimiento del mando físico (giroscopio en °/s sin sesgo, acelerómetro en g), si el modelo lo tiene.
+    /// Latest motion of the physical controller (gyroscope in °/s without bias, accelerometer in g), if the model has it.
     pub motion: Option<Motion>,
-    /// Estado de la última calibración del giroscopio (mismo formato que `calib`).
+    /// State of the last gyroscope calibration (same format as `calib`).
     pub gyro_calib: Option<Calib>,
-    /// Vista previa en vivo del giroscopio: salida resultante, puerta, ratchet y flick stick (`gyro::GyroInfo`).
+    /// Live gyroscope preview: resulting output, gate, ratchet and flick stick (`gyro::GyroInfo`).
     pub gyro_info: crate::gyro::GyroInfo,
-    /// La plataforma puede mover el ratón (giroscopio → ratón).
+    /// The platform can move the mouse (gyroscope → mouse).
     pub mouse_supported: bool,
-    /// Restauración tras un cierre inesperado, pendiente de que el usuario la descarte.
+    /// Restoration after an unexpected close, waiting for the user to dismiss it.
     pub recovery: Option<Recovery>,
     pub hz: f32,
     pub message: String,
-    /// El hilo del motor murió por un error interno: hay que reiniciar la aplicación.
+    /// The engine thread died from an internal error: the application must be restarted.
     pub crashed: bool,
-    /// La capa Shift está activa (el botón Shift configurado está pulsado).
+    /// The Shift layer is active (the configured Shift button is pressed).
     pub shift_active: bool,
-    /// El mando de entrada en uso admite vibración (y se le puede devolver la del juego).
+    /// The input controller in use supports rumble (and the game's rumble can be sent back to it).
     pub rumble_supported: bool,
-    /// Mando de entrada en uso.
+    /// Input controller in use.
     pub input: Option<DeviceView>,
-    /// Todos los mandos detectados (para elegir).
+    /// All detected controllers (to choose from).
     pub devices: Vec<DeviceView>,
     pub output: OutputKind,
     pub settings: Settings,
@@ -135,14 +134,14 @@ enum Cmd {
     Update(Update),
     Select(Option<String>),
     Recalibrate,
-    /// Mide el sesgo del giroscopio con el mando quieto.
+    /// Measures the gyroscope bias with the controller at rest.
     CalibrateGyro,
     Diagnose(mpsc::Sender<Vec<Check>>),
     Fix(String),
-    /// Desactiva Cloak y fuerza la restauración de HidHide desde la copia de seguridad.
+    /// Turns Cloak off and forces the restoration of HidHide from the backup.
     RestoreNow(mpsc::Sender<Result<String, String>>),
     DismissRecovery,
-    /// Vibra 0,4 s el mando físico (verifica que el informe se envía) y responde con el resultado.
+    /// Rumbles the physical controller for 0.4 s (verifies that the report is sent) and replies with the result.
     TestRumble(mpsc::Sender<Result<(), String>>),
 }
 
@@ -160,25 +159,25 @@ pub struct Engine {
 }
 
 impl Engine {
-    /// Arranca el motor. El llamador debe haber obtenido antes el `InstanceLock`: este motor
-    /// restaura/modifica HidHide y dos motores a la vez se pisarían.
+    /// Starts the engine. The caller must have acquired the `InstanceLock` first: this engine
+    /// restores/modifies HidHide and two engines at once would step on each other.
     pub fn start() -> Self {
         let (mut settings, warn) = Settings::load();
         settings = settings.sanitized();
         let mut msg = warn.unwrap_or_default();
-        if !msg.is_empty() { applog::warn(format!("Ajustes: {msg}")); }
+        if !msg.is_empty() { applog::warn(format!("Settings: {msg}")); }
         applog::info(format!(
-            "Ajustes cargados: salida {}, {} perfil(es), vibración {}, giroscopio {:?}",
+            "Settings loaded: output {}, {} profile(s), rumble {}, gyroscope {:?}",
             settings.output, settings.profiles.len(), settings.rumble_enabled, settings.tuning.gyro.mode
         ));
         let mut recovery = None;
-        // Si una sesión anterior murió sin restaurar HidHide, lo arreglamos antes de nada.
+        // If a previous session died without restoring HidHide, fix that before anything else.
         if cloak::has_pending_backup() {
             let (r, ok) = match cloak::restore() {
                 Ok(()) => ("Se restauró la configuración de HidHide de una sesión anterior.".to_string(), true),
                 Err(e) => (format!("No se pudo restaurar HidHide de una sesión anterior: {e}"), false),
             };
-            if ok { applog::warn(format!("Restauración al arrancar: {r}")); } else { applog::error(format!("Restauración al arrancar: {r}")); }
+            if ok { applog::warn(format!("Restore at startup: {r}")); } else { applog::error(format!("Restore at startup: {r}")); }
             recovery = Some(Recovery {
                 ok,
                 text: if ok { "Cloakpad se cerró mal la última vez; tu mando se ha restaurado.".into() }
@@ -195,8 +194,8 @@ impl Engine {
         let thread = std::thread::spawn(move || {
             let r = catch_unwind(AssertUnwindSafe(|| worker(&s, rx, settings)));
             if r.is_err() {
-                applog::error("El hilo del motor terminó por un error interno (pánico); se muestra el aviso en la interfaz.");
-                // Al desenrollar se soltaron la emulación y el guard: HidHide ya está restaurado.
+                applog::error("The engine thread ended with an internal error (panic); the notice is shown in the UI.");
+                // Unwinding dropped the emulation and the guard: HidHide is already restored.
                 let mut sn = lock(&s.snap);
                 sn.crashed = true;
                 sn.enabled = false;
@@ -212,35 +211,35 @@ impl Engine {
     fn send(&self, c: Cmd) { let _ = lock(&self.tx).send(c); }
 
     pub fn snapshot(&self) -> Snapshot { lock(&self.shared.snap).clone() }
-    /// Botón principal del usuario.
+    /// The user's main button.
     pub fn set_manual(&self, on: bool) { self.send(Cmd::Manual(on)); }
-    /// Cambia ajustes de forma atómica dentro del motor (se sanean y se guardan).
+    /// Changes settings atomically inside the engine (they are sanitised and saved).
     pub fn update(&self, f: impl FnOnce(&mut Settings) + Send + 'static) { self.send(Cmd::Update(Box::new(f))); }
-    /// Elige el mando de entrada por su id; `None` = automático.
+    /// Chooses the input controller by its id; `None` = automatic.
     pub fn select_device(&self, id: Option<String>) { self.send(Cmd::Select(id)); }
     pub fn recalibrate(&self) { self.send(Cmd::Recalibrate); }
-    /// «Calibrar giroscopio»: el estado va a `Snapshot::gyro_calib`. Bloquea el motor ~0,8 s.
+    /// "Calibrate gyroscope": the state goes to `Snapshot::gyro_calib`. Blocks the engine for ~0.8 s.
     pub fn calibrate_gyro(&self) { self.send(Cmd::CalibrateGyro); }
     pub fn fix(&self, what: &str) { self.send(Cmd::Fix(what.to_string())); }
-    /// El usuario descarta el aviso de «cierre inesperado».
+    /// The user dismisses the "unexpected close" notice.
     pub fn dismiss_recovery(&self) { self.send(Cmd::DismissRecovery); }
 
-    /// «Probar vibración»: vibra 0,4 s el mando físico y se apaga solo. Devuelve el motivo si no se puede.
+    /// "Test rumble": rumbles the physical controller for 0.4 s and stops by itself. Returns the reason if it cannot.
     pub fn test_rumble(&self) -> Result<(), String> {
         let (tx, rx) = mpsc::channel();
         self.send(Cmd::TestRumble(tx));
         rx.recv_timeout(Duration::from_secs(5)).unwrap_or_else(|_| Err("El motor no respondió a tiempo.".into()))
     }
 
-    /// «Restaurar mi mando»: apaga Cloak (suelta el mando virtual) y fuerza la restauración de las
-    /// listas de HidHide desde la copia. Se ejecuta en el hilo del motor (único dueño de HidHide).
+    /// "Restore my controller": turns Cloak off (drops the virtual controller) and forces the restoration of the
+    /// HidHide lists from the backup. Runs in the engine thread (the only owner of HidHide).
     pub fn restore_now(&self) -> Result<String, String> {
         let (tx, rx) = mpsc::channel();
         self.send(Cmd::RestoreNow(tx));
         rx.recv_timeout(Duration::from_secs(15)).unwrap_or_else(|_| Err("El motor no respondió a tiempo.".into()))
     }
 
-    /// Ejecuta el diagnóstico en el hilo del motor. Bloquea hasta 15 s.
+    /// Runs the diagnostics in the engine thread. Blocks for up to 15 s.
     pub fn diagnose(&self) -> Vec<Check> {
         let (tx, rx) = mpsc::channel();
         self.send(Cmd::Diagnose(tx));
@@ -249,12 +248,12 @@ impl Engine {
         })
     }
 
-    /// Detiene el hilo y espera a que restaure HidHide. Idempotente.
+    /// Stops the thread and waits for it to restore HidHide. Idempotent.
     pub fn shutdown(&self) {
         self.shared.quit.store(true, std::sync::atomic::Ordering::SeqCst);
         if let Some(t) = lock(&self.thread).take() {
             let _ = t.join();
-            applog::info("Motor detenido (HidHide restaurado).");
+            applog::info("Engine stopped (HidHide restored).");
         }
     }
 }
@@ -263,35 +262,35 @@ impl Drop for Engine {
     fn drop(&mut self) { self.shutdown(); }
 }
 
-/// «DualSense 054C:0CE6 (usb)»: modelo, VID:PID y conexión (sin identificadores del equipo).
+/// "DualSense 054C:0CE6 (usb)": model, VID:PID and connection (without machine identifiers).
 fn describe_device(d: &DeviceInfo) -> String {
-    format!("{} {:04X}:{:04X} ({}, modelo {})", d.name, d.vid, d.pid, d.bus.id(), d.model.id())
+    format!("{} {:04X}:{:04X} ({}, model {})", d.name, d.vid, d.pid, d.bus.id(), d.model.id())
 }
 
-/// Anota en el registro los mandos que aparecen o desaparecen respecto a la última vez.
+/// Logs the controllers that appear or disappear compared with last time.
 fn log_device_changes(devices: &[DeviceInfo], logged: &mut Vec<String>) {
     let now: Vec<String> = devices.iter().map(describe_device).collect();
-    for d in &now { if !logged.contains(d) { applog::info(format!("Mando detectado: {d}")); } }
-    for d in logged.iter() { if !now.contains(d) { applog::info(format!("Mando ya no detectado: {d}")); } }
+    for d in &now { if !logged.contains(d) { applog::info(format!("Controller detected: {d}")); } }
+    for d in logged.iter() { if !now.contains(d) { applog::info(format!("Controller no longer detected: {d}")); } }
     *logged = now;
 }
 
 fn output_of(id: &str) -> OutputKind { OutputKind::from_id(id).unwrap_or(OutputKind::Xbox360) }
 
-/// Qué mando usar: el elegido por id; si no está, uno del mismo modelo que el preferido; si no, el primero.
+/// Which controller to use: the one chosen by id; if absent, one of the same model as the preferred; otherwise the first.
 pub fn pick_device<'a>(devices: &'a [DeviceInfo], sel: Option<&str>, pref_model: Option<&str>) -> Option<&'a DeviceInfo> {
     sel.and_then(|id| devices.iter().find(|d| d.id == id))
         .or_else(|| pref_model.and_then(|m| devices.iter().find(|d| d.model.id() == m)))
         .or_else(|| devices.first())
 }
 
-/// Todo lo que existe solo mientras hay emulación. Al soltarlo: se desconecta el mando virtual
-/// y, por el orden de campos, después se restauran las listas de HidHide.
+/// Everything that exists only while emulating. When dropped: the virtual controller is unplugged and,
+/// because of field order, the HidHide lists are restored afterwards.
 struct Emulation {
     vpad: VirtualPad,
     kind: OutputKind,
     slot: Option<u32>,
-    /// Vibración que piden los juegos al mando virtual (si el backend/salida la notifica).
+    /// Rumble the games request from the virtual controller (if the backend/output reports it).
     vib_rx: Option<std::sync::mpsc::Receiver<Vibration>>,
     _guard: HideGuard,
 }
@@ -301,8 +300,8 @@ impl Drop for Emulation {
 }
 
 fn start_emulation(dev: &DeviceInfo, kind: OutputKind) -> Result<Emulation, String> {
-    // Antes de ocultar nada: si el mando virtual no está disponible (ViGEmBus / uinput), ocultar el
-    // físico solo dejaría al usuario sin mando.
+    // Before hiding anything: if the virtual controller is not available (ViGEmBus / uinput), hiding the
+    // physical one would just leave the user without a controller.
     platform::virtual_check()?;
     let guard = HideGuard::hide_all(&dev.all_ids).map_err(|e| format!("No se pudo ocultar el mando con {HIDER_NAME}: {e}"))?;
     let mut vpad = VirtualPad::plug(kind)?;
@@ -311,14 +310,14 @@ fn start_emulation(dev: &DeviceInfo, kind: OutputKind) -> Result<Emulation, Stri
     Ok(Emulation { vpad, kind, slot, vib_rx, _guard: guard })
 }
 
-/// Vibración de PlayStation (DualShock 4 / DualSense): sin contrastar con hardware, desactivada.
+/// PlayStation rumble (DualShock 4 / DualSense): not verified on hardware, disabled.
 const EXPERIMENTAL_PS_RUMBLE: bool = false;
-/// Duración y fuerza (antes de aplicar el ajuste) de «Probar vibración».
+/// Duration and strength (before applying the setting) of "Test rumble".
 const TEST_RUMBLE_MS: u64 = 400;
 const TEST_RUMBLE: Vibration = Vibration { large: 255, small: 200 };
 
-/// Apaga la vibración del mando físico (siempre, aunque ya constara apagada). Los errores se ignoran:
-/// si el mando ya no está, no hay nada que apagar.
+/// Turns off the physical controller's rumble (always, even if it was already recorded as off). Errors are ignored:
+/// if the controller is gone, there is nothing to turn off.
 fn silence(pad: &Option<Input>, drv: &mut Option<RumbleDriver>, now_ms: u64) {
     if let (Some(p), Some(d)) = (pad, drv) { let _ = p.send_report(&d.off(now_ms)); }
 }
@@ -358,7 +357,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
     let mut cur: Option<DeviceInfo> = None;
     let mut emu: Option<Emulation> = None;
     let mut devices: Vec<DeviceInfo> = Vec::new();
-    let mut last_scan: Option<Instant> = None; // None = escanear ya
+    let mut last_scan: Option<Instant> = None; // None = scan now
     let (mut win_start, mut win_count) = (Instant::now(), 0u32);
     let mut failed_at: Option<Instant> = None;
     let mut restore_at: Option<Instant> = None;
@@ -376,33 +375,33 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
     let mut test_until: Option<u64> = None;
     let mut tstate = TuningState::default();
     let (mut emu_prev, mut shift_now, mut rumble_failed) = (false, false, false);
-    // Estado ya anotado en el registro (solo se escriben los cambios, nunca una línea por ciclo).
+    // State already logged (only changes are written, never one line per cycle).
     let mut logged_devs: Vec<String> = Vec::new();
     let mut logged_drivers: Option<(bool, bool)> = None;
     let mut logged_emu: Option<(OutputKind, String)> = None;
     let mut last_start_err = String::new();
 
     while !sh.quit.load(Ordering::SeqCst) {
-        // 1. Órdenes de la interfaz.
+        // 1. Commands from the UI.
         while let Ok(cmd) = rx.try_recv() {
             match cmd {
-                Cmd::Manual(on) => { policy.set_manual(on); last_policy = None; } // reflejarlo ya, no en 500 ms
+                Cmd::Manual(on) => { policy.set_manual(on); last_policy = None; } // reflect it now, not in 500 ms
                 Cmd::Update(f) => {
                     let device_model = settings.device_model.clone();
                     let auto_before = settings.auto_center;
                     f(&mut settings);
-                    settings.device_model = device_model; // lo gestiona el motor
+                    settings.device_model = device_model; // managed by the engine
                     settings = settings.sanitized();
                     if let Err(e) = settings.save() {
-                        applog::error(format!("No se pudieron guardar los ajustes: {e}"));
+                        applog::error(format!("Could not save the settings: {e}"));
                         say(format!("No se pudieron guardar los ajustes: {e}"));
                     }
                     if settings.auto_center != auto_before {
-                        // la medida del centro tarda 0,5 s: que el mando virtual no se quede con el último frame
+                        // measuring the centre takes 0.5 s: don't let the virtual controller keep the last frame
                         if let Some(e) = emu.as_mut() { e.vpad.update(&PadState::default()); }
                         if let Some(p) = pad.as_mut() { p.set_auto_center(settings.auto_center); }
                     }
-                    last_policy = None; // reevaluar ya
+                    last_policy = None; // re-evaluate now
                 }
                 Cmd::Select(id) => {
                     settings.device_model = id.as_ref().and_then(|i| devices.iter().find(|d| &d.id == i)).map(|d| d.model.id().to_string());
@@ -431,7 +430,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                             if let Some(e) = emu.as_mut() { e.vpad.update(&PadState::default()); }
                             match p.recalibrate() {
                                 Some(r) if r.left_ok && r.right_ok => set("done", r.describe()),
-                                Some(r) => { applog::warn(format!("Calibración de sticks dudosa: {}", r.describe())); set("warn", r.describe()) }
+                                Some(r) => { applog::warn(format!("Doubtful stick calibration: {}", r.describe())); set("warn", r.describe()) }
                                 None => set("na", "Este mando no necesita calibración.".into()),
                             }
                         }
@@ -451,9 +450,9 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                                     let n = noise.iter().cloned().fold(0.0f32, f32::max);
                                     set("done", format!("Giroscopio calibrado: sesgo ({:.2}, {:.2}, {:.2}) °/s, ruido {:.2} °/s.", bias[0], bias[1], bias[2], n));
                                 }
-                                Some(O::NoData { .. }) => { applog::error("Calibración del giroscopio fallida: no llegaron lecturas de movimiento."); set("error", "No llegaron lecturas de movimiento del mando.".into()) }
+                                Some(O::NoData { .. }) => { applog::error("Gyroscope calibration failed: no motion readings arrived."); set("error", "No llegaron lecturas de movimiento del mando.".into()) }
                                 Some(O::Moved { .. }) => {
-                                    applog::warn("Calibración del giroscopio fallida: el mando se movió; se mantiene el sesgo anterior.");
+                                    applog::warn("Gyroscope calibration failed: the controller moved; the previous bias is kept.");
                                     set("warn", "El mando se movió durante la calibración del giroscopio; se mantiene el sesgo anterior. Déjalo quieto sobre la mesa y repite.".into())
                                 }
                                 None => set("na", "Este mando no tiene giroscopio compatible.".into()),
@@ -462,7 +461,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     }
                 }
                 Cmd::Diagnose(tx) => {
-                    if let Some(e) = emu.as_mut() { e.vpad.update(&PadState::default()); } // sin botones colgados durante la prueba
+                    if let Some(e) = emu.as_mut() { e.vpad.update(&PadState::default()); } // no stuck buttons during the test
                     let facts = diag::Facts {
                         hider_ok: if emu.is_some() { None } else { Some(platform::hider_ready()) },
                         virtual_ok: platform::virtual_ready(),
@@ -474,8 +473,8 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     let _ = tx.send(diag::run(&facts));
                 }
                 Cmd::RestoreNow(tx) => {
-                    // Primero se apaga Cloak (también frente a un perfil que lo mantenga activo) y se
-                    // suelta la emulación, que ya restaura por su cuenta; después se fuerza lo que quede.
+                    // First Cloak is turned off (also against a profile that keeps it active) and the
+                    // emulation is dropped, which already restores on its own; then whatever remains is forced.
                     policy.set_manual(false);
                     decision = policy.tick(t0.elapsed().as_millis() as u64, &running_cache, &settings);
                     last_policy = None;
@@ -488,8 +487,8 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                         Err(e) => Err(format!("No se pudo restaurar {HIDER_NAME}: {e}. Comprueba que {HIDER_NAME} esté instalado y reinicia el equipo si acabas de instalarlo.")),
                     };
                     match &r {
-                        Ok(m) => applog::info(format!("Restaurar mi mando: {m}")),
-                        Err(m) => applog::error(format!("Restaurar mi mando: {m}")),
+                        Ok(m) => applog::info(format!("Restore my controller: {m}")),
+                        Err(m) => applog::error(format!("Restore my controller: {m}")),
                     }
                     if r.is_ok() {
                         if let Some(rc) = lock(&sh.snap).recovery.as_mut() { rc.ok = true; }
@@ -501,15 +500,15 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                 Cmd::Fix(what) => {
                     if what == "restore" && emu.is_none() {
                         say(match cloak::restore() {
-                            Ok(()) => { applog::info("Diagnóstico → Arreglar: configuración de HidHide restaurada."); "Configuración de HidHide restaurada.".into() }
-                            Err(e) => { applog::error(format!("Diagnóstico → Arreglar: no se pudo restaurar HidHide: {e}")); format!("No se pudo restaurar HidHide: {e}") }
+                            Ok(()) => { applog::info("Diagnostics → Fix: HidHide configuration restored."); "Configuración de HidHide restaurada.".into() }
+                            Err(e) => { applog::error(format!("Diagnostics → Fix: could not restore HidHide: {e}")); format!("No se pudo restaurar HidHide: {e}") }
                         });
                     }
                 }
             }
         }
 
-        // 2. Política: ¿debe estar activo Cloak, con qué salida y ajustes?
+        // 2. Policy: should Cloak be active, with which output and settings?
         if last_policy.is_none_or(|t| t.elapsed() >= POLICY_EVERY) {
             last_policy = Some(Instant::now());
             if !settings.profiles.is_empty() { running_cache = procs::running_exes(); } else { running_cache.clear(); }
@@ -521,7 +520,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
         want_prev = want;
         out_prev = decision.output.clone();
 
-        // 3. Escaneo: cada segundo sin mando abierto; cada 2 s (solo refrescar la lista) con mando y sin emulación.
+        // 3. Scan: every second with no controller open; every 2 s (only refreshing the list) with a controller and no emulation.
         let period = if pad.is_none() { SCAN_FAST } else { SCAN_SLOW };
         if emu.is_none() && last_scan.is_none_or(|t| t.elapsed() > period) {
             last_scan = Some(Instant::now());
@@ -533,11 +532,11 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                 if let Some(d) = pick {
                     match Input::open(&api, &d, settings.auto_center) {
                         Ok(p) => {
-                            applog::info(format!("Mando abierto para lectura: {}", describe_device(&d)));
+                            applog::info(format!("Controller opened for reading: {}", describe_device(&d)));
                             rdrv = RumbleDriver::new(d.model, EXPERIMENTAL_PS_RUMBLE); pad = Some(p); cur = Some(d);
                         }
                         Err(e) => {
-                            applog::error(format!("No se pudo abrir {}: {e}", describe_device(&d)));
+                            applog::error(format!("Could not open {}: {e}", describe_device(&d)));
                             say(format!("No se pudo abrir {}: {e}", d.model.name()))
                         }
                     }
@@ -547,13 +546,13 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
             vigem_ok = platform::virtual_ready();
             if logged_drivers != Some((hidhide_ok, vigem_ok)) {
                 logged_drivers = Some((hidhide_ok, vigem_ok));
-                let st = |b: bool| if b { "disponible" } else { "NO disponible" };
-                let line = format!("Componentes: {} {}, mando virtual {}", HIDER_NAME, st(hidhide_ok), st(vigem_ok));
+                let st = |b: bool| if b { "available" } else { "NOT available" };
+                let line = format!("Components: {} {}, virtual controller {}", HIDER_NAME, st(hidhide_ok), st(vigem_ok));
                 if hidhide_ok && vigem_ok { applog::info(line); } else { applog::warn(line); }
             }
         }
 
-        // 4. Activar / desactivar / cambiar de salida.
+        // 4. Enable / disable / change output.
         if let Some(c) = cur.clone().filter(|_| pad.is_some()) {
             if emu.as_ref().is_some_and(|e| e.kind != out_kind) { emu = None; }
             let retry_ok = failed_at.is_none_or(|t| t.elapsed() >= RETRY_AFTER_FAIL);
@@ -570,7 +569,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     }
                     Err(m) => {
                         failed_at = Some(Instant::now());
-                        if m != last_start_err { applog::error(format!("No se pudo activar Cloak: {m}")); last_start_err = m.clone(); }
+                        if m != last_start_err { applog::error(format!("Could not enable Cloak: {m}")); last_start_err = m.clone(); }
                         say(m);
                     }
                 }
@@ -579,44 +578,44 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                 say("Emulación detenida; mando físico visible de nuevo.".into());
             }
         } else if emu.is_some() {
-            emu = None; // sin mando de entrada no hay nada que emular
+            emu = None; // without an input controller there is nothing to emulate
         }
 
-        // 4b. Si una restauración de HidHide falló al soltar la emulación, la copia sigue en disco:
-        // se reintenta hasta lograrlo (si no, el mando físico quedaría oculto para siempre).
+        // 4b. If a HidHide restore failed when dropping the emulation, the backup is still on disk:
+        // retry until it succeeds (otherwise the physical controller would stay hidden forever).
         if emu.is_none() && cloak::has_pending_backup() && restore_at.is_none_or(|t| t.elapsed() >= RETRY_AFTER_FAIL) {
             restore_at = Some(Instant::now());
             match cloak::restore() {
                 Ok(()) => {
-                    applog::info("Reintento de restauración de HidHide: correcto.");
+                    applog::info("HidHide restore retry: succeeded.");
                     if let Some(rc) = lock(&sh.snap).recovery.as_mut() {
                         rc.ok = true;
                         rc.text = "Cloakpad se cerró mal la última vez; tu mando se ha restaurado.".into();
                     }
                     say("Se restauró HidHide: el mando físico vuelve a estar visible.".into())
                 }
-                Err(e) => { applog::error(format!("No se pudo restaurar HidHide (se reintentará): {e}")); say(format!("No se pudo restaurar HidHide (se reintentará): {e}")) }
+                Err(e) => { applog::error(format!("Could not restore HidHide (will retry): {e}")); say(format!("No se pudo restaurar HidHide (se reintentará): {e}")) }
             }
         }
 
-        // El estado del turbo (toggles, fases) empieza limpio cada vez que se activa o desactiva la emulación.
+        // The turbo state (toggles, phases) starts clean every time the emulation is enabled or disabled.
         if emu.is_some() != emu_prev { emu_prev = emu.is_some(); tstate = TuningState::default(); }
 
-        // 5. Leer una muestra, aplicar los ajustes de botones y reenviarla.
+        // 5. Read a sample, apply the button settings and forward it.
         let (mut lost, mut sample) = (false, None);
         if let Some(p) = &pad {
             match p.poll() {
                 Ok(Some(st)) => {
-                    // lo "crudo" que ve la interfaz va en las posiciones lógicas (tras intercambiar sticks),
-                    // para que coincida con los ajustes por stick (zona muerta, inversión)
+                    // the "raw" the UI sees uses logical positions (after swapping sticks),
+                    // so it matches the per-stick settings (deadzone, inversion)
                     let mut raw = st;
                     if decision.tuning.swap_sticks { std::mem::swap(&mut raw.left, &mut raw.right); }
                     raw_sample = Some(raw);
-                    // movimiento del informe (si el mando tiene IMU): al módulo de giroscopio y a la interfaz
+                    // motion from the report (if the controller has an IMU): to the gyroscope module and the UI
                     let motion = p.take_motion();
                     if motion.is_some() { motion_sample = motion; }
                     let ap = tuning::apply_motion(st, &decision.tuning, t0.elapsed().as_millis() as u64, &mut tstate, motion.as_ref(), emu.is_some() && platform::mouse_supported());
-                    // giroscopio → ratón: solo con Cloak activo (sin él los ajustes no se aplican a nada)
+                    // gyroscope → mouse: only with Cloak active (without it the settings are not applied to anything)
                     if emu.is_some() && ap.mouse != (0, 0) { platform::mouse_move(ap.mouse.0, ap.mouse.1); }
                     gyro_view = ap.gyro;
                     let st = ap.state;
@@ -626,13 +625,13 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     if let Some(e) = emu.as_mut() { e.vpad.update(&st); }
                 }
                 Ok(None) => {}
-                Err(e) => { applog::warn(format!("Error de lectura del mando: {e}")); lost = true }
+                Err(e) => { applog::warn(format!("Controller read error: {e}")); lost = true }
             }
         } else {
             std::thread::sleep(Duration::from_millis(50));
         }
-        // 5b. Vibración: la del juego (o la de la prueba) hacia el mando físico, ≤ 60 informes/s, y siempre apagada
-        // cuando no toca (el juego para, se desactiva Cloak, se pierde el mando o se cierra).
+        // 5b. Rumble: the game's (or the test's) towards the physical controller, ≤ 60 reports/s, and always off
+        // when it should not be on (the game stops, Cloak is disabled, the controller is lost or the app closes).
         let now = t0.elapsed().as_millis() as u64;
         match emu.as_ref() {
             None => game_vib = Vibration::OFF,
@@ -645,8 +644,8 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                 if let Some(rep) = d.step(now, want_vib) {
                     match p.send_report(&rep) {
                         Ok(()) => rumble_failed = false,
-                        // se avisa una vez por racha de fallos, no en cada informe
-                        Err(e) if !rumble_failed => { rumble_failed = true; applog::warn(format!("Error al escribir la vibración en el mando: {e}")); say(format!("No se pudo enviar la vibración al mando: {e}")); }
+                        // warn once per streak of failures, not on every report
+                        Err(e) if !rumble_failed => { rumble_failed = true; applog::warn(format!("Error writing rumble to the controller: {e}")); say(format!("No se pudo enviar la vibración al mando: {e}")); }
                         Err(_) => {}
                     }
                 }
@@ -658,26 +657,26 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
             pad = None;
             rdrv = None;
             shift_now = false;
-            if let Some(c) = cur.take() { applog::info(format!("Mando desconectado o ilegible: {}", describe_device(&c))); }
+            if let Some(c) = cur.take() { applog::info(format!("Controller disconnected or unreadable: {}", describe_device(&c))); }
             last_scan = None;
             say("Mando desconectado.".into());
         }
 
-        // 5c. Registro de Cloak activado / desactivado (solo transiciones).
+        // 5c. Log of Cloak enabled / disabled (transitions only).
         let emu_now = emu.as_ref().map(|e| (e.kind, cur.as_ref().map(describe_device).unwrap_or_default()));
         if emu_now != logged_emu {
             match (&emu_now, &logged_emu) {
                 (Some((k, d)), _) => applog::info(format!(
-                    "Cloak activado: emulando {} desde {}{}", k.name(), d,
-                    decision.profile.as_deref().map(|p| format!(" · perfil {}", applog::proc_tag(p))).unwrap_or_default()
+                    "Cloak enabled: emulating {} from {}{}", k.name(), d,
+                    decision.profile.as_deref().map(|p| format!(" · profile {}", applog::proc_tag(p))).unwrap_or_default()
                 )),
-                (None, Some(_)) => applog::info("Cloak desactivado: mando físico visible de nuevo."),
+                (None, Some(_)) => applog::info("Cloak disabled: physical controller visible again."),
                 (None, None) => {}
             }
             logged_emu = emu_now;
         }
 
-        // 6. Publicar.
+        // 6. Publish.
         let elapsed = win_start.elapsed();
         let mut s = lock(&sh.snap);
         s.enabled = want;
@@ -707,8 +706,8 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
             win_count = 0;
         }
     }
-    silence(&pad, &mut rdrv, t0.elapsed().as_millis() as u64); // el mando no se queda vibrando al cerrar
-    drop(emu); // restaura HidHide al salir
+    silence(&pad, &mut rdrv, t0.elapsed().as_millis() as u64); // the controller must not keep rumbling on close
+    drop(emu); // restores HidHide on exit
 }
 
 #[cfg(test)]
@@ -722,15 +721,15 @@ mod tests {
     }
 
     #[test]
-    fn eleccion_de_mando() {
+    fn controller_choice() {
         let ds = vec![dev("A", PadModel::DualShock4), dev("B", PadModel::SwitchPro), dev("C", PadModel::SwitchPro)];
-        // por id
+        // by id
         assert_eq!(pick_device(&ds, Some("C"), None).unwrap().id, "C");
-        // id que ya no existe → mismo modelo que el preferido
+        // id that no longer exists → same model as the preferred
         assert_eq!(pick_device(&ds, Some("Z"), Some("switchpro")).unwrap().id, "B");
-        // sin preferencias → el primero
+        // no preferences → the first
         assert_eq!(pick_device(&ds, None, None).unwrap().id, "A");
-        // modelo preferido ausente → el primero
+        // preferred model absent → the first
         assert_eq!(pick_device(&ds, None, Some("dualsense")).unwrap().id, "A");
         assert!(pick_device(&[], Some("A"), Some("ds4")).is_none());
     }

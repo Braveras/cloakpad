@@ -1,7 +1,7 @@
-//! Backend Windows: identidad de dispositivos HID (Instance ID de PnP) y detección de mandos virtuales.
+//! Windows backend: HID device identity (PnP Instance ID) and detection of virtual controllers.
 use windows_sys::Win32::Devices::DeviceAndDriverInstallation::{CM_Get_Device_IDW, CM_Get_Parent, CM_Locate_DevNodeW, CR_SUCCESS};
 
-/// Ruta HID de hidapi (con prefijo y guiones) → instance ID de PnP, p. ej. HID, VID_057E&PID_2009, 8&35C399E5&0&0000 unidos con barra invertida.
+/// HID path from hidapi (with prefix and dashes) → PnP instance ID, e.g. HID, VID_057E&PID_2009, 8&35C399E5&0&0000 joined with backslashes.
 pub fn instance_id_from_hid_path(path: &str) -> Option<String> {
     let bs = '\u{5c}';
     let rest = path.strip_prefix(format!("{bs}{bs}?{bs}").as_str())?;
@@ -10,15 +10,15 @@ pub fn instance_id_from_hid_path(path: &str) -> Option<String> {
     Some([a, b, c].join("\u{5c}").to_uppercase())
 }
 
-/// Clave que agrupa las colecciones HID de un mismo mando: el Instance ID sin el sufijo final
-/// de colección (`...&0000`, `...&0001`).
+/// Key that groups the HID collections of the same controller: the Instance ID without the final
+/// collection suffix (`...&0000`, `...&0001`).
 pub fn device_key(id: &str) -> &str {
     id.rfind('&').map_or(id, |i| &id[..i])
 }
 
-/// ¿Es un mando virtual creado por ViGEmBus (p. ej. el nuestro)? Se reconoce porque algún
-/// ancestro en el árbol de dispositivos es un bus virtual `ROOT\...` (ViGEm = `ROOT\SYSTEM`);
-/// un mando real cuelga de USB/PCI/Bluetooth, cuya cadena solo acaba en `ROOT\ACPI_HAL`.
+/// Is it a virtual controller created by ViGEmBus (e.g. ours)? It is recognized because some
+/// ancestor in the device tree is a virtual bus `ROOT\...` (ViGEm = `ROOT\SYSTEM`);
+/// a real controller hangs under USB/PCI/Bluetooth, whose chain only ends at `ROOT\ACPI_HAL`.
 pub fn is_virtual(instance_id: &str) -> bool {
     let wide: Vec<u16> = instance_id.encode_utf16().chain([0]).collect();
     let mut node = 0u32;
@@ -30,7 +30,7 @@ pub fn is_virtual(instance_id: &str) -> bool {
         let mut buf = [0u16; 512];
         if unsafe { CM_Get_Device_IDW(parent, buf.as_mut_ptr(), buf.len() as u32, 0) } != CR_SUCCESS { return false; }
         let id = String::from_utf16_lossy(&buf[..buf.iter().position(|&c| c == 0).unwrap_or(buf.len())]);
-        // Todo el árbol cuelga de ROOT\ACPI_HAL (legítimo); un bus virtual como ViGEm es ROOT\SYSTEM.
+        // The whole tree hangs under ROOT\ACPI_HAL (legitimate); a virtual bus like ViGEm is ROOT\SYSTEM.
         let up = id.to_uppercase();
         if up.starts_with(&root_prefix) && !up.starts_with(&format!("{root_prefix}ACPI_HAL")) { return true; }
         node = parent;

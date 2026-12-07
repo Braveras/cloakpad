@@ -1,42 +1,42 @@
-//! Permisos de Linux: la regla udev que Cloakpad necesita y los mensajes de diagnóstico (en español,
-//! con la acción concreta que debe hacer el usuario). Los mensajes se construyen a partir del tipo
-//! de error de E/S, así que se prueban sin tocar `/dev`.
+//! Linux permissions: the udev rule Cloakpad needs and the diagnostic messages (in English,
+//! with the concrete action the user must take). The messages are built from the I/O error
+//! kind, so they are tested without touching `/dev`.
 use std::io::ErrorKind;
 
-/// Contenido de `packaging/linux/99-cloakpad.rules` (la misma regla que se documenta en docs/PLATFORMS.md).
+/// Contents of `packaging/linux/99-cloakpad.rules` (the same rule documented in docs/PLATFORMS.md).
 pub const UDEV_RULES: &str = include_str!("../../../../../packaging/linux/99-cloakpad.rules");
 
-pub const RULES_HOWTO: &str = "Instala la regla udev de Cloakpad: sudo cp packaging/linux/99-cloakpad.rules /etc/udev/rules.d/ \
-    && sudo udevadm control --reload-rules && sudo udevadm trigger; después vuelve a conectar el mando.";
+pub const RULES_HOWTO: &str = "Install the Cloakpad udev rule: sudo cp packaging/linux/99-cloakpad.rules /etc/udev/rules.d/ \
+    && sudo udevadm control --reload-rules && sudo udevadm trigger; then reconnect the controller.";
 
-/// Qué hacer cuando no se puede abrir `/dev/uinput`.
+/// What to do when `/dev/uinput` cannot be opened.
 pub fn uinput_advice(kind: ErrorKind) -> String {
     match kind {
-        ErrorKind::NotFound => "No existe /dev/uinput: el módulo del kernel no está cargado. \
-            Cárgalo con «sudo modprobe uinput» y para que se cargue siempre: «echo uinput | sudo tee /etc/modules-load.d/uinput.conf».".into(),
-        ErrorKind::PermissionDenied => format!("Sin permiso para escribir en /dev/uinput, necesario para crear el mando virtual. {RULES_HOWTO}"),
-        other => format!("No se puede abrir /dev/uinput ({other}). Comprueba que el módulo uinput esté cargado y que tu usuario tenga permiso; {RULES_HOWTO}"),
+        ErrorKind::NotFound => "/dev/uinput does not exist: the kernel module is not loaded. \
+            Load it with `sudo modprobe uinput` and to load it always: `echo uinput | sudo tee /etc/modules-load.d/uinput.conf`.".into(),
+        ErrorKind::PermissionDenied => format!("No permission to write to /dev/uinput, needed to create the virtual controller. {RULES_HOWTO}"),
+        other => format!("Cannot open /dev/uinput ({other}). Check that the uinput module is loaded and that your user has permission; {RULES_HOWTO}"),
     }
 }
 
-/// Qué hacer cuando no se puede abrir un nodo evdev (para agarrarlo).
+/// What to do when an evdev node cannot be opened (to grab it).
 pub fn evdev_advice(kind: ErrorKind) -> String {
     match kind {
-        ErrorKind::PermissionDenied => format!("Sin permiso para leer el mando en /dev/input. {RULES_HOWTO}"),
-        other => format!("No se puede abrir el mando en /dev/input ({other}). {RULES_HOWTO}"),
+        ErrorKind::PermissionDenied => format!("No permission to read the controller in /dev/input. {RULES_HOWTO}"),
+        other => format!("Cannot open the controller in /dev/input ({other}). {RULES_HOWTO}"),
     }
 }
 
-/// Qué hacer cuando no se puede abrir un `hidraw`.
+/// What to do when a `hidraw` cannot be opened.
 pub fn hidraw_advice(kind: ErrorKind) -> String {
     match kind {
-        ErrorKind::PermissionDenied => format!("Sin permiso para leer el mando por hidraw (/dev/hidraw*). {RULES_HOWTO}"),
-        other => format!("No se puede abrir /dev/hidraw* ({other}). {RULES_HOWTO}"),
+        ErrorKind::PermissionDenied => format!("No permission to read the controller through hidraw (/dev/hidraw*). {RULES_HOWTO}"),
+        other => format!("Cannot open /dev/hidraw* ({other}). {RULES_HOWTO}"),
     }
 }
 
-/// El agarre exclusivo falló porque otro programa ya lo tiene.
-pub const GRAB_BUSY: &str = "otro programa ya tiene el mando agarrado en exclusiva (Steam Input, antimicrox, otro Cloakpad…). Ciérralo e inténtalo de nuevo";
+/// The exclusive grab failed because another program already holds it.
+pub const GRAB_BUSY: &str = "another program already holds the controller exclusively (Steam Input, antimicrox, another Cloakpad…). Close it and try again";
 
 #[cfg(test)]
 mod tests {
@@ -45,9 +45,9 @@ mod tests {
     #[test]
     fn la_regla_cubre_uinput_evdev_y_hidraw_con_uaccess() {
         for needle in ["KERNEL==\"uinput\"", "SUBSYSTEM==\"input\", KERNEL==\"event*\"", "KERNEL==\"hidraw*\"", "TAG+=\"uaccess\"", "057e", "054c"] {
-            assert!(UDEV_RULES.contains(needle), "falta {needle}");
+            assert!(UDEV_RULES.contains(needle), "missing {needle}");
         }
-        // cada regla activa termina asignando uaccess
+        // each active rule ends by assigning uaccess
         for l in UDEV_RULES.lines().filter(|l| !l.trim_start().starts_with('#') && !l.trim().is_empty()) {
             assert!(l.contains("TAG+=\"uaccess\""), "{l}");
         }

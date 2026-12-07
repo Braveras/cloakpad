@@ -1,5 +1,5 @@
-//! Comandos de la biblioteca de perfiles (ver `cloakpad_core::library` y `profiles/README.md`).
-//! Módulo propio para no mezclarse con el resto de `main.rs`; se registra allí con `mod library;`.
+//! Profile library commands (see `cloakpad_core::library` and `profiles/README.md`).
+//! Its own module so it does not mix with the rest of `main.rs`; registered there with `mod library;`.
 use cloakpad_core::{
     engine::Engine,
     library::{self, Entry, ImportResult},
@@ -12,13 +12,13 @@ use tauri::State;
 pub struct EntryDto<'a> {
     #[serde(flatten)]
     entry: &'a Entry,
-    /// Plantilla genérica (sin `match`): al añadirla hay que elegir el proceso.
+    /// Generic template (no `match`): the process must be chosen when adding it.
     template: bool,
-    /// El usuario ya tiene un perfil para alguno de sus procesos.
+    /// The user already has a profile for one of its processes.
     added: bool,
 }
 
-/// Biblioteca incrustada en el ejecutable (sin E/S).
+/// Library embedded in the executable (no I/O).
 #[tauri::command]
 pub fn library_list(engine: State<Engine>) -> Vec<serde_json::Value> {
     let s = engine.snapshot().settings;
@@ -48,11 +48,11 @@ pub struct ImportDto {
     bad: Option<String>,
 }
 
-/// Añade una entrada como perfil nuevo. `exes`: procesos elegidos (obligatorio en plantillas; `None` = los de `match`).
-/// Con un perfil ya existente para ese proceso no cambia nada y devuelve `conflicts`; se repite con `replace` para sustituir.
+/// Adds an entry as a new profile. `exes`: chosen processes (required for templates; `None` = those in `match`).
+/// With an existing profile for that process nothing changes and `conflicts` is returned; repeat with `replace` to overwrite.
 #[tauri::command]
 pub fn library_import(id: String, exes: Option<Vec<String>>, replace: bool, engine: State<Engine>) -> Result<ImportDto, String> {
-    let entry = library::find(&id).ok_or_else(|| format!("No existe la entrada «{id}» en la biblioteca."))?;
+    let entry = library::find(&id).ok_or_else(|| format!("There is no entry \"{id}\" in the library."))?;
     let mut probe = engine.snapshot().settings;
     let r = library::import_into(&mut probe, entry, exes.as_deref(), replace);
     let mut dto = ImportDto { status: "done", ids: vec![], replaced: 0, conflicts: vec![], bad: None };
@@ -61,7 +61,7 @@ pub fn library_import(id: String, exes: Option<Vec<String>>, replace: bool, engi
             dto.ids = ids;
             dto.replaced = replaced;
             let (e2, x2) = (entry.clone(), exes.clone());
-            // misma operación sobre los ajustes reales (el motor los sanea y guarda)
+            // same operation on the real settings (the engine sanitizes and saves them)
             engine.update(move |s| { library::import_into(s, &e2, x2.as_deref(), replace); });
         }
         ImportResult::Conflicts(c) => {
@@ -81,47 +81,47 @@ pub struct SuggestDto {
     exe: String,
 }
 
-/// ¿Hay un proceso en marcha que coincida con la biblioteca y no tenga perfil? La UI lo consulta solo con la ventana
-/// visible (cada pocos segundos), con la misma detección de procesos que usa la política de perfiles.
+/// Is there a running process that matches the library and has no profile? The UI only asks while the window is
+/// visible (every few seconds), using the same process detection as the profile policy.
 #[tauri::command]
 pub fn library_suggest(engine: State<Engine>) -> Option<SuggestDto> {
     let s = engine.snapshot().settings;
     if !s.library_suggestions { return None; }
     let lib = library::builtin();
-    // sin ninguna entrada sugerible no se enumeran procesos
+    // with no suggestible entry, processes are not enumerated
     if lib.iter().all(|e| e.exes.is_empty() || s.library_ignored.contains(&e.id)) { return None; }
     let running = procs::running_exes();
     library::suggestions(lib, &s, &running).into_iter().next().map(|(e, exe)| SuggestDto { id: e.id.clone(), name: e.name.clone(), exe })
 }
 
-/// Preferencias del aviso: `ignore` = id de entrada a no volver a sugerir; `suggestions` = interruptor general.
+/// Notice preferences: `ignore` = entry id not to suggest again; `suggestions` = global switch.
 #[tauri::command]
 pub fn library_pref(ignore: Option<String>, suggestions: Option<bool>, engine: State<Engine>) {
     engine.update(move |s| {
         if let Some(id) = ignore { if !s.library_ignored.contains(&id) { s.library_ignored.push(id); } }
         if let Some(on) = suggestions {
             s.library_suggestions = on;
-            if on { s.library_ignored.clear(); } // volver a activarlo = empezar de cero
+            if on { s.library_ignored.clear(); } // turning it back on = start from scratch
         }
     });
 }
 
 #[derive(Serialize)]
 pub struct ShareDto {
-    /// Texto compatible con «Importar lo pegado» (mismo formato que «Exportar»; ojo: ese importador sustituye
-    /// la lista de perfiles).
+    /// Text compatible with "Import pasted" (same format as "Export"; note: that importer replaces
+    /// the profile list).
     text: String,
-    /// Entrada con el formato de la biblioteca, para guardarla como `profiles/<id>.json` y abrir un PR.
-    /// `None` si el perfil no tiene ajustes propios que compartir.
+    /// Entry in the library format, to save as `profiles/<id>.json` and open a PR.
+    /// `None` if the profile has no settings of its own to share.
     library_json: Option<String>,
     file_name: Option<String>,
 }
 
-/// «Compartir este perfil»: un solo perfil como texto exportable y como entrada de la biblioteca.
+/// "Share this profile": a single profile as exportable text and as a library entry.
 #[tauri::command]
 pub fn share_profile(id: String, engine: State<Engine>) -> Result<ShareDto, String> {
     let s = engine.snapshot().settings;
-    let p = s.profiles.into_iter().find(|p| p.id == id).ok_or("No existe ese perfil.")?;
+    let p = s.profiles.into_iter().find(|p| p.id == id).ok_or("That profile does not exist.")?;
     let text = serde_json::to_string_pretty(&super::Shareable { output: None, tuning: None, profiles: Some(vec![p.clone()]) }).map_err(|e| e.to_string())?;
     let entry = library::entry_from_profile(&p);
     let library_json = entry.as_ref().map(|e| serde_json::to_string_pretty(e)).transpose().map_err(|e| e.to_string())?;
