@@ -274,6 +274,16 @@ fn profiles_export_prints_a_valid_redacted_library_entry() {
     assert_eq!(code, 2);
 }
 
+/// Like `Env::run`, but waits while another test (or process) briefly holds the global instance lock (exit code 5).
+fn run_when_free(e: &Env, args: &[&str]) -> (i32, Value, Output) {
+    for _ in 0..60 {
+        let r = e.run(args);
+        if r.0 != 5 { return r; }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    e.run(args)
+}
+
 #[test]
 fn profiles_import_validates_and_adds_a_profile() {
     let e = Env::new();
@@ -281,16 +291,16 @@ fn profiles_import_validates_and_adds_a_profile() {
     let entry = r#"{"schema":1,"id":"x","name":"Shared Game","description":"d","match":["shared.exe"],"author":"a","notes":"untested","verified":false,"output":"ds4"}"#;
     let f = e.appdata.join("shared.json");
     std::fs::write(&f, entry).unwrap();
-    let (code, v, _) = e.run(&["--json", "profiles", "import", f.to_str().unwrap()]);
+    let (code, v, _) = run_when_free(&e, &["--json", "profiles", "import", f.to_str().unwrap()]);
     if code == 5 { eprintln!("skipped: a real Cloakpad holds the instance lock"); return; }
     assert_eq!(code, 0, "{v}");
     assert_eq!(v["data"]["ids"], json!(["p2"]));
     let (_, v, _) = e.run(&["--json", "profiles", "list"]);
     assert!(v["data"]["profiles"].as_array().unwrap().iter().any(|p| p["exe"] == "shared.exe" && p["id"] == "p2"));
     // again: conflict, nothing changes; --replace overwrites
-    let (code, v, _) = e.run(&["--json", "profiles", "import", f.to_str().unwrap()]);
+    let (code, v, _) = run_when_free(&e, &["--json", "profiles", "import", f.to_str().unwrap()]);
     assert_eq!((code, &v["error"]["code"]), (1, &json!("conflict")));
-    let (code, v, _) = e.run(&["--json", "profiles", "import", f.to_str().unwrap(), "--replace"]);
+    let (code, v, _) = run_when_free(&e, &["--json", "profiles", "import", f.to_str().unwrap(), "--replace"]);
     assert_eq!((code, &v["data"]["replaced"]), (0, &json!(1)));
 }
 
