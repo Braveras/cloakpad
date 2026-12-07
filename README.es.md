@@ -1,6 +1,6 @@
 # Cloakpad
 
-**Español** · [English](README.en.md)
+[English](README.md) · **Español**
 
 Cloakpad es una aplicación para Windows que hace que tu mando funcione bien en cualquier juego, sin que el
 juego lo vea duplicado: **esconde tu mando real y presenta a los juegos uno virtual** (Xbox 360 o DualShock 4)
@@ -31,14 +31,17 @@ sin tocar cada juego.
 
 ## Capturas
 
+<sub>Las capturas están en inglés; la aplicación se ve en tu idioma (8 disponibles).</sub>
+
 <p align="center">
   <img src="docs/img/principal-nintendo.png" width="31%" alt="Pantalla principal con un mando de tipo Nintendo">
   <img src="docs/img/principal-xbox.png" width="31%" alt="Pantalla principal con un mando de tipo Xbox">
   <img src="docs/img/principal-playstation.png" width="31%" alt="Pantalla principal con un mando de tipo PlayStation">
 </p>
 <p align="center">
-  <img src="docs/img/ajustes.png" width="48%" alt="Panel de ajustes">
-  <img src="docs/img/asistente.png" width="48%" alt="Asistente de primer uso">
+  <img src="docs/img/ajustes.png" width="32%" alt="Panel de ajustes">
+  <img src="docs/img/giroscopio.png" width="32%" alt="Pestaña de giroscopio con el visor en vivo">
+  <img src="docs/img/asistente.png" width="32%" alt="Asistente de primer uso">
 </p>
 
 ## Requisitos
@@ -46,7 +49,7 @@ sin tocar cada juego.
 * **Windows 10 u 11** (64 bits). Es el único sistema para el que se distribuye Cloakpad.
 * **[HidHide](https://github.com/nefarius/HidHide/releases/latest)**: oculta el mando real. Gratuito.
 * **[ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest)**: crea el mando virtual. Gratuito.
-* Un mando conectado **por cable USB** (Bluetooth no está soportado).
+* Un mando conectado **por cable USB** o, de forma experimental, **por Bluetooth** (ver «Mandos soportados»). Por Wi-Fi no existe ningún mando de PC: los inalámbricos con dongle (Xbox Wireless Adapter, 8BitDo 2.4G, Steam Controller…) aparecen como un dispositivo USB.
 * WebView2 (viene con Windows 11 y con las versiones actuales de Windows 10; el instalador lo descarga si falta).
 
 Al abrirla por primera vez, un asistente te lleva a instalar lo que falte.
@@ -72,11 +75,19 @@ Windows SmartScreen avisará (ver [docs/RELEASE.md](docs/RELEASE.md)); comprueba
 | Mando | Estado | Notas |
 |---|---|---|
 | Nintendo Switch Pro (USB) | **Verificado** con mando real | Calibración automática del centro de los sticks |
+| Nintendo Switch Pro (Bluetooth) | **Implementado, pendiente de verificar** | Mismo parseo que por USB (botones, sticks, batería, giroscopio, vibración); solo cambia la activación. Probado con informes sintéticos |
 | DualShock 4 (USB) | Experimental, **sin probar con hardware real** | Escrito a partir de documentación del driver de Linux |
 | DualSense y DualSense Edge (USB) | Experimental, **sin probar con hardware real** | Igual |
+| DualShock 4 y DualSense (Bluetooth) | Experimental, **sin hardware** | Informes 0x11 / 0x31 con CRC32, según `hid-sony` / `hid-playstation`; vibración desactivada |
 | Otros mandos HID genéricos | Experimental, **sin probar con hardware real** | Se interpretan por su descriptor HID; cruceta, sticks y botones 1–11 en el orden DirectInput habitual. Probado solo con informes sintéticos |
 | Joy-Con, adaptador GameCube, Switch 2, DualShock 3, Steam Controller / Steam Deck | **No soportados** | Protocolo propietario; se ignoran a propósito |
 | Mandos Xbox (XInput) | No soportados como entrada | Ya los entienden los juegos; no se detectan |
+
+La tarjeta «Tu mando» indica si el mando está por **USB** o **Bluetooth**. Para diagnosticar un mando (sobre todo por
+Bluetooth) ejecuta `cloakpad-cli pad-info --probe` y, si algo falla, envía su salida: lista cada dispositivo de juego
+con VID:PID, ruta, conexión y usage page, y muestra qué informes llegan durante 2 s. **Wi-Fi:** ningún mando de PC habla
+Wi-Fi directo; los mandos inalámbricos con dongle USB (Xbox Wireless Adapter, 8BitDo 2.4G, Steam Controller) aparecen como
+dispositivo USB HID/XInput: los HID los lee el lector genérico y los XInput de Xbox no se soportan como entrada.
 
 Salida virtual: Xbox 360 (la entienden casi todos los juegos) o DualShock 4 (iconos de PlayStation).
 Un mando experimental se marca como tal en la propia aplicación. **Si pruebas uno, cuéntanos cómo fue**:
@@ -92,7 +103,7 @@ kernel real); macOS **no está soportado**. Detalles en [docs/PLATAFORMAS.md](do
 * Intercambio rápido A↔B, X↔Y, sticks, gatillos↔hombros, y **remapeo completo** de botones.
 * **Turbo** por botón y **capas Shift** (un botón que cambia el mapa de los demás).
 * **Giroscopio del Switch Pro** convertido en apuntado con el stick derecho o en ratón, con calibración y visor en vivo.
-  *Los ejes y la escala están pendientes de comprobar moviendo el mando* (hay un asistente guiado: cierra Cloakpad y ejecuta `probar-giroscopio.bat`).
+  *Los ejes y la escala están pendientes de comprobar moviendo el mando* (hay un asistente guiado: cierra Cloakpad y ejecuta `probar-giroscopio.bat`; deja un informe y un CSV en `logs\`, que puedes analizar con `cloakpad-cli gyro-analyze`).
 * **Vibración de vuelta al mando**: la vibración que mandan los juegos llega a tu Switch Pro (salida Xbox 360).
 * **Batería** del mando en la pantalla principal.
 * **Perfiles por juego**: Cloak se activa solo mientras el juego está abierto, con su salida y ajustes propios.
