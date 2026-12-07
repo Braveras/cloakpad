@@ -90,8 +90,8 @@ jobs:
       - name: SHA256SUMS y manifiestos winget/Scoop
         shell: pwsh
         run: |
-          Get-ChildItem dist -File | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } |
-            Out-File dist/SHA256SUMS.txt -Encoding ascii
+          $lines = @(Get-ChildItem dist -File | Where-Object Name -ne 'SHA256SUMS.txt' | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name })
+          $lines | Out-File dist/SHA256SUMS.txt -Encoding ascii
           Get-Content dist/SHA256SUMS.txt
           ./tools/render-manifests.ps1 -Version $env:VERSION -Dist dist -Out manifests
 
