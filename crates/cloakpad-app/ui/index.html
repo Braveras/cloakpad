@@ -309,52 +309,47 @@
         <linearGradient id="gEdge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7bff"/><stop offset="1" stop-color="#4de1c8"/></linearGradient>
         <linearGradient id="gScan" x1="0" x2="1"><stop offset="0" stop-color="#4de1c8" stop-opacity="0"/><stop offset=".6" stop-color="#8b7bff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>
         <linearGradient id="gGloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".35" stop-color="#fff" stop-opacity=".02"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>
-        <clipPath id="bodyclip"><path d="M205 112C165 112 133 137 115 187L68 341C54 386 68 436 116 443C156 449 184 421 206 383L221 356C231 339 248 331 268 331H492C512 331 529 339 539 356L554 383C576 421 604 449 644 443C692 436 706 386 692 341L645 187C627 137 595 112 555 112Z"/></clipPath>
+        <clipPath id="bodyclip"><path id="cl-body"/></clipPath>
       </defs>
 
       <ellipse class="pulse" cx="380" cy="250" rx="300" ry="200"/>
 
       <g class="parts">
-        <!-- gatillos (detrás) y hombros (abrazan la carcasa); data-b = botón canónico, data-l = etiqueta según la familia -->
-        <path class="shoulder key" data-b="LT" d="M182 100 C184 58 210 38 246 36 L286 36 Q300 36 300 50 L300 104 Z"/><text class="lbl sm" data-l="LT" x="244" y="64">ZL</text>
-        <path class="shoulder key" data-b="RT" d="M 578 100 C 576 58 550 38 514 36 L 474 36 Q 460 36 460 50 L 460 104 Z"/><text class="lbl sm" data-l="RT" x="516" y="64">ZR</text>
-        <path class="shoulder key" data-b="LB" d="M300 84 L205 84 C156 86 126 118 108 184 L128 192 C144 150 172 124 210 120 L300 124 Q312 104 300 84 Z"/><text class="lbl sm" data-l="LB" x="240" y="101">L</text>
-        <path class="shoulder key" data-b="RB" d="M 460 84 L 555 84 C 604 86 634 118 652 184 L 632 192 C 616 150 588 124 550 120 L 460 124 Q 448 104 460 84 Z"/><text class="lbl sm" data-l="RB" x="520" y="101">R</text>
+        <!-- la geometría la pone el script (morfea entre familias); data-b = botón canónico, data-l = etiqueta según la familia -->
+        <path class="shoulder key" id="g-trl" data-b="LT"/><text class="lbl sm" id="g-ttl" data-l="LT">ZL</text>
+        <path class="shoulder key" id="g-trr" data-b="RT"/><text class="lbl sm" id="g-ttr" data-l="RT">ZR</text>
+        <path class="shoulder key" id="g-bul" data-b="LB"/><text class="lbl sm" id="g-tbl" data-l="LB">L</text>
+        <path class="shoulder key" id="g-bur" data-b="RB"/><text class="lbl sm" id="g-tbr" data-l="RB">R</text>
 
-        <!-- carcasa -->
-        <path class="shell" d="M205 112C165 112 133 137 115 187L68 341C54 386 68 436 116 443C156 449 184 421 206 383L221 356C231 339 248 331 268 331H492C512 331 529 339 539 356L554 383C576 421 604 449 644 443C692 436 706 386 692 341L645 187C627 137 595 112 555 112Z"/>
-        <path class="gloss" d="M205 112C165 112 133 137 115 187L68 341C54 386 68 436 116 443C156 449 184 421 206 383L221 356C231 339 248 331 268 331H492C512 331 529 339 539 356L554 383C576 421 604 449 644 443C692 436 706 386 692 341L645 187C627 137 595 112 555 112Z"/>
-        <path class="rim" d="M210 124C174 124 146 146 130 192L84 342C72 380 82 424 118 430C150 435 174 411 194 376L210 349C224 326 244 318 268 318H492C516 318 536 326 550 349L566 376C586 411 610 435 642 430C678 424 688 380 676 342L630 192C614 146 586 124 550 124Z"/>
+        <path class="shell" id="g-shell"/>
+        <path class="gloss" id="g-gloss"/>
+        <path class="rim" id="g-rim"/>
         <g clip-path="url(#bodyclip)"><rect class="scan" x="0" y="100" width="140" height="360"/></g>
 
-        <!-- sticks -->
-        <circle class="well" id="lw" cx="222" cy="186" r="50"/>
-        <circle class="cap" id="lcap" data-b="L3" cx="222" cy="186" r="33"/>
-        <circle class="nub" id="lnub" cx="222" cy="186" r="12"/>
-        <circle class="well" id="rw" cx="468" cy="282" r="50"/>
-        <circle class="cap" id="rcap" data-b="R3" cx="468" cy="282" r="33"/>
-        <circle class="nub" id="rnub" cx="468" cy="282" r="12"/>
+        <rect class="touchpad key" id="g-touch" data-b="TOUCH" rx="14"/>
 
-        <!-- cruceta -->
-        <g>
-          <rect class="key" data-b="UP"    x="280" y="238" width="26" height="30" rx="6"/>
-          <rect class="key" data-b="DOWN"  x="280" y="296" width="26" height="30" rx="6"/>
-          <rect class="key" data-b="LEFT"  x="250" y="268" width="30" height="28" rx="6"/>
-          <rect class="key" data-b="RIGHT" x="306" y="268" width="30" height="28" rx="6"/>
-          <rect x="280" y="268" width="26" height="28" fill="#1c2033"/>
-        </g>
+        <circle class="well" id="lw" r="50"/>
+        <circle class="cap" id="lcap" data-b="L3" r="33"/>
+        <circle class="nub" id="lnub" r="12"/>
+        <circle class="well" id="rw" r="50"/>
+        <circle class="cap" id="rcap" data-b="R3" r="33"/>
+        <circle class="nub" id="rnub" r="12"/>
 
-        <!-- botones frontales: posición fija, el texto cambia con la familia -->
-        <circle class="key face" data-b="N" cx="538" cy="148" r="23"/><text class="lbl" data-l="N" x="538" y="148">X</text>
-        <circle class="key face" data-b="W" cx="498" cy="188" r="23"/><text class="lbl" data-l="W" x="498" y="188">Y</text>
-        <circle class="key face" data-b="E" cx="578" cy="188" r="23"/><text class="lbl" data-l="E" x="578" y="188">A</text>
-        <circle class="key face" data-b="S" cx="538" cy="228" r="23"/><text class="lbl" data-l="S" x="538" y="228">B</text>
+        <rect class="key" id="g-up"    data-b="UP"    width="26" height="30" rx="6"/>
+        <rect class="key" id="g-down"  data-b="DOWN"  width="26" height="30" rx="6"/>
+        <rect class="key" id="g-left"  data-b="LEFT"  width="30" height="28" rx="6"/>
+        <rect class="key" id="g-right" data-b="RIGHT" width="30" height="28" rx="6"/>
+        <rect id="g-dfill" width="26" height="28" fill="#1c2033"/>
 
-        <!-- centrales -->
-        <rect class="key" data-b="BACK"  x="330" y="152" width="34" height="13" rx="6.5"/>
-        <rect class="key" data-b="START" x="396" y="152" width="34" height="13" rx="6.5"/>
-        <rect class="key" data-b="MISC"  x="338" y="206" width="22" height="22" rx="6"/>
-        <circle class="key" data-b="GUIDE" cx="414" cy="217" r="13"/>
+        <circle class="key face" id="g-fN" data-b="N"/><text class="lbl" id="g-lN" data-l="N">X</text>
+        <circle class="key face" id="g-fW" data-b="W"/><text class="lbl" id="g-lW" data-l="W">Y</text>
+        <circle class="key face" id="g-fE" data-b="E"/><text class="lbl" id="g-lE" data-l="E">A</text>
+        <circle class="key face" id="g-fS" data-b="S"/><text class="lbl" id="g-lS" data-l="S">B</text>
+
+        <rect class="key" id="g-back"  data-b="BACK"  rx="6.5"/>
+        <rect class="key" id="g-start" data-b="START" rx="6.5"/>
+        <rect class="key" id="g-misc"  data-b="MISC"  rx="6"/>
+        <circle class="key" id="g-guide" data-b="GUIDE"/>
       </g>
 
       <g class="ghosttxt">
@@ -362,7 +357,6 @@
         <text x="380" y="294" text-anchor="middle" fill="#8a90a8" font-size="15" font-family="Inter, Segoe UI, sans-serif">Switch Pro · DualShock 4 · DualSense</text>
       </g>
     </svg>
-    <div class="maplegend" id="legend"></div>
   </div>
 </div>
 
@@ -504,8 +498,8 @@
   const labels = [...document.querySelectorAll('[data-l]')];
   const go = $('go');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let mode = 'nopad', famShown = '', legendKey = '', devKey = '', profKey = '', targetKey = '', last = null, target = null, local = null;
-  let localTimer = 0, sendTimer = 0, calibSeen = '', tab = 'general', preview = 0;
+  let mode = 'nopad', famShown = '', devKey = '', profKey = '', targetKey = '', last = null, target = null, local = null;
+  let localTimer = 0, sendTimer = 0, calibSeen = '', tab = 'general';
 
   // elemento DOM con propiedades e hijos (todo el texto va como textContent: nada se interpreta como HTML)
   const h = (tag, props = {}, ...kids) => {
@@ -542,7 +536,6 @@
     playstation: { S: '#6ea8ff', E: '#ff6b7a', W: '#f08bd9', N: '#4fe3a8' },
   };
   const FACES = ['S', 'E', 'W', 'N'];
-  const POS = { S: [538, 228], E: [578, 188], W: [498, 188], N: [538, 148] };
   const POSNAME = { S: 'abajo', E: 'derecha', W: 'izquierda', N: 'arriba' };
   const GEN = {
     nintendo: { BACK: '−', START: '+', GUIDE: 'Home', MISC: 'Captura', TOUCH: 'Panel táctil' },
@@ -571,10 +564,91 @@
     clearTimeout(sendTimer); sendTimer = setTimeout(() => call('set_tuning', { tuning: t, profileId: pid }), 40);
   }
 
+  // ── geometría del mando por familia: todo se dibuja desde aquí y se morfea al cambiar ──
+  // Formas = polígonos con esquinas redondeadas [x, y, radio]; solo la mitad izquierda, la derecha es el espejo.
+  const LAYOUT = {
+    nintendo: {
+      shell: [[208, 110, 48], [58, 350, 50], [108, 452, 50], [218, 360, 34], [262, 331, 16]],
+      trg: [[316, 34, 14], [206, 38, 30], [184, 74, 12], [316, 74, 12]],
+      bum: [[336, 84, 12], [186, 84, 26], [160, 110, 10], [336, 110, 10]],
+      ls: [222, 186], rs: [468, 282], dpad: [293, 282], fr: 23,
+      face: { N: [538, 148], W: [498, 188], E: [578, 188], S: [538, 228] },
+      back: [347, 158, 34, 13], start: [413, 158, 34, 13], misc: [349, 217, 22, 22], guide: [414, 217, 13], touch: [380, 178, 90, 60, 0],
+    },
+    xbox: {
+      shell: [[214, 112, 56], [62, 372, 58], [122, 466, 50], [240, 372, 44], [286, 326, 30]],
+      trg: [[306, 26, 26], [224, 32, 34], [206, 70, 12], [306, 72, 12]],
+      bum: [[318, 80, 14], [196, 80, 30], [168, 110, 10], [318, 110, 10]],
+      ls: [212, 184], rs: [452, 290], dpad: [298, 292], fr: 24,
+      face: { N: [538, 154], W: [496, 194], E: [580, 194], S: [538, 234] },
+      back: [336, 176, 30, 13], start: [424, 176, 30, 13], misc: [380, 222, 22, 22], guide: [380, 142, 14], touch: [380, 178, 90, 60, 0],
+    },
+    playstation: {
+      shell: [[206, 112, 54], [68, 372, 56], [130, 470, 54], [246, 414, 46], [310, 392, 34]],
+      trg: [[312, 12, 16], [228, 16, 30], [212, 76, 12], [312, 78, 12]],
+      bum: [[322, 88, 10], [204, 88, 22], [178, 110, 10], [322, 110, 10]],
+      ls: [292, 318], rs: [468, 318], dpad: [218, 196], fr: 22,
+      face: { N: [542, 150], W: [502, 192], E: [582, 192], S: [542, 234] },
+      back: [298, 150, 24, 12], start: [462, 150, 24, 12], misc: [380, 262, 24, 16], guide: [380, 296, 13], touch: [380, 176, 124, 74, 1],
+    },
+  };
+  const mir = (p) => [760 - p[0], p[1], p[2]];
+  const both = (half) => half.concat(half.slice().reverse().map(mir));
+  // polígono redondeado -> trazado SVG
+  function rpath(pts) {
+    const n = pts.length; let d = '';
+    for (let i = 0; i < n; i++) {
+      const p = pts[i], a = pts[(i + n - 1) % n], b = pts[(i + 1) % n];
+      const la = Math.hypot(a[0] - p[0], a[1] - p[1]) || 1, lb = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1;
+      const r = Math.min(p[2], la / 2, lb / 2);
+      const x1 = p[0] + (a[0] - p[0]) * r / la, y1 = p[1] + (a[1] - p[1]) * r / la;
+      const x2 = p[0] + (b[0] - p[0]) * r / lb, y2 = p[1] + (b[1] - p[1]) * r / lb;
+      d += (i ? 'L' : 'M') + x1.toFixed(1) + ' ' + y1.toFixed(1) + 'Q' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ' ' + x2.toFixed(1) + ' ' + y2.toFixed(1);
+    }
+    return d + 'Z';
+  }
+  const lerp = (a, b, t) => typeof a === 'number' ? a + (b - a) * t : Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], t)) : Object.fromEntries(Object.keys(a).map((k) => [k, lerp(a[k], b[k], t)]));
+  const setA = (id, o) => { const e = $(id); for (const k in o) e.setAttribute(k, +o[k].toFixed(1)); };
+  const centroid = (pts) => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
+  let geo = null, morphRaf = 0;
+  function drawGeo(g) {
+    geo = g;
+    const sh = rpath(both(g.shell));
+    for (const id of ['g-shell', 'g-gloss', 'cl-body']) $(id).setAttribute('d', sh);
+    $('g-rim').setAttribute('d', rpath(both(g.shell.map((p) => [380 + (p[0] - 380) * 0.94, 290 + (p[1] - 290) * 0.92, p[2] * 0.9]))));
+    for (const [id, tid, half] of [['g-trl', 'g-ttl', g.trg], ['g-trr', 'g-ttr', g.trg.map(mir)], ['g-bul', 'g-tbl', g.bum], ['g-bur', 'g-tbr', g.bum.map(mir)]]) {
+      $(id).setAttribute('d', rpath(half));
+      const c = centroid(half); setA(tid, { x: c[0], y: c[1] });
+    }
+    for (const [w, c, n, p] of [['lw', 'lcap', 'lnub', g.ls], ['rw', 'rcap', 'rnub', g.rs]]) { setA(w, { cx: p[0], cy: p[1] }); }
+    const [dx, dy] = g.dpad;
+    setA('g-up', { x: dx - 13, y: dy - 44 }); setA('g-down', { x: dx - 13, y: dy + 14 });
+    setA('g-left', { x: dx - 43, y: dy - 14 }); setA('g-right', { x: dx + 13, y: dy - 14 });
+    setA('g-dfill', { x: dx - 13, y: dy - 14 });
+    for (const f of FACES) { setA('g-f' + f, { cx: g.face[f][0], cy: g.face[f][1], r: g.fr }); setA('g-l' + f, { x: g.face[f][0], y: g.face[f][1] }); }
+    for (const [id, v] of [['g-back', g.back], ['g-start', g.start], ['g-misc', g.misc], ['g-touch', g.touch]]) setA(id, { x: v[0] - v[2] / 2, y: v[1] - v[3] / 2, width: v[2], height: v[3] });
+    setA('g-guide', { cx: g.guide[0], cy: g.guide[1], r: g.guide[2] });
+    $('g-touch').style.opacity = Math.max(0, Math.min(1, g.touch[4]));
+    $('g-touch').style.pointerEvents = 'none';
+  }
+  function morphTo(fam, animate) {
+    cancelAnimationFrame(morphRaf);
+    const to = LAYOUT[fam];
+    if (!geo || !animate || reduced) { drawGeo(JSON.parse(JSON.stringify(to))); return; }
+    const from = geo, t0 = performance.now(), dur = 900;
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / dur), e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      drawGeo(lerp(from, to, e));
+      if (t < 1) morphRaf = requestAnimationFrame(step);
+    };
+    morphRaf = requestAnimationFrame(step);
+  }
+
   // ── etiquetas del mando, con animación al cambiar de familia ──
   function applyFamily(fam, animate) {
     const old = famShown;
     famShown = fam;
+    morphTo(fam, animate && !!old && old !== fam);
     for (const l of labels) {
       const b = l.dataset.l;
       const txt = FAM[fam][b];
@@ -583,29 +657,12 @@
       if (!animate || !old || old === fam || reduced || !l.animate) continue;
       const src = FACES.includes(b) ? FACES.find((f) => FAM[old][f] === txt) : null;
       if (src && src !== b) { // la misma letra viaja de su botón antiguo al nuevo
-        const dx = POS[src][0] - POS[b][0], dy = POS[src][1] - POS[b][1];
+        const po = LAYOUT[old].face; // la letra sale de donde estaba y viaja mientras el botón se mueve
+        const dx = po[src][0] - po[b][0], dy = po[src][1] - po[b][1];
         l.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1.25)' }, { transform: 'translate(0,0) scale(1)' }], { duration: 750, easing: 'cubic-bezier(.3,.9,.2,1)' });
       } else if (FAM[old][b] !== txt) {
         l.animate([{ opacity: 0, transform: 'translateY(7px) scale(.7)' }, { opacity: 1, transform: 'none' }], { duration: 480, easing: 'ease-out' });
       }
-    }
-    if (animate && old && old !== fam && !reduced) {
-      for (const f of FACES) { const el = document.querySelector('.face[data-b="' + f + '"]'); if (el && el.animate) el.animate([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 600, easing: 'ease-out' }); }
-    }
-  }
-
-  function renderLegend(inFam, outFam) {
-    const key = inFam + '>' + outFam;
-    if (key === legendKey) return;
-    legendKey = key;
-    const box = $('legend');
-    box.textContent = '';
-    if (inFam === outFam) { box.append(h('span', {}, 'Misma disposición de botones: sin traducción')); return; }
-    box.append(h('span', {}, 'Tu mando → juegos'));
-    for (const f of FACES) {
-      const out = h('b', {}, FAM[outFam][f]);
-      out.style.color = COL[outFam][f] || 'var(--ink)';
-      box.append(h('span', { class: 'pr' }, h('b', {}, FAM[inFam][f]), h('span', { class: 'arr' }, '→'), out));
     }
   }
 
@@ -907,7 +964,7 @@
     last = s;
     const st = Object.assign({}, DEF_SETTINGS, s.settings || {});
     s.raw_left = s.raw_left || [0, 0]; s.raw_right = s.raw_right || [0, 0]; s.raw_pressed = s.raw_pressed || [];
-    const inFam = s.input ? s.input.family : 'nintendo';
+    const inFam = window.__fam || (s.input ? s.input.family : 'nintendo'); // __fam: solo para capturas y demos
     const outFam = s.output.family;
     const next = !s.pad_connected ? 'nopad' : s.hidden ? 'cloak' : 'idle';
     if (next !== mode) {
@@ -916,9 +973,8 @@
     }
     // Con Cloak activo (o 2,5 s tras elegir otra salida, como vista previa) el mando dibujado muestra lo que
     // verán los juegos; si no, la disposición de tu mando. Al cambiar, las etiquetas viajan a su nuevo sitio.
-    const showFam = (s.hidden || performance.now() < preview) ? outFam : inFam;
+    const showFam = s.hidden ? outFam : inFam;
     if (showFam !== famShown) applyFamily(showFam, !!famShown);
-    renderLegend(inFam, outFam);
 
     const pressed = new Set(s.pressed);
     for (const k of keys) {
@@ -932,7 +988,7 @@
       cap.setAttribute('cx', base[0] + dx); cap.setAttribute('cy', base[1] + dy);
       nub.setAttribute('cx', base[0] + dx); nub.setAttribute('cy', base[1] + dy);
     };
-    mv($('lcap'), $('lnub'), [222, 186], s.left); mv($('rcap'), $('rnub'), [468, 282], s.right);
+    mv($('lcap'), $('lnub'), geo.ls, s.left); mv($('rcap'), $('rnub'), geo.rs, s.right);
 
     renderDevices(s);
     const os = $('outsel'); if (document.activeElement !== os && os.value !== s.output.id) os.value = s.output.id;
@@ -972,7 +1028,7 @@
   }
 
   go.onclick = () => call('set_enabled', { on: !(go.getAttribute('aria-pressed') === 'true') });
-  $('outsel').onchange = (e) => { preview = performance.now() + 2500; call('set_output', { id: e.target.value }); };
+  $('outsel').onchange = (e) => { call('set_output', { id: e.target.value }); };
   $('devsel').onchange = (e) => call('select_device', { id: e.target.value });
   window.__render = render; // para capturas y demos
 
