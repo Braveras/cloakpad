@@ -42,9 +42,9 @@ impl ProController {
     }
 
     fn handshake(&mut self) -> HidResult<()> {
-        for (name, cmd) in [("status", 0x01), ("handshake", 0x02), ("solo-USB", 0x04)] {
-            let r = self.send_usb(cmd)?;
-            println!("  80 {cmd:02X} ({name}) -> {:02X?}", &r[..r.len().min(12)]);
+        // 0x01 estado/MAC, 0x02 handshake UART, 0x04 forzar solo-USB (sin timeout a Bluetooth)
+        for cmd in [0x01u8, 0x02, 0x04] {
+            self.send_usb(cmd)?;
         }
         // Modo de reporte completo 0x30
         self.subcommand(0x03, &[0x30])?;
