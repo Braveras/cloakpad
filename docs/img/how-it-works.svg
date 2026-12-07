@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 260" width="960" height="260" role="img" aria-labelledby="t d">
+  <title id="t">How Cloakpad works</title>
+  <desc id="d">Your real controller is hidden from games by HidHide. Cloakpad reads it, applies your settings and presents a virtual Xbox 360 or DualShock 4 controller, made with ViGEmBus, to the game.</desc>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7bff"/><stop offset="1" stop-color="#4de1c8"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232842"/><stop offset="1" stop-color="#14172a"/></linearGradient>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4de1c8"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff6b81"/></marker>
+  </defs>
+  <style>
+    text{font-family:Inter,"Segoe UI",system-ui,-apple-system,sans-serif}
+    .box{fill:url(#bg);stroke:#3a4062;stroke-width:1.5}
+    .hot{fill:url(#bg);stroke:url(#g);stroke-width:2.5}
+    .t1{fill:#eef0f8;font-size:20px;font-weight:700}
+    .t2{fill:#aab0c8;font-size:13.5px}
+    .tag{fill:#4de1c8;font-size:12px;font-weight:600;letter-spacing:.08em}
+    .red{fill:#ff6b81;font-size:12.5px;font-weight:600}
+  </style>
+
+  <!-- real controller -->
+  <rect class="box" x="20" y="70" width="210" height="120" rx="16"/>
+  <text class="tag" x="40" y="98">YOUR CONTROLLER</text>
+  <text class="t1" x="40" y="128">Switch Pro</text>
+  <text class="t2" x="40" y="152">USB or Bluetooth</text>
+  <text class="t2" x="40" y="172">(hidden from games)</text>
+
+  <!-- cloakpad -->
+  <rect class="hot" x="365" y="55" width="230" height="150" rx="18"/>
+  <text class="tag" x="388" y="86">CLOAKPAD</text>
+  <text class="t1" x="388" y="116">Reads &amp; reshapes</text>
+  <text class="t2" x="388" y="142">dead zones · remap · gyro</text>
+  <text class="t2" x="388" y="162">turbo · Shift · profiles</text>
+  <text class="t2" x="388" y="182">rumble sent back</text>
+
+  <!-- virtual controller -->
+  <rect class="box" x="730" y="70" width="210" height="120" rx="16"/>
+  <text class="tag" x="750" y="98">WHAT GAMES SEE</text>
+  <text class="t1" x="750" y="128">Xbox 360</text>
+  <text class="t1" x="750" y="152">or DualShock 4</text>
+  <text class="t2" x="750" y="174">virtual, via ViGEmBus</text>
+
+  <!-- arrows -->
+  <path d="M232 130H362" stroke="#4de1c8" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+  <text class="t2" x="297" y="120" text-anchor="middle">reads</text>
+  <path d="M597 130H727" stroke="#4de1c8" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+  <text class="t2" x="662" y="120" text-anchor="middle">emits</text>
+
+  <!-- hidden path -->
+  <path d="M125 68C125 20 835 20 835 66" stroke="#ff6b81" stroke-width="2" stroke-dasharray="7 6" fill="none" marker-end="url(#r)"/>
+  <circle cx="480" cy="26" r="13" fill="#14172a" stroke="#ff6b81" stroke-width="2"/>
+  <path d="M474 20l12 12M486 20l-12 12" stroke="#ff6b81" stroke-width="2.2" stroke-linecap="round"/>
+  <text class="red" x="505" y="31">blocked by HidHide: no double controller</text>
+
+  <text class="t2" x="480" y="244" text-anchor="middle">The game only ever sees one controller, the one you chose.</text>
+</svg>
