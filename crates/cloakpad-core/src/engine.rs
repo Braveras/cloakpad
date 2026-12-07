@@ -1,15 +1,16 @@
 //! Motor: un hilo que detecta mandos, lee el elegido y, según la política (botón del usuario +
 //! perfiles por juego), lo oculta con HidHide y emite el mando virtual. Publica un `Snapshot`.
 //!
-//! Todo lo que toca HidHide vive en este hilo (HidHide solo admite un handle abierto), y la
+//! Todo lo que toca el ocultador (HidHide en Windows, que solo admite un handle abierto) vive en este
+//! hilo, y la
 //! interfaz se comunica con él por un canal, así que no hay candados que se puedan envenenar.
 use crate::{
-    cloak::{self, HideGuard},
+    cloak,
     devices::{self, DeviceInfo, Input},
     diag::{self, Check},
-    hidhide::HidHide,
-    output::{OutputKind, VirtualPad},
+    output::OutputKind,
     pad::{Battery, PadState},
+    platform::{self, HideGuard, Hider, VirtualGamepad, VirtualPad, HIDER_NAME},
     policy::Policy,
     procs,
     settings::Settings,
@@ -20,7 +21,6 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
-use vigem_client::Client;
 
 /// Descripción de un mando físico para la interfaz.
 #[derive(Clone, Debug)]
@@ -58,7 +58,10 @@ pub struct Recovery {
 
 #[derive(Clone, Debug)]
 pub struct Snapshot {
+    /// El mecanismo que oculta el mando está disponible (HidHide en Windows, evdev en Linux).
+    /// El nombre del campo se conserva por compatibilidad con la interfaz.
     pub hidhide_ok: bool,
+    /// El mecanismo que crea el mando virtual está disponible (ViGEmBus en Windows, uinput en Linux).
     pub vigem_ok: bool,
     pub pad_connected: bool,
     /// Cloak está activo ahora (por el botón o por un perfil).
@@ -238,9 +241,10 @@ impl Drop for Emulation {
 }
 
 fn start_emulation(dev: &DeviceInfo, kind: OutputKind) -> Result<Emulation, String> {
-    // Antes de ocultar nada: si ViGEmBus no responde, ocultar el mando solo dejaría al usuario sin mando.
-    Client::connect().map_err(|e| format!("No se pudo conectar con ViGEmBus: {e}"))?;
-    let guard = HideGuard::hide(&dev.id).map_err(|e| format!("No se pudo ocultar el mando con HidHide: {e}"))?;
+    // Antes de ocultar nada: si el mando virtual no está disponible (ViGEmBus / uinput), ocultar el
+    // físico solo dejaría al usuario sin mando.
+    platform::virtual_check()?;
+    let guard = HideGuard::hide(&dev.id).map_err(|e| format!("No se pudo ocultar el mando con {HIDER_NAME}: {e}"))?;
     let mut vpad = VirtualPad::plug(kind)?;
     let slot = vpad.xinput_slot();
     Ok(Emulation { vpad, kind, slot, _guard: guard })
@@ -329,8 +333,8 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                 Cmd::Diagnose(tx) => {
                     if let Some(e) = emu.as_mut() { e.vpad.update(&PadState::default()); } // sin botones colgados durante la prueba
                     let facts = diag::Facts {
-                        hidhide_open: if emu.is_some() { None } else { Some(HidHide::open().is_ok()) },
-                        vigem_ok: Client::connect().is_ok(),
+                        hider_ok: if emu.is_some() { None } else { Some(platform::hider_ready()) },
+                        virtual_ok: platform::virtual_ready(),
                         pending_backup: cloak::has_pending_backup(),
                         emulating: emu.as_ref().and_then(|_| cur.as_ref().map(|c| (c.vid, c.pid))),
                         pad_connected: pad.is_some(),
@@ -347,10 +351,10 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     let had_emu = emu.take().is_some();
                     let r = match cloak::restore_forced(3, Duration::from_millis(400)) {
                         Ok(true) | Ok(false) if had_emu && !cloak::has_pending_backup() =>
-                            Ok("Listo: Cloak se desactivó, se restauró HidHide y tu mando físico vuelve a estar visible.".to_string()),
-                        Ok(true) => Ok("Listo: se restauró la configuración de HidHide y tu mando físico vuelve a estar visible.".to_string()),
-                        Ok(false) => Ok("Listo: Cloak está desactivado y no había nada pendiente en HidHide; tu mando físico está visible.".to_string()),
-                        Err(e) => Err(format!("No se pudo restaurar HidHide: {e}. Comprueba que HidHide esté instalado y reinicia el equipo si acabas de instalarlo.")),
+                            Ok(format!("Listo: Cloak se desactivó, se restauró {HIDER_NAME} y tu mando físico vuelve a estar visible.")),
+                        Ok(true) => Ok(format!("Listo: se restauró la configuración de {HIDER_NAME} y tu mando físico vuelve a estar visible.")),
+                        Ok(false) => Ok(format!("Listo: Cloak está desactivado y no había nada pendiente en {HIDER_NAME}; tu mando físico está visible.")),
+                        Err(e) => Err(format!("No se pudo restaurar {HIDER_NAME}: {e}. Comprueba que {HIDER_NAME} esté instalado y reinicia el equipo si acabas de instalarlo.")),
                     };
                     if r.is_ok() {
                         if let Some(rc) = lock(&sh.snap).recovery.as_mut() { rc.ok = true; }
@@ -397,8 +401,8 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     }
                 }
             }
-            hidhide_ok = HidHide::open().is_ok();
-            vigem_ok = Client::connect().is_ok();
+            hidhide_ok = platform::hider_ready();
+            vigem_ok = platform::virtual_ready();
         }
 
         // 4. Activar / desactivar / cambiar de salida.

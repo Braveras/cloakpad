@@ -1,6 +1,54 @@
-//! Salidas: mandos virtuales que ve el sistema (ViGEmBus). Se generan desde `PadState`.
+//! Salidas: mandos virtuales que ve el sistema. Aquí vive lo independiente de la plataforma:
+//! los tipos de salida y los informes Xbox 360 / DualShock 4 (formato de ViGEmBus en Windows) que
+//! se generan desde `PadState`. El mando virtual en sí (`VirtualPad`) es de cada plataforma: ViGEmBus
+//! en Windows, uinput en Linux (que usa su propio mapeo a evdev en `platform::linux::mapping`).
 use crate::pad::{btn, Family, PadState};
-use vigem_client::{Client, DS4Report, DualShock4Wired, TargetId, XButtons, XGamepad, Xbox360Wired};
+
+pub use crate::platform::VirtualPad;
+
+/// Bits del campo `buttons` de XInput (`XINPUT_GAMEPAD_*`).
+pub mod xbtn {
+    pub const UP: u16 = 0x0001;
+    pub const DOWN: u16 = 0x0002;
+    pub const LEFT: u16 = 0x0004;
+    pub const RIGHT: u16 = 0x0008;
+    pub const START: u16 = 0x0010;
+    pub const BACK: u16 = 0x0020;
+    pub const LTHUMB: u16 = 0x0040;
+    pub const RTHUMB: u16 = 0x0080;
+    pub const LB: u16 = 0x0100;
+    pub const RB: u16 = 0x0200;
+    pub const GUIDE: u16 = 0x0400;
+    pub const A: u16 = 0x1000;
+    pub const B: u16 = 0x2000;
+    pub const X: u16 = 0x4000;
+    pub const Y: u16 = 0x8000;
+}
+
+/// Informe de un mando Xbox 360 (mismos campos que `XINPUT_GAMEPAD`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct XboxReport {
+    pub buttons: u16,
+    pub left_trigger: u8,
+    pub right_trigger: u8,
+    pub thumb_lx: i16,
+    pub thumb_ly: i16,
+    pub thumb_rx: i16,
+    pub thumb_ry: i16,
+}
+
+/// Informe de un DualShock 4 (formato del informe HID de entrada 0x01).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Ds4Report {
+    pub thumb_lx: u8,
+    pub thumb_ly: u8,
+    pub thumb_rx: u8,
+    pub thumb_ry: u8,
+    pub buttons: u16,
+    pub special: u8,
+    pub trigger_l: u8,
+    pub trigger_r: u8,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OutputKind {
@@ -28,16 +76,16 @@ fn trigger(analog: u8, digital: bool) -> u8 {
     if analog == 0 && digital { 255 } else { analog }
 }
 
-pub fn to_xbox(p: &PadState) -> XGamepad {
+pub fn to_xbox(p: &PadState) -> XboxReport {
     const MAP: [(u32, u16); 15] = [
-        (btn::SOUTH, XButtons::A), (btn::EAST, XButtons::B), (btn::WEST, XButtons::X), (btn::NORTH, XButtons::Y),
-        (btn::LB, XButtons::LB), (btn::RB, XButtons::RB), (btn::LSTICK, XButtons::LTHUMB), (btn::RSTICK, XButtons::RTHUMB),
-        (btn::BACK, XButtons::BACK), (btn::START, XButtons::START), (btn::GUIDE, XButtons::GUIDE),
-        (btn::UP, XButtons::UP), (btn::DOWN, XButtons::DOWN), (btn::LEFT, XButtons::LEFT), (btn::RIGHT, XButtons::RIGHT),
+        (btn::SOUTH, xbtn::A), (btn::EAST, xbtn::B), (btn::WEST, xbtn::X), (btn::NORTH, xbtn::Y),
+        (btn::LB, xbtn::LB), (btn::RB, xbtn::RB), (btn::LSTICK, xbtn::LTHUMB), (btn::RSTICK, xbtn::RTHUMB),
+        (btn::BACK, xbtn::BACK), (btn::START, xbtn::START), (btn::GUIDE, xbtn::GUIDE),
+        (btn::UP, xbtn::UP), (btn::DOWN, xbtn::DOWN), (btn::LEFT, xbtn::LEFT), (btn::RIGHT, xbtn::RIGHT),
     ];
     let raw = MAP.iter().filter(|(c, _)| p.buttons & c != 0).fold(0u16, |a, (_, x)| a | x);
-    XGamepad {
-        buttons: XButtons { raw },
+    XboxReport {
+        buttons: raw,
         left_trigger: trigger(p.lt, p.buttons & btn::LT != 0),
         right_trigger: trigger(p.rt, p.buttons & btn::RT != 0),
         thumb_lx: p.left.0,
@@ -67,7 +115,7 @@ fn axis_to_u8(v: i16, invert: bool) -> u8 {
     if invert { 255 - u } else { u }
 }
 
-pub fn to_ds4(p: &PadState) -> DS4Report {
+pub fn to_ds4(p: &PadState) -> Ds4Report {
     let lt = trigger(p.lt, p.buttons & btn::LT != 0);
     let rt = trigger(p.rt, p.buttons & btn::RT != 0);
     let mut buttons = dpad_to_hat(p.buttons);
@@ -83,7 +131,7 @@ pub fn to_ds4(p: &PadState) -> DS4Report {
     let mut special = 0u8;
     if p.buttons & btn::GUIDE != 0 { special |= 0x01; } // botón PS
     if p.buttons & (btn::TOUCH | btn::MISC) != 0 { special |= 0x02; } // clic del panel táctil
-    DS4Report {
+    Ds4Report {
         thumb_lx: axis_to_u8(p.left.0, false),
         thumb_ly: axis_to_u8(p.left.1, true), // PlayStation: Y crece hacia abajo
         thumb_rx: axis_to_u8(p.right.0, false),
@@ -95,49 +143,6 @@ pub fn to_ds4(p: &PadState) -> DS4Report {
     }
 }
 
-/// Mando virtual conectado al sistema.
-pub enum VirtualPad {
-    Xbox(Xbox360Wired<Client>),
-    Ds4(DualShock4Wired<Client>),
-}
-
-impl VirtualPad {
-    pub fn plug(kind: OutputKind) -> Result<Self, String> {
-        let client = Client::connect().map_err(|e| format!("No se pudo conectar con ViGEmBus: {e:?}"))?;
-        let err = |e| format!("No se pudo crear el mando virtual: {e:?}");
-        match kind {
-            OutputKind::Xbox360 => {
-                let mut v = Xbox360Wired::new(client, TargetId::XBOX360_WIRED);
-                v.plugin().map_err(err)?;
-                v.wait_ready().map_err(err)?;
-                Ok(VirtualPad::Xbox(v))
-            }
-            OutputKind::DualShock4 => {
-                let mut v = DualShock4Wired::new(client, TargetId::DUALSHOCK4_WIRED);
-                v.plugin().map_err(err)?;
-                v.wait_ready().map_err(err)?;
-                Ok(VirtualPad::Ds4(v))
-            }
-        }
-    }
-
-    pub fn update(&mut self, p: &PadState) {
-        match self {
-            VirtualPad::Xbox(v) => { let _ = v.update(&to_xbox(p)); }
-            VirtualPad::Ds4(v) => { let _ = v.update(&to_ds4(p)); }
-        }
-    }
-
-    /// Slot de XInput (solo Xbox 360; el DualShock 4 no usa XInput).
-    pub fn xinput_slot(&mut self) -> Option<u32> {
-        match self { VirtualPad::Xbox(v) => v.get_user_index().ok(), VirtualPad::Ds4(_) => None }
-    }
-
-    pub fn unplug(&mut self) {
-        match self { VirtualPad::Xbox(v) => { let _ = v.unplug(); } VirtualPad::Ds4(v) => { let _ = v.unplug(); } }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -146,9 +151,9 @@ mod tests {
 
     #[test]
     fn xbox_caras_y_menu() {
-        assert_eq!(to_xbox(&pad(btn::SOUTH)).buttons.raw, XButtons::A);
-        assert_eq!(to_xbox(&pad(btn::NORTH)).buttons.raw, XButtons::Y);
-        assert_eq!(to_xbox(&pad(btn::BACK | btn::START)).buttons.raw, XButtons::BACK | XButtons::START);
+        assert_eq!(to_xbox(&pad(btn::SOUTH)).buttons, xbtn::A);
+        assert_eq!(to_xbox(&pad(btn::NORTH)).buttons, xbtn::Y);
+        assert_eq!(to_xbox(&pad(btn::BACK | btn::START)).buttons, xbtn::BACK | xbtn::START);
     }
 
     #[test]
@@ -202,6 +207,6 @@ mod tests {
     fn entrada_a_salida_ps_a_xbox() {
         // Un ✕ de DualShock llega al juego como A de Xbox (misma posición)
         let ps = crate::dualshock::parse_ds4(&{ let mut r = [0u8; 64]; r[0] = 1; r[1..5].fill(128); r[5] = 0x28; r }).unwrap();
-        assert_eq!(to_xbox(&ps).buttons.raw, XButtons::A);
+        assert_eq!(to_xbox(&ps).buttons, xbtn::A);
     }
 }

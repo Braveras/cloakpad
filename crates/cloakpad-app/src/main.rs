@@ -371,7 +371,8 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     if let Some(icon) = app.default_window_icon() { b = b.icon(icon.clone()); }
     b.build(app)?;
 
-    // El texto del menú y el tooltip siguen el estado real.
+    // El texto del menú y el tooltip siguen el estado real y el idioma elegido en la interfaz.
+    app.manage(TrayItems { open, toggle, restore, quit });
     let app = app.clone();
     std::thread::spawn(move || {
         let mut last = None;
@@ -380,14 +381,58 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             let s = app.state::<Engine>().snapshot();
             if last != Some(s.enabled) {
                 last = Some(s.enabled);
-                let _ = toggle.set_text(if s.enabled { "Desactivar Cloak" } else { "Activar Cloak" });
-                if let Some(t) = app.tray_by_id("main") {
-                    let _ = t.set_tooltip(Some(if s.enabled { "Cloakpad — Cloak activo" } else { "Cloakpad" }));
-                }
+                refresh_tray(&app);
             }
         }
     });
     Ok(())
+}
+
+// ── localización de la bandeja ──
+// El idioma lo decide la interfaz (selector de Ajustes, guardado en localStorage) y lo manda con
+// `set_language` al arrancar y al cambiarlo. Hasta entonces, español.
+struct TrayItems {
+    open: MenuItem<tauri::Wry>,
+    toggle: MenuItem<tauri::Wry>,
+    restore: MenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+}
+
+static TRAY_LANG: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+/// (abrir, activar, desactivar, restaurar, salir, tooltip con Cloak activo). Añadir un idioma = una fila aquí.
+fn tray_labels(lang: &str) -> [&'static str; 6] {
+    match lang {
+        "en" => ["Open Cloakpad", "Turn Cloak on", "Turn Cloak off", "Restore my controller", "Quit", "Cloakpad — Cloak on"],
+        "pt" => ["Abrir o Cloakpad", "Ativar o Cloak", "Desativar o Cloak", "Restaurar meu controle", "Sair", "Cloakpad — Cloak ativo"],
+        "fr" => ["Ouvrir Cloakpad", "Activer Cloak", "Désactiver Cloak", "Restaurer ma manette", "Quitter", "Cloakpad — Cloak actif"],
+        "de" => ["Cloakpad öffnen", "Cloak aktivieren", "Cloak deaktivieren", "Meinen Controller wiederherstellen", "Beenden", "Cloakpad — Cloak aktiv"],
+        "it" => ["Apri Cloakpad", "Attiva Cloak", "Disattiva Cloak", "Ripristina il mio controller", "Esci", "Cloakpad — Cloak attivo"],
+        "ja" => ["Cloakpad を開く", "Cloak をオンにする", "Cloak をオフにする", "コントローラーを元に戻す", "終了", "Cloakpad — Cloak オン"],
+        "zh-Hans" => ["打开 Cloakpad", "开启 Cloak", "关闭 Cloak", "还原我的手柄", "退出", "Cloakpad — Cloak 已开启"],
+        _ => ["Abrir Cloakpad", "Activar Cloak", "Desactivar Cloak", "Restaurar mi mando", "Salir", "Cloakpad — Cloak activo"],
+    }
+}
+
+fn refresh_tray(app: &AppHandle) {
+    let Some(items) = app.try_state::<TrayItems>() else { return };
+    let lang = TRAY_LANG.lock().map(|l| l.clone()).unwrap_or_default();
+    let l = tray_labels(&lang);
+    let on = app.state::<Engine>().snapshot().enabled;
+    let _ = items.open.set_text(l[0]);
+    let _ = items.toggle.set_text(if on { l[2] } else { l[1] });
+    let _ = items.restore.set_text(l[3]);
+    let _ = items.quit.set_text(l[4]);
+    if let Some(t) = app.tray_by_id("main") {
+        let _ = t.set_tooltip(Some(if on { l[5] } else { "Cloakpad" }));
+    }
+}
+
+/// La interfaz avisa de su idioma (al arrancar y al cambiarlo) para traducir el menú de la bandeja.
+#[tauri::command]
+fn set_language(lang: String, app: AppHandle) {
+    if let Ok(mut l) = TRAY_LANG.lock() { *l = lang; }
+    refresh_tray(&app);
 }
 
 fn main() {
@@ -412,7 +457,8 @@ fn main() {
             get_status, set_enabled, set_output, select_device, recalibrate, set_tuning, clear_profile_tuning, export_settings,
             import_settings, set_option,
             add_profile, remove_profile, set_profile_enabled, set_profile_output, list_apps, diagnose, fix,
-            get_autostart, set_autostart, close_window, restore_now, dismiss_recovery, open_url, open_game_controllers, set_onboarded
+            get_autostart, set_autostart, close_window, restore_now, dismiss_recovery, open_url, open_game_controllers, set_onboarded,
+            set_language
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
@@ -423,7 +469,13 @@ fn main() {
             }
         })
         .setup(move |app| {
-            if let Err(e) = setup_tray(app.handle()) { eprintln!("No se pudo crear el icono de bandeja: {e}"); }
+            // En Linux, tray-icon carga libayatana-appindicator en tiempo de ejecución y entra en pánico si falta:
+            // se captura para seguir sin bandeja (en Windows nunca ocurre).
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| setup_tray(app.handle()))) {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => eprintln!("No se pudo crear el icono de bandeja: {e}"),
+                Err(_) => eprintln!("No se pudo crear el icono de bandeja (en Linux instala libayatana-appindicator3)."),
+            }
             // Sin bandeja no se puede arrancar oculto: nadie podría abrir la ventana.
             let has_tray = app.handle().tray_by_id("main").is_some();
             if !(minimized && has_tray) { show_window(app.handle()); }

@@ -5,11 +5,11 @@ edition = "2021"
 
 [dependencies]
 hidapi = "2"
-vigem-client = { version = "0.1.4", features = ["unstable_ds4"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [target.'cfg(windows)'.dependencies]
+vigem-client = { version = "0.1.4", features = ["unstable_ds4"] }
 windows-sys = { version = "0.59", features = [
   "Win32_Devices_DeviceAndDriverInstallation",
   "Win32_Foundation",
@@ -21,3 +21,9 @@ windows-sys = { version = "0.59", features = [
   "Win32_System_Threading",
   "Win32_UI_WindowsAndMessaging",
 ] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(cloakpad_force_unsupported)'] }

@@ -1,4 +1,4 @@
-//! Ajustes persistentes (JSON en %APPDATA%/cloakpad/settings.json).
+//! Ajustes persistentes (JSON en `settings.json` dentro de la carpeta de ajustes de la plataforma).
 //! Escritura atómica; si el archivo está corrupto se aparta y se usan valores por defecto.
 use serde::{Deserialize, Serialize};
 use std::{fs, io, path::{Path, PathBuf}};
@@ -128,10 +128,8 @@ pub fn normalize_exe(input: &str) -> Option<String> {
     Some(if name.ends_with(".exe") { name } else { format!("{name}.exe") })
 }
 
-pub fn dir() -> PathBuf {
-    let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".into());
-    PathBuf::from(base).join("cloakpad")
-}
+/// Carpeta de ajustes: `%APPDATA%\cloakpad` en Windows, `~/.config/cloakpad` (XDG) en Linux.
+pub fn dir() -> PathBuf { crate::platform::config_dir() }
 
 impl Settings {
     pub fn path() -> PathBuf { dir().join("settings.json") }

@@ -22,9 +22,11 @@ fn c(level: Level, title: &str, detail: impl Into<String>) -> Check {
 
 /// Qué sabe el motor en el momento de diagnosticar.
 pub struct Facts {
-    /// `None` = no se puede comprobar ahora (el motor tiene el handle abierto por la emulación).
-    pub hidhide_open: Option<bool>,
-    pub vigem_ok: bool,
+    /// ¿Funciona el mecanismo que oculta el mando (HidHide / evdev)? `None` = no se puede comprobar
+    /// ahora (el motor lo tiene en uso por la emulación).
+    pub hider_ok: Option<bool>,
+    /// ¿Funciona el mecanismo que crea el mando virtual (ViGEmBus / uinput)?
+    pub virtual_ok: bool,
     pub pending_backup: bool,
     /// Mando físico que se está ocultando ahora (vid, pid), si hay emulación.
     pub emulating: Option<(u16, u16)>,
@@ -43,6 +45,11 @@ pub const CONFLICTS: &[(&str, &str)] = &[
     ("x360ce.exe", "x360ce"),
     ("vjoyconf.exe", "vJoy"),
     ("hidguardian.exe", "HidGuardian"),
+    // Linux (los nombres se normalizan con ".exe", ver `settings::normalize_exe`)
+    ("antimicrox.exe", "AntiMicroX"),
+    ("sc-controller.exe", "SC Controller"),
+    ("inputplumber.exe", "InputPlumber"),
+    ("xboxdrv.exe", "xboxdrv"),
 ];
 
 pub fn conflicts(running: &HashSet<String>) -> Vec<&'static str> {
@@ -54,16 +61,7 @@ pub fn conflicts(running: &HashSet<String>) -> Vec<&'static str> {
 pub fn run(f: &Facts) -> Vec<Check> {
     let mut out = Vec::new();
 
-    match f.hidhide_open {
-        Some(true) => out.push(c(Level::Ok, "HidHide", "Instalado y accesible.")),
-        Some(false) => out.push(c(Level::Error, "HidHide", "No se puede acceder. Instálalo o reinicia el equipo si acabas de instalarlo.")),
-        None => out.push(c(Level::Ok, "HidHide", "En uso por Cloakpad ahora mismo.")),
-    }
-    if f.vigem_ok {
-        out.push(c(Level::Ok, "ViGEmBus", "Instalado y accesible."));
-    } else {
-        out.push(c(Level::Error, "ViGEmBus", "No se puede conectar con el bus de mandos virtuales. Instala ViGEmBus."));
-    }
+    out.extend(crate::platform::backend_checks(f));
 
     if f.pending_backup && f.emulating.is_none() {
         let mut ch = c(Level::Warn, "Configuración de HidHide pendiente", "Quedó sin restaurar de una sesión anterior (cierre brusco).");
@@ -90,16 +88,7 @@ pub fn run(f: &Facts) -> Vec<Check> {
     if !f.pad_connected {
         out.push(c(Level::Info, "Mando", "No hay ningún mando físico conectado."));
     } else if let Some((vid, pid)) = f.emulating {
-        match probe_visible(vid, pid) {
-            Ok(false) => out.push(c(Level::Ok, "Mando oculto", "Un programa cualquiera no ve el mando físico; solo el virtual.")),
-            Ok(true) => out.push(c(
-                Level::Error,
-                "El mando físico sigue visible",
-                "Un programa ajeno a Cloakpad sigue viendo el mando físico, así que los juegos lo verán doble. \
-                 Comprueba que otro programa (antivirus, Steam, otro HidHide) no haya cambiado la lista de HidHide.",
-            )),
-            Err(e) => out.push(c(Level::Warn, "Prueba de visibilidad", format!("No se pudo comprobar: {e}"))),
-        }
+        out.extend(crate::platform::visibility_checks(vid, pid));
     } else {
         out.push(c(Level::Info, "Prueba de mando oculto", "Activa Cloak para comprobar que el mando físico queda oculto."));
     }
@@ -110,7 +99,7 @@ pub fn run(f: &Facts) -> Vec<Check> {
 pub const EXIT_VISIBLE: i32 = 10;
 pub const EXIT_HIDDEN: i32 = 11;
 
-/// Se ejecuta en el proceso de prueba (`--probe-visible vid:pid`): ¿ve este proceso el mando?
+/// Se ejecuta en el proceso de prueba (`--probe-visible vid:pid`, usado en Windows): ¿ve este proceso el mando?
 pub fn probe_main(arg: &str) -> i32 {
     let Some((v, p)) = arg.split_once(':') else { return 2 };
     let (Ok(vid), Ok(pid)) = (u16::from_str_radix(v, 16), u16::from_str_radix(p, 16)) else { return 2 };
@@ -122,56 +111,12 @@ pub fn probe_main(arg: &str) -> i32 {
     }
 }
 
-/// Lanza una copia de este ejecutable desde %TEMP% (su ruta NO está en la lista blanca de HidHide,
-/// así que se comporta como cualquier juego) y pregunta si ve el mando físico.
-#[cfg(windows)]
-pub fn probe_visible(vid: u16, pid: u16) -> Result<bool, String> {
-    use std::os::windows::process::CommandExt;
-    use std::time::{Duration, Instant};
-    let me = std::env::current_exe().map_err(|e| e.to_string())?;
-    let dir = std::env::temp_dir().join("cloakpad-probe");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let copy = dir.join(format!("probe-{}.exe", std::process::id()));
-    std::fs::copy(&me, &copy).map_err(|e| format!("no se pudo copiar el ejecutable: {e}"))?;
-    let result = (|| {
-        let mut child = std::process::Command::new(&copy)
-            .arg("--probe-visible")
-            .arg(format!("{vid:04x}:{pid:04x}"))
-            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
-            .spawn()
-            .map_err(|e| format!("no se pudo lanzar la prueba: {e}"))?;
-        let t0 = Instant::now();
-        loop {
-            match child.try_wait() {
-                Ok(Some(st)) => {
-                    return match st.code() {
-                        Some(EXIT_VISIBLE) => Ok(true),
-                        Some(EXIT_HIDDEN) => Ok(false),
-                        other => Err(format!("la prueba terminó con un código inesperado ({other:?})")),
-                    }
-                }
-                Ok(None) if t0.elapsed() > Duration::from_secs(8) => {
-                    let _ = child.kill();
-                    return Err("la prueba tardó demasiado".into());
-                }
-                Ok(None) => std::thread::sleep(Duration::from_millis(50)),
-                Err(e) => return Err(e.to_string()),
-            }
-        }
-    })();
-    let _ = std::fs::remove_file(&copy); // si el antivirus la retiene, se limpia en la siguiente
-    result
-}
-
-#[cfg(not(windows))]
-pub fn probe_visible(_: u16, _: u16) -> Result<bool, String> { Err("solo Windows".into()) }
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn facts() -> Facts {
-        Facts { hidhide_open: Some(true), vigem_ok: true, pending_backup: false, emulating: None, pad_connected: true, running: HashSet::new() }
+        Facts { hider_ok: Some(true), virtual_ok: true, pending_backup: false, emulating: None, pad_connected: true, running: HashSet::new() }
     }
 
     #[test]
@@ -195,8 +140,8 @@ mod tests {
     #[test]
     fn errores_de_drivers_se_reportan() {
         let mut f = facts();
-        f.vigem_ok = false;
-        f.hidhide_open = Some(false);
+        f.virtual_ok = false;
+        f.hider_ok = Some(false);
         let r = run(&f);
         assert_eq!(r.iter().filter(|c| c.level == Level::Error).count(), 2);
     }

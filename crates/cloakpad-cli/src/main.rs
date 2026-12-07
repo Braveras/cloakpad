@@ -1,17 +1,20 @@
 use cloakpad_core::{
-    cloak, devices, diag, dualshock,
+    cloak, devices, diag,
     engine::Engine,
     lock::InstanceLock,
-    hidhide::HidHide,
-    output::{self, OutputKind, VirtualPad},
-    pad::{btn, PadState},
-    switch,
+    output::OutputKind,
+    pad::PadState,
+    platform,
 };
+#[cfg(any(windows, target_os = "linux"))]
+use cloakpad_core::pad::btn;
+#[cfg(windows)]
+use cloakpad_core::{dualshock, output::{self, VirtualPad}, platform::VirtualGamepad, switch};
 use hidapi::HidApi;
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
 use std::time::{Duration, Instant};
 
-/// Cloakpad y la CLI modifican HidHide: nunca a la vez. Devuelve el candado o sale.
+/// Cloakpad y la CLI modifican el estado del mando (HidHide / evdev): nunca a la vez. Devuelve el candado o sale.
 fn exclusive() -> InstanceLock {
     InstanceLock::acquire().unwrap_or_else(|| {
         eprintln!("Cloakpad (la aplicación u otra CLI) ya está en ejecución. Ciérrala primero.");
@@ -30,7 +33,7 @@ fn main() {
     match args.first().map(String::as_str) {
         Some("hh-status") => hh_status(),
         Some("hh-restore") => { let _lock = exclusive(); match cloak::restore() {
-            Ok(()) => println!("HidHide restaurado (o no había nada que restaurar)."),
+            Ok(()) => println!("{} restaurado (o no había nada que restaurar).", platform::HIDER_NAME),
             Err(e) => { eprintln!("Error: {e}"); std::process::exit(1) }
         } }
         Some("list") => list(),
@@ -49,11 +52,10 @@ fn main() {
 }
 
 fn hh_status() {
-    let hh = HidHide::open().unwrap_or_else(|e| { eprintln!("No se pudo abrir HidHide: {e}"); std::process::exit(1) });
-    println!("Cloak activo:      {:?}", hh.is_active());
-    println!("Whitelist inversa: {:?}", hh.is_whitelist_inverse());
-    println!("Whitelist (apps con acceso): {:#?}", hh.whitelist());
-    println!("Blacklist (dispositivos ocultos): {:#?}", hh.blacklist());
+    match platform::status_report() {
+        Ok(t) => println!("{t}"),
+        Err(e) => { eprintln!("{e}"); std::process::exit(1) }
+    }
 }
 
 fn list() {
@@ -97,14 +99,15 @@ fn run(secs: Option<u64>, kind: OutputKind) {
         std::thread::sleep(Duration::from_secs(1));
         let s = engine.snapshot();
         if s.message != last_msg { println!("» {}", s.message); last_msg = s.message.clone(); }
-        println!("HidHide={} ViGEm={} entrada={} salida={} oculto={} virtual={} slot={:?} {:.0} Hz",
+        println!("ocultador={} virtual={} entrada={} salida={} oculto={} virtual={} slot={:?} {:.0} Hz",
             s.hidhide_ok, s.vigem_ok, s.input.as_ref().map_or("—", |d| d.name.as_str()), s.output.name(), s.hidden, s.virtual_connected, s.xinput_slot, s.hz);
     }
-    println!("Saliendo (se restaura HidHide)...");
+    println!("Saliendo (se restaura el mando físico)...");
     drop(engine);
 }
 
 /// Autotest sin mando físico: comprueba las dos salidas contra el sistema real.
+#[cfg(windows)]
 fn selftest() -> bool {
     let a = selftest_xbox();
     let b = selftest_ds4();
@@ -112,6 +115,7 @@ fn selftest() -> bool {
 }
 
 /// Xbox 360: se inyectan estados y se leen con XInput, la API que usan los juegos.
+#[cfg(windows)]
 fn selftest_xbox() -> bool {
     use windows_sys::Win32::UI::Input::XboxController::{XInputGetState, XINPUT_STATE};
     let mut vpad = match VirtualPad::plug(OutputKind::Xbox360) { Ok(v) => v, Err(e) => { println!("[FALLO] Xbox 360: {e}"); return false } };
@@ -130,7 +134,7 @@ fn selftest_xbox() -> bool {
         let mut st: XINPUT_STATE = unsafe { std::mem::zeroed() };
         let r = unsafe { XInputGetState(slot, &mut st) };
         let g = st.Gamepad;
-        let good = r == 0 && g.wButtons == want.buttons.raw && g.bLeftTrigger == want.left_trigger && g.sThumbLX == want.thumb_lx && g.sThumbLY == want.thumb_ly;
+        let good = r == 0 && g.wButtons == want.buttons && g.bLeftTrigger == want.left_trigger && g.sThumbLX == want.thumb_lx && g.sThumbLY == want.thumb_ly;
         println!("[{}] Xbox 360 · {name}: XInput → botones {:#06X}, LT {}, L=({}, {})", if good { "OK" } else { "FALLO" }, g.wButtons, g.bLeftTrigger, g.sThumbLX, g.sThumbLY);
         ok &= good;
     }
@@ -141,6 +145,7 @@ fn selftest_xbox() -> bool {
 /// DualShock 4: se crea el virtual, se envía un estado conocido y se lee de vuelta por HID,
 /// con el mismo parser que usamos para DualShock reales. También comprueba que el filtro de
 /// mandos virtuales lo reconoce (si no, la app se leería a sí misma en bucle).
+#[cfg(windows)]
 fn selftest_ds4() -> bool {
     let mut vpad = match VirtualPad::plug(OutputKind::DualShock4) { Ok(v) => v, Err(e) => { println!("[FALLO] DualShock 4: {e}"); return false } };
     let sent = PadState { buttons: btn::SOUTH | btn::LB | btn::UP | btn::START, lt: 200, left: (32767, 32767), ..Default::default() };
@@ -155,8 +160,8 @@ fn selftest_ds4() -> bool {
         if found.is_some() { break; }
     }
     let Some(path) = found else { println!("[FALLO] DualShock 4 virtual: no aparece como dispositivo HID"); vpad.unplug(); return false };
-    let id = cloakpad_core::hidhide::instance_id_from_hid_path(&path.to_string_lossy()).unwrap_or_default();
-    let virt = devices::is_virtual(&id);
+    let id = platform::instance_id_from_hid_path(&path.to_string_lossy()).unwrap_or_default();
+    let virt = platform::is_virtual(&id);
     println!("[{}] DualShock 4 virtual detectado como virtual: {virt} ({id})", if virt { "OK" } else { "FALLO" });
     ok &= virt;
     let listed = devices::list(&api).iter().any(|d| d.id == id);
@@ -190,4 +195,43 @@ fn selftest_ds4() -> bool {
     vpad.unplug();
     let _ = switch::VID;
     ok
+}
+
+/// Linux: crea cada mando virtual con uinput, le envía estados conocidos, los lee de vuelta por su nodo
+/// evdev y comprueba que el kernel ve exactamente lo que dicta `mapping::frame` (y que el nodo existe).
+#[cfg(target_os = "linux")]
+fn selftest() -> bool {
+    use cloakpad_core::platform::linux::{abi::{EV_ABS, EV_KEY}, mapping};
+    let cases = [
+        ("S + LB + gatillo izq", PadState { buttons: btn::SOUTH | btn::LB, lt: 255, ..Default::default() }),
+        ("stick izq a tope X+, Y-", PadState { left: (32767, -32767), ..Default::default() }),
+        ("cruceta arriba + START", PadState { buttons: btn::UP | btn::START, ..Default::default() }),
+    ];
+    let mut ok = true;
+    for kind in [OutputKind::Xbox360, OutputKind::DualShock4] {
+        for (name, p) in &cases {
+            // Un mando nuevo por caso: así el primer informe contiene todos los cambios respecto al reposo.
+            let frame = mapping::frame(kind, p);
+            match platform::selftest_readback(kind, p) {
+                Err(e) => { println!("[FALLO] {} · {name}: {e}", kind.name()); ok = false; }
+                Ok((events, nodes)) => {
+                    // valor final de cada (tipo, código) leído del kernel
+                    let seen = |t: u16, c: u16| events.iter().rev().find(|e| e.0 == t && e.1 == c).map(|e| e.2);
+                    let mut bad = Vec::new();
+                    for &(code, v) in &frame.keys { if v == 1 && seen(EV_KEY, code) != Some(1) { bad.push(format!("tecla {code:#x}")); } }
+                    for &(code, v) in &frame.abs { if let Some(got) = seen(EV_ABS, code) { if got != v { bad.push(format!("eje {code:#x}: {got} != {v}")); } } else if v != 0 { bad.push(format!("eje {code:#x} sin evento")); } }
+                    let good = bad.is_empty();
+                    println!("[{}] {} · {name}: {} eventos leídos de {:?}{}", if good { "OK" } else { "FALLO" }, kind.name(), events.len(), nodes.first(), if good { String::new() } else { format!(" — {}", bad.join(", ")) });
+                    ok &= good;
+                }
+            }
+        }
+    }
+    ok
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+fn selftest() -> bool {
+    println!("[FALLO] {}", platform::virtual_check().err().unwrap_or_else(|| "sistema no soportado".into()));
+    false
 }

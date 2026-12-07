@@ -1,4 +1,5 @@
-//! Núcleo de Cloakpad: lectura de cualquier mando, ocultación con HidHide y emulación con ViGEmBus.
+//! Núcleo de Cloakpad: lectura de cualquier mando, ocultación del físico y emulación de un mando virtual.
+//! Lo que depende del sistema operativo está en [`platform`] (Windows: HidHide + ViGEmBus; Linux: evdev + uinput).
 pub mod autostart;
 pub mod cloak;
 pub mod devices;
@@ -6,12 +7,12 @@ pub mod diag;
 pub mod dualshock;
 pub mod engine;
 pub mod generic;
-pub mod hidhide;
 pub mod launch;
 pub mod lock;
 pub mod settings;
 pub mod output;
 pub mod pad;
+pub mod platform;
 pub mod procs;
 pub mod policy;
 pub mod switch;

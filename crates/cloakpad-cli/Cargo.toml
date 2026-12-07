@@ -7,7 +7,7 @@ edition = "2021"
 cloakpad-core = { path = "../cloakpad-core" }
 ctrlc = "3.5.4"
 hidapi = "2"
-vigem-client = "0.1.4"
 
 [target.'cfg(windows)'.dependencies]
+vigem-client = "0.1.4"
 windows-sys = { version = "0.59", features = ["Win32_UI_Input_XboxController"] }

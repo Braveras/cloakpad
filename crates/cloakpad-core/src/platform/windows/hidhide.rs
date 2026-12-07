@@ -120,12 +120,3 @@ pub fn to_nt_path(dos_path: &str) -> Option<String> {
     let dev = String::from_utf16_lossy(&buf[..buf.iter().position(|&c| c == 0)?]);
     Some(format!("{dev}{}", &p[2..]))
 }
-
-/// Ruta HID de hidapi (con prefijo y guiones) → instance ID de PnP, p. ej. HID, VID_057E&PID_2009, 8&35C399E5&0&0000 unidos con barra invertida.
-pub fn instance_id_from_hid_path(path: &str) -> Option<String> {
-    let bs = '\u{5c}';
-    let rest = path.strip_prefix(format!("{bs}{bs}?{bs}").as_str())?;
-    let mut p = rest.split('#');
-    let (a, b, c) = (p.next()?, p.next()?, p.next()?);
-    Some([a, b, c].join("\u{5c}").to_uppercase())
-}

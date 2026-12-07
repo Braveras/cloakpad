@@ -244,10 +244,12 @@
   .tbar.show { display: flex; }
   .tbar .hint { flex-basis: 100%; margin: 0; }
   .tbar .hint:empty { display: none; }
-  .sticks { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .sticks { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  .stickcol { min-width: 0; }
+  .stickcol .range { min-width: 0; } .stickcol .range select.sel { width: 100%; min-width: 0; text-overflow: ellipsis; }
   .stickcol h4 { margin: 0 0 6px; font-size: 13px; }
   canvas.sv { width: 100%; max-width: 210px; aspect-ratio: 1; display: block; border-radius: 12px; background: rgba(0,0,0,.25); border: 1px solid var(--line); }
-  .readout { font: 500 11.5px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); margin: 6px 0 4px; min-height: 16px; white-space: nowrap; }
+  .readout { font: 500 11.5px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); margin: 6px 0 4px; min-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .legend2 { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--dim); margin: 6px 0 2px; }
   .legend2 i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
   .drift { padding: 10px 12px; margin-top: 12px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line); font-size: 12.5px; }
@@ -309,6 +311,18 @@
   .btn.primary:hover:not(:disabled) { filter: brightness(1.1); background: linear-gradient(120deg, #6a4cff, #14c9ad); }
   .restmsg { font-size: 12px; color: var(--muted); min-height: 16px; margin-top: 8px; }
   .restmsg.ok { color: #9fe8da; } .restmsg.error { color: var(--bad); }
+  /* localización: fuentes del sistema para japonés/chino (Inter solo trae latín) */
+  html[lang="ja"] *:not(.mono):not(.readout):not(textarea) { font-family: "Inter", "Yu Gothic UI", "Meiryo UI", "Segoe UI", sans-serif; }
+  html[lang="zh-Hans"] *:not(.mono):not(.readout):not(textarea) { font-family: "Inter", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif; }
+  html[lang="ja"] textarea.tx::placeholder { font-family: "Yu Gothic UI", "Meiryo UI", sans-serif; }
+  html[lang="zh-Hans"] textarea.tx::placeholder { font-family: "Microsoft YaHei UI", sans-serif; }
+  html[lang="ja"] .dbody h3, html[lang="zh-Hans"] .dbody h3, html[lang="ja"] .rcard .rl, html[lang="zh-Hans"] .rcard .rl, html[lang="ja"] .wiz .step, html[lang="zh-Hans"] .wiz .step { letter-spacing: 0; text-transform: none; }
+  /* textos largos (alemán, etc.): que se ajusten en vez de desbordar */
+  .row > span { min-width: 0; overflow-wrap: anywhere; }
+  .rcard { max-width: 320px; }
+  .rcard select, .rcard .rl { min-width: 0; }
+  .btn, .tabs button { overflow-wrap: anywhere; }
+  .check b, .check span, .calibmsg, .restmsg, .sysmsg, .hint, .note { overflow-wrap: anywhere; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 </style>
 </head>
@@ -324,29 +338,29 @@
   </div>
   <div class="spacer" data-tauri-drag-region></div>
   <div class="wc">
-    <button id="gear" class="gear" title="Ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-    <button id="w-min" title="Minimizar"><svg viewBox="0 0 11 11"><path d="M1 5.5h9"/></svg></button>
-    <button id="w-max" title="Maximizar"><svg viewBox="0 0 11 11"><rect x="1.5" y="1.5" width="8" height="8"/></svg></button>
-    <button id="w-x" class="x" title="Cerrar"><svg viewBox="0 0 11 11"><path d="M1 1l9 9M10 1l-9 9"/></svg></button>
+    <button id="gear" class="gear" data-i18n-title="ui.settings" title="Ajustes" data-i18n-aria="ui.settings" aria-label="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <button id="w-min" data-i18n-title="win.min" title="Minimizar"><svg viewBox="0 0 11 11"><path d="M1 5.5h9"/></svg></button>
+    <button id="w-max" data-i18n-title="win.max" title="Maximizar"><svg viewBox="0 0 11 11"><rect x="1.5" y="1.5" width="8" height="8"/></svg></button>
+    <button id="w-x" class="x" data-i18n-title="win.close" title="Cerrar"><svg viewBox="0 0 11 11"><path d="M1 1l9 9M10 1l-9 9"/></svg></button>
   </div>
 </div>
 
 <div class="banner" id="recbanner" role="alert" hidden>
   <span id="rectext"></span>
-  <button class="btn sm" id="recdismiss">Entendido</button>
+  <button data-i18n="rec.ok" class="btn sm" id="recdismiss">Entendido</button>
 </div>
 
 <div class="stage">
   <div class="routing">
     <div class="rcard" id="rc-in">
-      <div class="rl">Tu mando <span class="badge" id="expbadge" hidden>experimental</span>
+      <div class="rl"><span data-i18n="in.label">Tu mando</span> <span class="badge" id="expbadge" data-i18n="in.exp" hidden>experimental</span>
         <span class="bat" id="bat" role="img" hidden><svg viewBox="0 0 22 12" aria-hidden="true"><rect x=".6" y=".6" width="18" height="10.8" rx="2.4"/><path d="M20.4 4v4" stroke-linecap="round"/><rect class="lv" id="bat-lv" x="2.4" y="2.4" width="14.4" height="7.2" rx="1"/></svg><span id="bat-t"></span></span></div>
-      <select id="devsel" title="Mando físico de entrada" aria-label="Mando físico de entrada"></select>
+      <select id="devsel" data-i18n-title="in.devtip" title="Mando físico de entrada" data-i18n-aria="in.devtip" aria-label="Mando físico de entrada"></select>
     </div>
     <div class="rarrow" id="rarrow"></div>
     <div class="rcard out" id="rc-out">
-      <div class="rl">Los juegos verán</div>
-      <select id="outsel" title="Mando virtual que se emula" aria-label="Mando virtual que se emula">
+      <div data-i18n="out.label" class="rl">Los juegos verán</div>
+      <select id="outsel" data-i18n-title="out.tip" title="Mando virtual que se emula" data-i18n-aria="out.tip" aria-label="Mando virtual que se emula">
         <option value="xbox360">Xbox 360</option>
         <option value="ds4">DualShock 4</option>
       </select>
@@ -411,7 +425,7 @@
       </g>
 
       <g class="ghosttxt">
-        <text x="380" y="262" text-anchor="middle" fill="#e9ecf8" font-size="26" font-weight="600" font-family="Inter, Segoe UI, sans-serif">Conecta tu mando con un cable USB</text>
+        <text data-i18n="ghost.title" x="380" y="262" text-anchor="middle" fill="#e9ecf8" font-size="26" font-weight="600" font-family="Inter, Segoe UI, sans-serif">Conecta tu mando con un cable USB</text>
         <text x="380" y="294" text-anchor="middle" fill="#8a90a8" font-size="15" font-family="Inter, Segoe UI, sans-serif">Switch Pro · DualShock 4 · DualSense</text>
       </g>
     </svg>
@@ -430,36 +444,36 @@
   <div class="wiz" role="dialog" aria-modal="true" aria-labelledby="wz-title">
     <header>
       <span class="step" id="wz-step" aria-live="polite">Paso 1 de 3</span>
-      <button class="dclose" id="wz-close" title="Cerrar (Esc)" aria-label="Cerrar el asistente">✕</button>
+      <button class="dclose" id="wz-close" data-i18n-title="wz.closetip" title="Cerrar (Esc)" data-i18n-aria="wz.closearia" aria-label="Cerrar el asistente">✕</button>
     </header>
     <div class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
 
     <div class="pane" data-wz="0">
-      <h2 tabindex="-1" id="wz-title">Componentes de Windows</h2>
-      <p>Cloakpad necesita dos componentes gratuitos: HidHide oculta tu mando real y ViGEmBus crea el mando virtual. Instálalos y reinicia Cloakpad.</p>
-      <div class="wrow" id="wz-hh"><i class="d"></i><span class="tx"><b>HidHide</b><small id="wz-hh-s"></small></span><button class="btn sm" id="wz-hh-get" hidden>Descargar</button></div>
-      <div class="wrow" id="wz-vg"><i class="d"></i><span class="tx"><b>ViGEmBus</b><small id="wz-vg-s"></small></span><button class="btn sm" id="wz-vg-get" hidden>Descargar</button></div>
+      <h2 data-i18n="wz.p0.title" tabindex="-1" id="wz-title">Componentes de Windows</h2>
+      <p data-i18n="wz.p0.text">Cloakpad necesita dos componentes gratuitos: HidHide oculta tu mando real y ViGEmBus crea el mando virtual. Instálalos y reinicia Cloakpad.</p>
+      <div class="wrow" id="wz-hh"><i class="d"></i><span class="tx"><b>HidHide</b><small id="wz-hh-s"></small></span><button data-i18n="wz.dl" class="btn sm" id="wz-hh-get" hidden>Descargar</button></div>
+      <div class="wrow" id="wz-vg"><i class="d"></i><span class="tx"><b>ViGEmBus</b><small id="wz-vg-s"></small></span><button data-i18n="wz.dl" class="btn sm" id="wz-vg-get" hidden>Descargar</button></div>
     </div>
 
     <div class="pane" data-wz="1" hidden>
-      <h2 tabindex="-1">Conecta tu mando</h2>
-      <p>Enchúfalo con un cable USB que transmita datos (Bluetooth no sirve). Se detecta solo.</p>
+      <h2 data-i18n="wz.p1.title" tabindex="-1">Conecta tu mando</h2>
+      <p data-i18n="wz.p1.text">Enchúfalo con un cable USB que transmita datos (Bluetooth no sirve). Se detecta solo.</p>
       <div class="wrow wait" id="wz-pad"><i class="d"></i><span class="tx"><b id="wz-pad-t">Esperando un mando…</b><small id="wz-pad-s">Switch Pro, DualShock 4, DualSense y otros.</small></span></div>
     </div>
 
     <div class="pane" data-wz="2" hidden>
-      <h2 tabindex="-1">Elige qué verán los juegos</h2>
-      <p>Los juegos verán un único mando virtual de este tipo; tú sigues usando el tuyo igual. Puedes cambiarlo cuando quieras.</p>
-      <div class="choice" role="group" aria-label="Mando virtual">
-        <button id="wz-o-xbox360" aria-pressed="false">Xbox 360<small>Lo entiende casi cualquier juego</small></button>
-        <button id="wz-o-ds4" aria-pressed="false">DualShock 4<small>Iconos y funciones de PlayStation</small></button>
+      <h2 data-i18n="wz.p2.title" tabindex="-1">Elige qué verán los juegos</h2>
+      <p data-i18n="wz.p2.text">Los juegos verán un único mando virtual de este tipo; tú sigues usando el tuyo igual. Puedes cambiarlo cuando quieras.</p>
+      <div class="choice" role="group" data-i18n-aria="wz.virtual" aria-label="Mando virtual">
+        <button id="wz-o-xbox360" aria-pressed="false">Xbox 360<small data-i18n="wz.xbox.s">Lo entiende casi cualquier juego</small></button>
+        <button id="wz-o-ds4" aria-pressed="false">DualShock 4<small data-i18n="wz.ds4.s">Iconos y funciones de PlayStation</small></button>
       </div>
-      <p>Para ver el mando virtual sin abrir un juego, usa «Comprobar en Windows» en Ajustes, pestaña Experto.</p>
-      <button class="btn sm" id="wz-joycpl">Comprobar en Windows</button>
+      <p data-i18n="wz.p2.hint">Para ver el mando virtual sin abrir un juego, usa «Comprobar en Windows» en Ajustes, pestaña Experto.</p>
+      <button data-i18n="joy.btn" class="btn sm" id="wz-joycpl">Comprobar en Windows</button>
     </div>
 
     <footer>
-      <button class="btn" id="wz-back">Atrás</button>
+      <button data-i18n="wz.back" class="btn" id="wz-back">Atrás</button>
       <button class="btn primary" id="wz-next">Siguiente</button>
     </footer>
   </div>
@@ -467,38 +481,39 @@
 
 <div class="scrim" id="scrim"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<aside class="drawer" id="drawer" aria-label="Ajustes" aria-hidden="true">
-  <header><h2>Avanzado</h2><button class="dclose" id="d-close" title="Cerrar (Esc)">✕</button></header>
+<aside class="drawer" id="drawer" data-i18n-aria="ui.settings" aria-label="Ajustes" aria-hidden="true">
+  <header><h2 data-i18n="adv.title">Avanzado</h2><button class="dclose" id="d-close" data-i18n-title="wz.closetip" title="Cerrar (Esc)">✕</button></header>
   <div class="tabs" id="tabs" role="tablist">
-    <button data-tab="general" class="sel" role="tab">General</button>
-    <button data-tab="sticks" role="tab">Sticks</button>
-    <button data-tab="buttons" role="tab">Botones</button>
-    <button data-tab="profiles" role="tab">Perfiles</button>
-    <button data-tab="expert" role="tab">Experto</button>
+    <button data-i18n="tab.general" data-tab="general" class="sel" role="tab">General</button>
+    <button data-i18n="tab.sticks" data-tab="sticks" role="tab">Sticks</button>
+    <button data-i18n="tab.buttons" data-tab="buttons" role="tab">Botones</button>
+    <button data-i18n="tab.profiles" data-tab="profiles" role="tab">Perfiles</button>
+    <button data-i18n="tab.expert" data-tab="expert" role="tab">Experto</button>
   </div>
   <div class="dbody">
     <div class="tbar" id="tbar">
-      <span>Ajustes de:</span><select class="sel" id="tsel"></select>
-      <button class="btn sm" id="tclear" hidden>Usar los globales</button>
+      <span data-i18n="tb.for">Ajustes de:</span><select class="sel" id="tsel"></select>
+      <button data-i18n="tb.clear" class="btn sm" id="tclear" hidden>Usar los globales</button>
       <p class="hint" id="thint"></p>
     </div>
 
     <div class="tabpane sel" data-pane="general">
       <section>
-        <h3>Sistema</h3>
-        <label class="row"><span>Iniciar con Windows<small>Arranca minimizado en la bandeja</small></span><input type="checkbox" class="sw" id="s-autostart"></label>
-        <label class="row"><span>Activar Cloak al abrir<small>Sin pulsar el botón</small></span><input type="checkbox" class="sw" id="s-auto_enable_on_launch"></label>
-        <label class="row"><span>Seguir en la bandeja al cerrar<small>Solo mientras Cloak está activo</small></span><input type="checkbox" class="sw" id="s-keep_in_tray_when_active"></label>
+        <h3 data-i18n="gen.system">Sistema</h3>
+        <label class="row"><span><span data-i18n="gen.autostart">Iniciar con Windows</span><small data-i18n="gen.autostart.s">Arranca minimizado en la bandeja</small></span><input type="checkbox" class="sw" id="s-autostart"></label>
+        <label class="row"><span><span data-i18n="gen.autolaunch">Activar Cloak al abrir</span><small data-i18n="gen.autolaunch.s">Sin pulsar el botón</small></span><input type="checkbox" class="sw" id="s-auto_enable_on_launch"></label>
+        <label class="row"><span><span data-i18n="gen.tray">Seguir en la bandeja al cerrar</span><small data-i18n="gen.tray.s">Solo mientras Cloak está activo</small></span><input type="checkbox" class="sw" id="s-keep_in_tray_when_active"></label>
+        <label class="row"><span><span data-i18n="gen.lang">Idioma</span><small data-i18n="gen.lang.s">Idioma de la aplicación</small></span><select class="sel" id="s-lang"></select></label>
         <div class="sysmsg" id="sysmsg"></div>
       </section>
       <section>
-        <h3>Restaurar</h3>
-        <p class="hint">Desoculta tu mando físico y limpia lo que Cloakpad cambió en HidHide.</p>
-        <button class="btn" id="restore">Restaurar mi mando ahora</button>
+        <h3 data-i18n="gen.restore">Restaurar</h3>
+        <p data-i18n="gen.restore.hint" class="hint">Desoculta tu mando físico y limpia lo que Cloakpad cambió en HidHide.</p>
+        <button data-i18n="gen.restore.btn" class="btn" id="restore">Restaurar mi mando ahora</button>
         <div class="restmsg" id="restmsg" role="status"></div>
       </section>
       <section>
-        <h3>Estado</h3>
+        <h3 data-i18n="gen.state">Estado</h3>
         <div class="states">
           <div class="pill" id="p-hh"><i class="d"></i>HidHide</div>
           <div class="pill" id="p-vg"><i class="d"></i>ViGEmBus</div>
@@ -511,97 +526,109 @@
           <div class="link" id="l2"></div>
           <div class="node" id="n-x360"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/></svg></div><div class="t" id="t-out">Virtual</div><div class="s" id="s-x360">Inactivo</div></div>
           <div class="link" id="l3"></div>
-          <div class="node" id="n-game"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><div class="t">Juegos</div><div class="s" id="s-game">Ven tu mando real</div></div>
+          <div class="node" id="n-game"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><div data-i18n="node.games" class="t">Juegos</div><div class="s" id="s-game">Ven tu mando real</div></div>
         </div>
       </section>
     </div>
 
     <div class="tabpane" data-pane="sticks">
       <section>
-        <h3>Posición de los sticks</h3>
-        <p class="hint">Punto sólido = lo que entrega tu mando (sin ajustes). Anillo = lo que ven los juegos. La zona roja es la zona muerta: dentro de ella el juego ve el stick quieto.</p>
+        <h3 data-i18n="st.title">Posición de los sticks</h3>
+        <p data-i18n="st.hint" class="hint">Punto sólido = lo que entrega tu mando (sin ajustes). Anillo = lo que ven los juegos. La zona roja es la zona muerta: dentro de ella el juego ve el stick quieto.</p>
         <div class="sticks" id="stickpanels"></div>
-        <div class="legend2"><span><i style="background:#8b7bff"></i>mando</span><span><i style="background:transparent;border:2px solid #4de1c8"></i>juegos</span><span><i style="background:rgba(255,107,129,.5)"></i>zona muerta</span><span><i style="background:transparent;border:1px dashed #ffc65c"></i>tope</span></div>
+        <div class="legend2"><span><i style="background:#8b7bff"></i><span data-i18n="leg.pad">mando</span></span><span><i style="background:transparent;border:2px solid #4de1c8"></i><span data-i18n="leg.games">juegos</span></span><span><i style="background:rgba(255,107,129,.5)"></i><span data-i18n="leg.dz">zona muerta</span></span><span><i style="background:transparent;border:1px dashed #ffc65c"></i><span data-i18n="leg.cap">tope</span></span></div>
         <div class="drift">
-          <b>Detectar drift (stick que se mueve solo)</b>
-          <div class="hint" style="margin:3px 0 8px">Suelta los dos sticks y pulsa. Durante 3 s se anota lo que se desvían en reposo y se propone una zona muerta.</div>
-          <div class="inline"><button class="btn sm" id="drift-go">Medir (3 s)</button><span id="drift-res" class="hint" style="margin:0"></span></div>
+          <b data-i18n="drift.title">Detectar drift (stick que se mueve solo)</b>
+          <div data-i18n="drift.hint" class="hint" style="margin:3px 0 8px">Suelta los dos sticks y pulsa. Durante 3 s se anota lo que se desvían en reposo y se propone una zona muerta.</div>
+          <div class="inline"><button data-i18n="drift.go" class="btn sm" id="drift-go">Medir (3 s)</button><span id="drift-res" class="hint" style="margin:0"></span></div>
           <div class="bar" id="drift-bar"><i></i></div>
-          <div class="inline" style="margin-top:8px"><button class="btn sm" id="drift-apply" hidden>Aplicar zona muerta sugerida</button></div>
+          <div class="inline" style="margin-top:8px"><button data-i18n="drift.apply" class="btn sm" id="drift-apply" hidden>Aplicar zona muerta sugerida</button></div>
         </div>
       </section>
       <section>
-        <h3>Calibración</h3>
-        <p class="hint">Cloakpad mide el centro de cada stick al conectar el mando. Si lo desactivas se usa el centro teórico y todo el drift se ve (y se corrige con la zona muerta).</p>
-        <label class="row"><span>Calibrar el centro automáticamente<small>Al conectar el mando (solo Switch Pro)</small></span><input type="checkbox" class="sw" id="s-auto_center"></label>
-        <div class="inline" style="margin-top:6px"><button class="btn sm" id="recal">Recalibrar sticks ahora</button></div>
+        <h3 data-i18n="cal.title">Calibración</h3>
+        <p data-i18n="cal.hint" class="hint">Cloakpad mide el centro de cada stick al conectar el mando. Si lo desactivas se usa el centro teórico y todo el drift se ve (y se corrige con la zona muerta).</p>
+        <label class="row"><span><span data-i18n="cal.auto">Calibrar el centro automáticamente</span><small data-i18n="cal.auto.s">Al conectar el mando (solo Switch Pro)</small></span><input type="checkbox" class="sw" id="s-auto_center"></label>
+        <div class="inline" style="margin-top:6px"><button data-i18n="cal.go" class="btn sm" id="recal">Recalibrar sticks ahora</button></div>
         <div class="calibmsg" id="calibmsg"></div>
       </section>
     </div>
 
     <div class="tabpane" data-pane="buttons">
       <section>
-        <h3>Atajos de intercambio</h3>
-        <label class="row"><span>Intercambiar A ↔ B<small>Los botones inferior y derecho de la cruz</small></span><input type="checkbox" class="sw" id="t-swap_ab"></label>
-        <label class="row"><span>Intercambiar X ↔ Y<small>Los botones izquierdo y superior</small></span><input type="checkbox" class="sw" id="t-swap_xy"></label>
-        <label class="row"><span>Intercambiar los sticks<small>El izquierdo hace de derecho y al revés</small></span><input type="checkbox" class="sw" id="t-swap_sticks"></label>
-        <label class="row"><span>Gatillos ↔ hombros<small>L1/R1 hacen de L2/R2 y al revés</small></span><input type="checkbox" class="sw" id="t-swap_triggers_bumpers"></label>
+        <h3 data-i18n="bt.swaps">Atajos de intercambio</h3>
+        <label class="row"><span><span data-i18n="bt.swapab">Intercambiar A ↔ B</span><small data-i18n="bt.swapab.s">Los botones inferior y derecho de la cruz</small></span><input type="checkbox" class="sw" id="t-swap_ab"></label>
+        <label class="row"><span><span data-i18n="bt.swapxy">Intercambiar X ↔ Y</span><small data-i18n="bt.swapxy.s">Los botones izquierdo y superior</small></span><input type="checkbox" class="sw" id="t-swap_xy"></label>
+        <label class="row"><span><span data-i18n="bt.swapst">Intercambiar los sticks</span><small data-i18n="bt.swapst.s">El izquierdo hace de derecho y al revés</small></span><input type="checkbox" class="sw" id="t-swap_sticks"></label>
+        <label class="row"><span><span data-i18n="bt.swaptb">Gatillos ↔ hombros</span><small data-i18n="bt.swaptb.s">L1/R1 hacen de L2/R2 y al revés</small></span><input type="checkbox" class="sw" id="t-swap_triggers_bumpers"></label>
       </section>
       <section>
-        <h3>Reasignar botones</h3>
-        <p class="hint">Para cada botón de tu mando elige qué botón verán los juegos. Se aplica al final, después de los atajos de arriba.</p>
+        <h3 data-i18n="bt.remap">Reasignar botones</h3>
+        <p data-i18n="bt.remap.hint" class="hint">Para cada botón de tu mando elige qué botón verán los juegos. Se aplica al final, después de los atajos de arriba.</p>
         <table class="remap" id="remap"></table>
-        <button class="btn sm" id="remap-reset" style="margin-top:10px">Restablecer remapeo</button>
+        <button data-i18n="bt.remap.reset" class="btn sm" id="remap-reset" style="margin-top:10px">Restablecer remapeo</button>
       </section>
     </div>
 
     <div class="tabpane" data-pane="profiles">
       <section>
-        <h3>Perfiles por juego</h3>
-        <p class="hint">Con un perfil, Cloak se activa solo mientras el juego está abierto (y se apaga al cerrarlo). Cada juego puede usar otra salida y sus propios ajustes de sticks y botones (elígelos arriba en «Ajustes de»).</p>
+        <h3 data-i18n="pf.title">Perfiles por juego</h3>
+        <p data-i18n="pf.hint" class="hint">Con un perfil, Cloak se activa solo mientras el juego está abierto (y se apaga al cerrarlo). Cada juego puede usar otra salida y sus propios ajustes de sticks y botones (elígelos arriba en «Ajustes de»).</p>
         <div id="profiles"></div>
-        <button class="btn" id="addgame">+ Añadir juego</button>
+        <button data-i18n="pf.add" class="btn" id="addgame">+ Añadir juego</button>
         <div class="picker" id="picker" hidden>
-          <div class="hint" style="margin:0">Abre el juego y elígelo aquí:</div>
+          <div data-i18n="pf.pick" class="hint" style="margin:0">Abre el juego y elígelo aquí:</div>
           <div class="apps" id="apps"></div>
-          <div class="inline"><input type="text" id="exein" placeholder="o escribe el .exe (p. ej. eldenring.exe)" spellcheck="false"><button class="btn sm" id="exeadd">Añadir</button></div>
+          <div class="inline"><input type="text" id="exein" data-i18n-ph="pf.exe.ph" placeholder="o escribe el .exe (p. ej. eldenring.exe)" spellcheck="false"><button data-i18n="pf.exe.add" class="btn sm" id="exeadd">Añadir</button></div>
         </div>
       </section>
     </div>
 
     <div class="tabpane" data-pane="expert">
       <section>
-        <h3>Monitor en vivo</h3>
-        <p class="hint">Morado = pulsado en tu mando · borde verde = pulsado para los juegos (tras remapeo).</p>
+        <h3 data-i18n="ex.monitor">Monitor en vivo</h3>
+        <p data-i18n="ex.monitor.hint" class="hint">Morado = pulsado en tu mando · borde verde = pulsado para los juegos (tras remapeo).</p>
         <div class="chips" id="chips"></div>
         <div class="mono" id="mon" style="margin-top:10px"></div>
       </section>
       <section>
-        <h3>Probar sin juego</h3>
-        <p class="hint">Abre «Dispositivos de juego» de Windows: con Cloak activo verás ahí el mando virtual y podrás comprobar sus botones y sticks sin abrir ningún juego.</p>
-        <button class="btn" id="joycpl">Comprobar en Windows</button>
+        <h3 data-i18n="ex.test">Probar sin juego</h3>
+        <p data-i18n="ex.test.hint" class="hint">Abre «Dispositivos de juego» de Windows: con Cloak activo verás ahí el mando virtual y podrás comprobar sus botones y sticks sin abrir ningún juego.</p>
+        <button data-i18n="joy.btn" class="btn" id="joycpl">Comprobar en Windows</button>
       </section>
       <section>
-        <h3>Diagnóstico</h3>
-        <p class="hint">¿Ves el mando doble en un juego? Comprueba drivers, programas en conflicto y que el mando físico quede realmente oculto.</p>
-        <button class="btn" id="diag">Ejecutar diagnóstico</button>
+        <h3 data-i18n="ex.diag">Diagnóstico</h3>
+        <p data-i18n="ex.diag.hint" class="hint">¿Ves el mando doble en un juego? Comprueba drivers, programas en conflicto y que el mando físico quede realmente oculto.</p>
+        <button data-i18n="ex.diag.btn" class="btn" id="diag">Ejecutar diagnóstico</button>
         <div class="checks" id="checks"></div>
       </section>
       <section>
-        <h3>Compartir configuración</h3>
-        <p class="hint">Exporta salida, ajustes de botones y perfiles como texto para guardarlos o pasárselos a otra persona.</p>
-        <div class="inline"><button class="btn sm" id="exp-go">Exportar</button><button class="btn sm" id="exp-copy">Copiar</button><button class="btn sm danger" id="imp-go">Importar lo pegado</button></div>
-        <textarea class="tx" id="exp-tx" spellcheck="false" placeholder="Aquí aparece la configuración exportada. Para importar, pega aquí un JSON y pulsa «Importar lo pegado»."></textarea>
+        <h3 data-i18n="ex.share">Compartir configuración</h3>
+        <p data-i18n="ex.share.hint" class="hint">Exporta salida, ajustes de botones y perfiles como texto para guardarlos o pasárselos a otra persona.</p>
+        <div class="inline"><button data-i18n="ex.export" class="btn sm" id="exp-go">Exportar</button><button data-i18n="ex.copy" class="btn sm" id="exp-copy">Copiar</button><button data-i18n="ex.import" class="btn sm danger" id="imp-go">Importar lo pegado</button></div>
+        <textarea class="tx" id="exp-tx" spellcheck="false" data-i18n-ph="ex.tx.ph" placeholder="Aquí aparece la configuración exportada. Para importar, pega aquí un JSON y pulsa «Importar lo pegado»."></textarea>
         <div class="sysmsg" id="expmsg" style="color:var(--muted)"></div>
       </section>
     </div>
   </div>
 </aside>
 
+<script src="i18n/core.js"></script>
+<script src="i18n/es.js"></script>
+<script src="i18n/en.js"></script>
+<script src="i18n/pt.js"></script>
+<script src="i18n/fr.js"></script>
+<script src="i18n/de.js"></script>
+<script src="i18n/it.js"></script>
+<script src="i18n/ja.js"></script>
+<script src="i18n/zh-Hans.js"></script>
 <script>
   const T = window.__TAURI__;
   const { invoke } = T.core;
   const $ = (id) => document.getElementById(id);
+  I18N.init(); // idioma guardado (localStorage 'cloakpad.lang') o el del sistema; ver ui/i18n/core.js
+  // Texto de un elemento que debe seguir el idioma: se guarda la función para repintarlo al cambiar de idioma.
+  const msg = (el, fn) => { el._fn = fn || null; el.textContent = fn ? fn() : ''; };
   const keys = [...document.querySelectorAll('[data-b]')];
   const labels = [...document.querySelectorAll('[data-l]')];
   const go = $('go');
@@ -623,7 +650,7 @@
     t.textContent = text; t.className = 'show ' + (kind || '');
     clearTimeout(toastTimer); if (ms) toastTimer = setTimeout(() => { t.className = ''; }, ms);
   }
-  const say = (e) => { const m = String(e && e.message || e); $('sysmsg').textContent = m; toast(m, 'warn'); };
+  const say = (e) => { const raw = String(e && e.message || e); msg($('sysmsg'), () => tm(raw)); toast(tm(raw), 'warn'); };
   const call = (cmd, args) => invoke(cmd, args).catch((e) => say(e));
 
   // ventana sin marco
@@ -644,16 +671,21 @@
     playstation: { S: '#6ea8ff', E: '#ff6b7a', W: '#f08bd9', N: '#4fe3a8' },
   };
   const FACES = ['S', 'E', 'W', 'N'];
-  const POSNAME = { S: 'abajo', E: 'derecha', W: 'izquierda', N: 'arriba' };
+  // Rótulos impresos en el mando (no se traducen) y claves i18n para los que sí dependen del idioma.
   const GEN = {
-    nintendo: { BACK: '−', START: '+', GUIDE: 'Home', MISC: 'Captura', TOUCH: 'Panel táctil' },
-    xbox: { BACK: 'View', START: 'Menu', GUIDE: 'Guide', MISC: 'Compartir', TOUCH: 'Panel táctil' },
-    playstation: { BACK: 'Create', START: 'Options', GUIDE: 'PS', MISC: 'Mute', TOUCH: 'Panel táctil' },
+    nintendo: { BACK: '−', START: '+', GUIDE: 'Home', MISC: ['btn.capture'], TOUCH: ['btn.touch'] },
+    xbox: { BACK: 'View', START: 'Menu', GUIDE: 'Guide', MISC: ['btn.share'], TOUCH: ['btn.touch'] },
+    playstation: { BACK: 'Create', START: 'Options', GUIDE: 'PS', MISC: 'Mute', TOUCH: ['btn.touch'] },
   };
-  const COMMON = { L3: 'Clic stick izq.', R3: 'Clic stick der.', UP: 'Cruceta ↑', DOWN: 'Cruceta ↓', LEFT: 'Cruceta ←', RIGHT: 'Cruceta →' };
+  const COMMON = { L3: 'btn.l3', R3: 'btn.r3', UP: 'btn.up', DOWN: 'btn.down', LEFT: 'btn.left', RIGHT: 'btn.right' };
   const ORDER = ['S', 'E', 'W', 'N', 'LB', 'RB', 'LT', 'RT', 'L3', 'R3', 'BACK', 'START', 'GUIDE', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'MISC', 'TOUCH'];
-  const bname = (fam, b) => FAM[fam][b] || COMMON[b] || GEN[fam][b] || b;
-  const fullname = (fam, b) => FACES.includes(b) ? FAM[fam][b] + ' (' + POSNAME[b] + ')' : bname(fam, b);
+  const bname = (fam, b) => {
+    if (FAM[fam][b]) return FAM[fam][b];
+    if (COMMON[b]) return t(COMMON[b]);
+    const g = GEN[fam][b];
+    return Array.isArray(g) ? t(g[0]) : g || b;
+  };
+  const fullname = (fam, b) => FACES.includes(b) ? t('btn.face', { name: FAM[fam][b], pos: t('pos.' + b) }) : bname(fam, b);
 
   const DT = { swap_ab: false, swap_xy: false, swap_sticks: false, swap_triggers_bumpers: false, deadzone_left: 0, deadzone_right: 0,
     outer_left: 0, outer_right: 0, curve_left: 'linear', curve_right: 'linear', invert_lx: false, invert_ly: false, invert_rx: false, invert_ry: false, remap: {} };
@@ -792,15 +824,15 @@
   function setNode(id, on, sub, text) { $(id).classList.toggle('on', on); if (sub) $(sub).textContent = text; }
 
   function renderDevices(s) {
-    const key = JSON.stringify(s.devices.map((d) => d.id)) + (s.input ? s.input.id : '');
+    const key = JSON.stringify(s.devices.map((d) => d.id)) + (s.input ? s.input.id : '') + I18N.lang;
     if (key !== devKey) {
       devKey = key;
       const sel = $('devsel');
       sel.textContent = '';
-      if (!s.devices.length) { sel.append(h('option', {}, 'Sin mando conectado')); sel.disabled = true; }
+      if (!s.devices.length) { sel.append(h('option', {}, t('in.none'))); sel.disabled = true; }
       else {
         sel.disabled = s.devices.length < 2;
-        for (const d of s.devices) { const o = h('option', { value: d.id }, d.name); if (s.input && s.input.id === d.id) o.selected = true; sel.append(o); }
+        for (const d of s.devices) { const o = h('option', { value: d.id }, tm(d.name)); if (s.input && s.input.id === d.id) o.selected = true; sel.append(o); }
       }
     }
     $('expbadge').hidden = !(s.input && !s.input.verified);
@@ -814,14 +846,14 @@
   for (const k of ['auto_enable_on_launch', 'keep_in_tray_when_active', 'auto_center']) $('s-' + k).onchange = (e) => call('set_option', { key: k, on: e.target.checked });
   $('s-autostart').onchange = async (e) => {
     const el = e.target;
-    $('sysmsg').textContent = '';
+    msg($('sysmsg'), null);
     try { el.checked = await invoke('set_autostart', { on: el.checked }); } catch (err) { say(err); el.checked = !el.checked; }
   };
 
   // Paneles de stick (visor + zonas), construidos una vez.
-  const SIDES = [['l', 'Stick izquierdo'], ['r', 'Stick derecho']];
+  const SIDES = [['l', 'st.left'], ['r', 'st.right']];
   const cv = {}, ro = {}, ctl = {}, trail = { l: [], r: [] };
-  const CURVES = [['linear', 'Lineal'], ['soft', 'Suave (más fino al centro)'], ['sharp', 'Agresiva (reacciona antes)']];
+  const CURVES = [['linear', 'curve.linear'], ['soft', 'curve.soft'], ['sharp', 'curve.sharp']];
   function slider(id, min, max, onInput) {
     const out = h('output', {}, '0%');
     const el = h('input', { type: 'range', id, min, max, step: 1 });
@@ -830,6 +862,7 @@
   }
   function buildSticks() {
     const box = $('stickpanels');
+    box.textContent = ''; // se reconstruye al cambiar de idioma
     for (const [k, name] of SIDES) {
       const side = k === 'l' ? 'left' : 'right';
       const canvas = h('canvas', { width: 320, height: 320, class: 'sv' });
@@ -837,19 +870,19 @@
       ro[k] = h('div', { class: 'readout' }, '—');
       const dz = slider('dz-' + k, 0, 30, (v) => edit((t) => { t['deadzone_' + side] = v; }));
       const od = slider('od-' + k, 0, 20, (v) => edit((t) => { t['outer_' + side] = v; }));
-      const cu = h('select', { class: 'sel', id: 'cu-' + k, title: 'Curva de respuesta' });
-      for (const [v, n] of CURVES) cu.append(h('option', { value: v }, n));
+      const cu = h('select', { class: 'sel', id: 'cu-' + k, title: t('st.curve.tip') });
+      for (const [v, n] of CURVES) cu.append(h('option', { value: v }, t(n)));
       cu.onchange = () => edit((t) => { t['curve_' + side] = cu.value; });
       const ix = h('input', { type: 'checkbox', class: 'sw', id: 'ix-' + k }); ix.onchange = () => edit((t) => { t['invert_' + k + 'x'] = ix.checked; });
       const iy = h('input', { type: 'checkbox', class: 'sw', id: 'iy-' + k }); iy.onchange = () => edit((t) => { t['invert_' + k + 'y'] = iy.checked; });
       ctl[k] = { dz, od };
       box.append(h('div', { class: 'stickcol' },
-        h('h4', {}, name), canvas, ro[k],
-        h('div', { class: 'range' }, h('label', { for: 'dz-' + k }, 'Zona muerta (ignora lo pequeño)'), dz.el, dz.out),
-        h('div', { class: 'range' }, h('label', { for: 'od-' + k }, 'Recorte exterior (llega al máximo antes)'), od.el, od.out),
-        h('div', { class: 'range', style: 'grid-template-columns:1fr' }, h('label', { for: 'cu-' + k }, 'Curva'), cu),
-        h('label', { class: 'row' }, h('span', {}, 'Invertir horizontal'), ix),
-        h('label', { class: 'row' }, h('span', {}, 'Invertir vertical'), iy)));
+        h('h4', {}, t(name)), canvas, ro[k],
+        h('div', { class: 'range' }, h('label', { for: 'dz-' + k }, t('st.dz')), dz.el, dz.out),
+        h('div', { class: 'range' }, h('label', { for: 'od-' + k }, t('st.od')), od.el, od.out),
+        h('div', { class: 'range', style: 'grid-template-columns:1fr' }, h('label', { for: 'cu-' + k }, t('st.curve')), cu),
+        h('label', { class: 'row' }, h('span', {}, t('st.invx')), ix),
+        h('label', { class: 'row' }, h('span', {}, t('st.invy')), iy)));
     }
   }
   buildSticks();
@@ -875,77 +908,77 @@
   function renderRemap(t) {
     const inFam = last && last.input ? last.input.family : 'nintendo';
     const outFam = last ? last.output.family : 'xbox';
-    const key = JSON.stringify(t.remap) + inFam + outFam;
+    const key = JSON.stringify(t.remap) + inFam + outFam + I18N.lang;
     if (key === remapKey) return;
     remapKey = key;
     const tb = $('remap');
     tb.textContent = '';
     for (const b of ORDER) {
-      const sel = h('select', { class: 'sel', 'aria-label': 'Botón que verán los juegos para ' + fullname(inFam, b) });
+      const sel = h('select', { class: 'sel', 'aria-label': I18N.t('remap.aria', { name: fullname(inFam, b) }) });
       for (const d of ORDER) sel.append(h('option', { value: d }, fullname(outFam, d)));
-      sel.append(h('option', { value: 'NONE' }, '— desactivado —'));
+      sel.append(h('option', { value: 'NONE' }, I18N.t('remap.none')));
       const cur = t.remap[b] || b;
       sel.value = cur;
       sel.onchange = () => edit((x) => { if (sel.value === b) delete x.remap[b]; else x.remap[b] = sel.value; });
       tb.append(h('tr', { class: cur !== b ? 'mod' : '' }, h('td', {}, fullname(inFam, b)), h('td', {}, sel)));
     }
   }
-  $('remap-reset').onclick = () => { if (confirm('¿Restablecer todas las reasignaciones de botones?')) edit((t) => { t.remap = {}; }); };
+  $('remap-reset').onclick = () => { if (confirm(t('bt.remap.confirm'))) edit((t) => { t.remap = {}; }); };
 
   // Objetivo de edición (globales o un perfil).
   function renderTarget(st) {
     const profs = st.profiles || [];
     if (target && !profs.some((p) => p.id === target)) { target = null; remapKey = ''; }
-    const key = JSON.stringify(profs.map((p) => [p.id, p.name, !!p.tuning])) + '|' + target;
+    const key = JSON.stringify(profs.map((p) => [p.id, p.name, !!p.tuning])) + '|' + target + I18N.lang;
     if (key === targetKey) return;
     targetKey = key;
     const sel = $('tsel');
     sel.textContent = '';
-    sel.append(h('option', { value: '' }, 'Todos los juegos'));
-    for (const p of profs) sel.append(h('option', { value: p.id }, 'Perfil: ' + p.name));
+    sel.append(h('option', { value: '' }, t('tb.all')));
+    for (const p of profs) sel.append(h('option', { value: p.id }, t('tb.profile', { name: p.name })));
     sel.value = target || '';
     const p = target ? profs.find((x) => x.id === target) : null;
     $('tclear').hidden = !(p && p.tuning);
-    $('thint').textContent = !p ? '' : p.tuning ? 'Este perfil tiene sus propios ajustes.' : 'Este perfil usa los ajustes globales; al cambiar algo tendrá los suyos.';
+    $('thint').textContent = !p ? '' : t(p.tuning ? 'tb.own' : 'tb.shared');
   }
   $('tsel').onchange = (e) => { target = e.target.value || null; local = null; remapKey = ''; targetKey = ''; if (last) { const st = last.settings || DEF_SETTINGS; renderTarget(st); syncTuning(st); } };
   $('tclear').onclick = () => { call('clear_profile_tuning', { id: target }); remapKey = ''; local = null; };
 
   // ── perfiles ──
   function renderProfiles(list) {
-    const key = JSON.stringify(list);
+    const key = JSON.stringify(list) + I18N.lang;
     if (key === profKey) return;
     profKey = key;
     const box = $('profiles');
     box.textContent = '';
-    if (!list.length) { box.append(h('div', { class: 'empty' }, 'Aún no hay perfiles.')); return; }
+    if (!list.length) { box.append(h('div', { class: 'empty' }, t('pf.empty'))); return; }
     for (const p of list) {
-      const sel = h('select', { class: 'sel', title: 'Salida de este juego' },
-        h('option', { value: '' }, 'Salida global'), h('option', { value: 'xbox360' }, 'Xbox 360'), h('option', { value: 'ds4' }, 'DualShock 4'));
+      const sel = h('select', { class: 'sel', title: t('pf.outtip') },
+        h('option', { value: '' }, t('pf.global')), h('option', { value: 'xbox360' }, 'Xbox 360'), h('option', { value: 'ds4' }, 'DualShock 4'));
       sel.value = p.output || '';
       sel.onchange = () => call('set_profile_output', { id: p.id, output: sel.value || null });
-      const sw = h('input', { type: 'checkbox', class: 'sw', title: 'Activar o desactivar este perfil' });
+      const sw = h('input', { type: 'checkbox', class: 'sw', title: t('pf.switchtip') });
       sw.checked = p.enabled;
       sw.onchange = () => call('set_profile_enabled', { id: p.id, on: sw.checked });
-      const del = h('button', { class: 'x', title: 'Quitar perfil' }, '✕');
-      del.onclick = () => { if (confirm('¿Quitar el perfil «' + p.name + '»?')) call('remove_profile', { id: p.id }); };
-      box.append(h('div', { class: 'profile' }, h('div', { class: 'nm' }, p.name, h('small', {}, p.exe + (p.tuning ? ' · ajustes propios' : ''))), sel, sw, del));
+      const del = h('button', { class: 'x', title: t('pf.remove') }, '✕');
+      del.onclick = () => { if (confirm(t('pf.removeconfirm', { name: p.name }))) call('remove_profile', { id: p.id }); };
+      box.append(h('div', { class: 'profile' }, h('div', { class: 'nm' }, p.name, h('small', {}, p.exe + (p.tuning ? ' · ' + t('pf.own') : ''))), sel, sw, del));
     }
   }
   async function loadApps() {
     const box = $('apps');
     box.textContent = '';
-    box.append(h('div', { class: 'empty' }, 'Buscando…'));
+    box.append(h('div', { class: 'empty' }, t('pf.searching')));
     try {
       const apps = await invoke('list_apps');
       box.textContent = '';
-      if (!apps.length) box.append(h('div', { class: 'empty' }, 'No hay más programas con ventana abierta.'));
+      if (!apps.length) box.append(h('div', { class: 'empty' }, t('pf.noapps')));
       for (const a of apps) {
         const b = h('button', { class: 'app' }, h('span', {}, a.title), h('span', {}, a.exe));
         b.onclick = () => { call('add_profile', { exe: a.exe, name: Array.from(a.title).slice(0, 40).join('') }); $('picker').hidden = true; };
         box.append(b);
       }
-    } catch (e) { box.textContent = ''; box.append(h('div', { class: 'empty' }, 'No se pudo listar: ' + e)); }
+    } catch (e) { box.textContent = ''; box.append(h('div', { class: 'empty' }, t('pf.listfail', { e: tm(String(e)) }))); }
   }
   $('addgame').onclick = () => { const p = $('picker'); p.hidden = !p.hidden; if (!p.hidden) loadApps(); };
   const addManual = () => { const v = $('exein').value.trim(); if (!v) return; call('add_profile', { exe: v, name: null }); $('exein').value = ''; $('picker').hidden = true; };
@@ -953,34 +986,39 @@
   $('exein').onkeydown = (e) => { if (e.key === 'Enter') addManual(); };
 
   // ── diagnóstico ──
+  let diagRes = null;
+  function renderChecks() {
+    const box = $('checks');
+    box.textContent = '';
+    for (const c of diagRes || []) {
+      const row = h('div', { class: 'check ' + c.level }, h('i'), h('div', {}, h('b', {}, tm(c.title)), h('span', {}, tm(c.detail))));
+      if (c.fix) { const fb = h('button', { class: 'btn sm' }, t('ex.diag.fix')); fb.onclick = async () => { await call('fix', { what: c.fix }); setTimeout(runDiag, 400); }; row.append(fb); }
+      box.append(row);
+    }
+  }
   async function runDiag() {
     const btn = $('diag'), box = $('checks');
-    btn.disabled = true; btn.textContent = 'Comprobando…';
+    btn.disabled = true; btn.textContent = t('ex.diag.busy');
     try {
-      const res = await invoke('diagnose');
-      box.textContent = '';
-      for (const c of res) {
-        const row = h('div', { class: 'check ' + c.level }, h('i'), h('div', {}, h('b', {}, c.title), h('span', {}, c.detail)));
-        if (c.fix) { const fb = h('button', { class: 'btn sm' }, 'Arreglar'); fb.onclick = async () => { await call('fix', { what: c.fix }); setTimeout(runDiag, 400); }; row.append(fb); }
-        box.append(row);
-      }
-    } catch (e) { box.textContent = ''; box.append(h('div', { class: 'empty' }, 'Error: ' + e)); }
-    btn.disabled = false; btn.textContent = 'Ejecutar diagnóstico';
+      diagRes = await invoke('diagnose');
+      renderChecks();
+    } catch (e) { diagRes = null; box.textContent = ''; box.append(h('div', { class: 'empty' }, t('err.prefix', { e: tm(String(e)) }))); }
+    btn.disabled = false; btn.textContent = t('ex.diag.btn');
   }
   $('diag').onclick = runDiag;
 
   // ── compartir ──
-  $('exp-go').onclick = async () => { try { $('exp-tx').value = await invoke('export_settings'); $('expmsg').textContent = 'Exportado.'; } catch (e) { $('expmsg').textContent = String(e); } };
+  $('exp-go').onclick = async () => { try { $('exp-tx').value = await invoke('export_settings'); msg($('expmsg'), () => t('ex.exported')); } catch (e) { msg($('expmsg'), () => tm(String(e))); } };
   $('exp-copy').onclick = async () => {
     const tx = $('exp-tx');
-    if (!tx.value) { $('expmsg').textContent = 'Primero pulsa Exportar.'; return; }
-    try { await navigator.clipboard.writeText(tx.value); $('expmsg').textContent = 'Copiado al portapapeles.'; } catch (e) { tx.select(); $('expmsg').textContent = 'Selecciona y copia con Ctrl+C.'; }
+    if (!tx.value) { msg($('expmsg'), () => t('ex.first')); return; }
+    try { await navigator.clipboard.writeText(tx.value); msg($('expmsg'), () => t('ex.copied')); } catch (e) { tx.select(); msg($('expmsg'), () => t('ex.copyman')); }
   };
   $('imp-go').onclick = async () => {
     const v = $('exp-tx').value.trim();
-    if (!v) { $('expmsg').textContent = 'Pega primero un JSON exportado.'; return; }
-    if (!confirm('Esto reemplaza tus ajustes de botones y tus perfiles por los del texto. ¿Continuar?')) return;
-    try { const n = await invoke('import_settings', { json: v }); remapKey = ''; $('expmsg').textContent = 'Importado (' + n + ' perfiles).'; } catch (e) { $('expmsg').textContent = String(e); }
+    if (!v) { msg($('expmsg'), () => t('ex.pastefirst')); return; }
+    if (!confirm(t('ex.importconfirm'))) return;
+    try { const n = await invoke('import_settings', { json: v }); remapKey = ''; msg($('expmsg'), () => t('ex.imported', { n })); } catch (e) { msg($('expmsg'), () => tm(String(e))); }
   };
 
   // ── calibración y medida de drift ──
@@ -988,7 +1026,7 @@
   const drift = { on: false, t0: 0, maxL: 0, maxR: 0, moved: false, sug: null };
   function driftStart() {
     Object.assign(drift, { on: true, t0: performance.now(), prev: performance.now(), n: 0, maxL: 0, maxR: 0, moved: false, sug: null });
-    $('drift-go').disabled = true; $('drift-apply').hidden = true; $('drift-bar').style.display = 'block'; $('drift-res').textContent = 'Midiendo… no toques los sticks.';
+    $('drift-go').disabled = true; $('drift-apply').hidden = true; $('drift-bar').style.display = 'block'; msg($('drift-res'), () => t('drift.measuring'));
   }
   function driftTick(s) {
     if (!drift.on) return;
@@ -1002,16 +1040,16 @@
     if (drift.maxL > 0.45 || drift.maxR > 0.45) drift.moved = true;
     if (el < 1) return;
     drift.on = false; $('drift-go').disabled = false; $('drift-bar').style.display = 'none';
-    if (!s.pad_connected || !s.hz || drift.n < 5) { $('drift-res').textContent = 'No hay lecturas del mando para medir.'; return; }
-    if (drift.moved) { $('drift-res').textContent = 'Moviste un stick (más del 45 %). Repite sin tocarlos.'; return; }
+    if (!s.pad_connected || !s.hz || drift.n < 5) { msg($('drift-res'), () => t('drift.nodata')); return; }
+    if (drift.moved) { msg($('drift-res'), () => t('drift.moved')); return; }
     const pl = drift.maxL * 100, pr = drift.maxR * 100;
     const sug = [Math.min(30, Math.ceil(pl) + 1), Math.min(30, Math.ceil(pr) + 1)];
     drift.sug = sug;
-    $('drift-res').textContent = 'Desvío máximo: izq ' + pl.toFixed(1) + ' % · der ' + pr.toFixed(1) + ' %. Sugerida: ' + sug[0] + ' % / ' + sug[1] + ' %.' + (Math.max(pl, pr) > 25 ? ' Es mucho drift: prueba a recalibrar.' : '');
+    msg($('drift-res'), () => t('drift.result', { l: I18N.num(pl, 1), r: I18N.num(pr, 1), a: sug[0], b: sug[1], tail: Math.max(pl, pr) > 25 ? t('drift.much') : '' }));
     $('drift-apply').hidden = false;
   }
   $('drift-go').onclick = driftStart;
-  $('drift-apply').onclick = () => { if (!drift.sug) return; edit((t) => { t.deadzone_left = drift.sug[0]; t.deadzone_right = drift.sug[1]; }); $('drift-apply').hidden = true; toast('Zona muerta aplicada: ' + drift.sug[0] + ' % / ' + drift.sug[1] + ' %.', 'done'); };
+  $('drift-apply').onclick = () => { if (!drift.sug) return; edit((t) => { t.deadzone_left = drift.sug[0]; t.deadzone_right = drift.sug[1]; }); $('drift-apply').hidden = true; toast(t('drift.applied', { a: drift.sug[0], b: drift.sug[1] }), 'done'); };
 
   // ── dibujo de los visores de stick y del monitor ──
   function drawStick(k, raw, fin, t) {
@@ -1046,10 +1084,11 @@
       const inFam = s.input ? s.input.family : 'nintendo', outFam = s.output.family;
       for (const b of ORDER) { chips[b].className = 'chip' + (raw.has(b) ? ' raw' : '') + (fin.has(b) ? ' fin' : ''); chips[b].textContent = bname(inFam, b) + (outFam !== inFam && bname(outFam, b) !== bname(inFam, b) ? ' → ' + bname(outFam, b) : ''); }
       const f = (v) => (v[0] >= 0 ? '+' : '') + v[0].toFixed(3) + ' ' + (v[1] >= 0 ? '+' : '') + v[1].toFixed(3);
-      $('mon').textContent = 'Stick izq.  mando ' + f(s.raw_left) + '  →  juegos ' + f(s.left) + '\nStick der.  mando ' + f(s.raw_right) + '  →  juegos ' + f(s.right) + '\nSondeo ' + Math.round(s.hz) + ' Hz · ' + (s.hz > 0 ? (1000 / s.hz).toFixed(1) : '—') + ' ms entre lecturas · ' + (s.xinput_slot != null ? 'XInput ' + (s.xinput_slot + 1) : 'sin ranura XInput');
+      $('mon').textContent = t('mon.stick', { side: t('mon.l'), a: f(s.raw_left), b: f(s.left) }) + '\n' + t('mon.stick', { side: t('mon.r'), a: f(s.raw_right), b: f(s.right) }) + '\n' +
+        t('mon.poll', { hz: Math.round(s.hz), ms: s.hz > 0 ? I18N.num(1000 / s.hz, 1) : '—', slot: s.xinput_slot != null ? t('node.xinput', { n: s.xinput_slot + 1 }) : t('mon.noslot') });
     }
   }
-  $('mon').style.whiteSpace = 'pre';
+  $('mon').style.whiteSpace = 'pre-wrap'; $('mon').style.overflowWrap = 'anywhere';
   requestAnimationFrame(frame);
 
   // ── panel con pestañas ──
@@ -1072,14 +1111,14 @@
   setTab('general');
 
   function noteFor(s) {
-    if (s.crashed) return ['Error interno: reinicia Cloakpad. Tu mando físico vuelve a estar visible.', 'err'];
-    if (!s.hidhide_ok || !s.vigem_ok) return ['Falta un componente de Windows (' + [!s.hidhide_ok && 'HidHide', !s.vigem_ok && 'ViGEmBus'].filter(Boolean).join(' y ') + '). Instálalo y reinicia Cloakpad; tu mando sigue funcionando mientras tanto.', 'warn'];
-    if (/no se pudo|error|dañados/i.test(s.message || '')) return [s.message, 'warn'];
-    if (!s.pad_connected) return [s.enabled ? 'Se activará en cuanto conectes el mando.' : 'Conecta tu mando con un cable USB que transmita datos (Bluetooth no sirve).', ''];
-    if (s.input && !s.input.verified && !s.hidden) return [s.input.name + ': soporte experimental, aún sin probar con un mando real.', 'warn'];
-    if (s.hidden) return [s.auto && s.profile ? 'Perfil «' + s.profile + '»: Cloak se apaga solo al cerrar el juego.' : 'Los juegos ven un único mando: ' + s.output.name + '.', ''];
-    if (s.enabled) return [s.message || 'Activando…', ''];
-    return ['Listo. Al activar, tu mando se oculta y los juegos verán un mando ' + s.output.name + '. Tú lo sigues usando igual.', ''];
+    if (s.crashed) return [t('note.crashed'), 'err'];
+    if (!s.hidhide_ok || !s.vigem_ok) return [t('note.missing', { list: [!s.hidhide_ok && 'HidHide', !s.vigem_ok && 'ViGEmBus'].filter(Boolean).join(t('conj.and')) }), 'warn'];
+    if (/no se pudo|error|dañados/i.test(s.message || '')) return [tm(s.message), 'warn']; // la detección va sobre el texto original en español
+    if (!s.pad_connected) return [t(s.enabled ? 'note.waitEnabled' : 'note.connect'), ''];
+    if (s.input && !s.input.verified && !s.hidden) return [t('note.experimental', { name: tm(s.input.name) }), 'warn'];
+    if (s.hidden) return [s.auto && s.profile ? t('note.profile', { profile: s.profile }) : t('note.hidden', { out: s.output.name }), ''];
+    if (s.enabled) return [s.message ? tm(s.message) : t('note.activating'), ''];
+    return [t('note.ready', { out: s.output.name }), ''];
   }
 
   function render(s) {
@@ -1120,14 +1159,14 @@
     const os = $('outsel'); if (document.activeElement !== os && os.value !== s.output.id) os.value = s.output.id;
     $('rc-in').classList.toggle('on', s.pad_connected); $('rc-out').classList.toggle('on', s.virtual_connected); $('rarrow').classList.toggle('on', s.virtual_connected);
     pill('p-hh', s.hidhide_ok); pill('p-vg', s.vigem_ok);
-    $('p-hz').className = 'pill' + (s.pad_connected ? ' ok' : ''); $('hz').textContent = s.pad_connected ? Math.round(s.hz) + ' Hz' : '— Hz';
+    $('p-hz').className = 'pill' + (s.pad_connected ? ' ok' : ''); $('hz').textContent = t('hz.val', { n: s.pad_connected ? Math.round(s.hz) : '—' });
 
-    $('t-pad').textContent = s.input ? s.input.name : 'Tu mando';
+    $('t-pad').textContent = s.input ? tm(s.input.name) : t('in.label');
     $('t-out').textContent = s.output.name;
-    setNode('n-pad', s.pad_connected, 's-pad', s.pad_connected ? 'Conectado' : 'Sin mando');
-    setNode('n-cloak', s.hidden, 's-cloak', s.hidden ? 'Oculto' : 'Visible');
-    setNode('n-x360', s.virtual_connected, 's-x360', s.virtual_connected ? (s.xinput_slot != null ? 'XInput ' + (s.xinput_slot + 1) : 'Conectado') : 'Inactivo');
-    setNode('n-game', s.virtual_connected, 's-game', s.virtual_connected ? 'Ven un mando' : 'Ven tu mando real');
+    setNode('n-pad', s.pad_connected, 's-pad', t(s.pad_connected ? 'node.conn' : 'node.nopad'));
+    setNode('n-cloak', s.hidden, 's-cloak', t(s.hidden ? 'node.hidden' : 'node.visible'));
+    setNode('n-x360', s.virtual_connected, 's-x360', s.virtual_connected ? (s.xinput_slot != null ? t('node.xinput', { n: s.xinput_slot + 1 }) : t('node.conn')) : t('node.inactive'));
+    setNode('n-game', s.virtual_connected, 's-game', t(s.virtual_connected ? 'node.seevirt' : 'node.seereal'));
     $('l1').classList.toggle('on', s.pad_connected); $('l2').classList.toggle('on', s.virtual_connected); $('l3').classList.toggle('on', s.virtual_connected);
 
     for (const k of ['auto_enable_on_launch', 'keep_in_tray_when_active', 'auto_center']) setChecked('s-' + k, st[k]);
@@ -1139,14 +1178,14 @@
 
     if (s.calib) {
       const key = s.calib.id + s.calib.state;
-      const m = $('calibmsg'); m.textContent = s.calib.text; m.className = 'calibmsg ' + s.calib.state;
-      if (key !== calibSeen) { calibSeen = key; toast(s.calib.text, s.calib.state === 'running' ? '' : s.calib.state, s.calib.state === 'running' ? 0 : 5000); }
+      const m = $('calibmsg'), ctext = tm(s.calib.text); m.textContent = ctext; m.className = 'calibmsg ' + s.calib.state;
+      if (key !== calibSeen) { calibSeen = key; toast(ctext, s.calib.state === 'running' ? '' : s.calib.state, s.calib.state === 'running' ? 0 : 5000); }
     }
 
     const ready = s.pad_connected && s.hidhide_ok && s.vigem_ok;
     go.disabled = (!ready && !s.enabled) || !!s.crashed;
     go.setAttribute('aria-pressed', s.enabled ? 'true' : 'false');
-    $('go-t').textContent = s.enabled ? (s.auto && s.profile ? 'Pausar hasta cerrar el juego' : 'Desactivar') : 'Activar';
+    $('go-t').textContent = t(s.enabled ? (s.auto && s.profile ? 'go.pause' : 'go.off') : 'go.on');
     const [text, cls] = noteFor(s);
     const note = $('note');
     if (note.textContent !== text) note.textContent = text;
@@ -1157,7 +1196,7 @@
   let batKey = '';
   function renderBattery(b) {
     const el = $('bat');
-    const key = b ? b.percent + (b.charging ? 'c' : '') : '';
+    const key = (b ? b.percent + (b.charging ? 'c' : '') : '') + I18N.lang;
     if (key === batKey) return;
     batKey = key;
     el.hidden = !b;
@@ -1165,7 +1204,7 @@
     el.classList.toggle('low', b.percent < 20);
     $('bat-t').textContent = (b.charging ? '⚡ ' : '') + b.percent + '%';
     $('bat-lv').setAttribute('width', (14.4 * Math.max(0, Math.min(100, b.percent)) / 100).toFixed(1));
-    el.setAttribute('aria-label', 'Batería del mando: ' + b.percent + ' %' + (b.charging ? ', cargando' : ''));
+    el.setAttribute('aria-label', t('bat.aria', { n: b.percent }) + (b.charging ? t('bat.charging') : ''));
   }
 
   // ── aviso de cierre inesperado ──
@@ -1173,7 +1212,8 @@
     const bn = $('recbanner');
     bn.hidden = !r;
     if (!r) return;
-    if ($('rectext').textContent !== r.text) $('rectext').textContent = r.text;
+    const rt = tm(r.text);
+    if ($('rectext').textContent !== rt) $('rectext').textContent = rt;
     bn.classList.toggle('warn', !r.ok);
   }
   $('recdismiss').onclick = () => { $('recbanner').hidden = true; call('dismiss_recovery'); };
@@ -1181,12 +1221,12 @@
   // ── restaurar mi mando ──
   $('restore').onclick = async () => {
     const btn = $('restore'), m = $('restmsg');
-    btn.disabled = true; m.className = 'restmsg'; m.textContent = 'Restaurando…';
+    btn.disabled = true; m.className = 'restmsg'; msg(m, () => t('gen.restoring'));
     try {
       const r = await invoke('restore_now');
-      m.className = 'restmsg ok'; m.textContent = r; toast(r, 'done');
+      m.className = 'restmsg ok'; msg(m, () => tm(r)); toast(tm(r), 'done');
     } catch (e) {
-      m.className = 'restmsg error'; m.textContent = String(e); toast(String(e), 'error', 8000);
+      m.className = 'restmsg error'; msg(m, () => tm(String(e))); toast(tm(String(e)), 'error', 8000);
     }
     btn.disabled = false;
   };
@@ -1199,13 +1239,16 @@
   const wiz = { open: false, step: 0, done: false, from: null };
   const INERT = ['.stage', '.actions', '#drawer', '#scrim', '#recbanner', '#gear'];
   function wizSetInert(on) { for (const q of INERT) { const e = document.querySelector(q); if (e) e.inert = on; } }
+  function wizLabels() {
+    $('wz-step').textContent = t('wz.step', { n: wiz.step + 1 });
+    $('wz-next').textContent = t(wiz.step === 2 ? 'wz.start' : 'wz.next');
+  }
   function wizShow(step) {
     wiz.step = step;
     for (const p of document.querySelectorAll('#wizard .pane')) p.hidden = +p.dataset.wz !== step;
     document.querySelectorAll('#wizard .dots i').forEach((d, i) => d.classList.toggle('on', i <= step));
-    $('wz-step').textContent = 'Paso ' + (step + 1) + ' de 3';
+    wizLabels();
     $('wz-back').hidden = step === 0;
-    $('wz-next').textContent = step === 2 ? 'Empezar' : 'Siguiente';
     const title = document.querySelector('#wizard .pane:not([hidden]) h2');
     if (title) title.focus();
   }
@@ -1226,12 +1269,12 @@
       $('wz-' + id + '-s').textContent = ok ? okText : noText;
       $('wz-' + id + '-get').hidden = ok;
     };
-    row('hh', s.hidhide_ok, 'Instalado y listo.', 'No se encuentra. Descárgalo e instálalo (puede pedir reiniciar el equipo).');
-    row('vg', s.vigem_ok, 'Instalado y listo.', 'No se encuentra. Descárgalo e instálalo (puede pedir reiniciar el equipo).');
+    row('hh', s.hidhide_ok, t('wz.ok'), t('wz.missing'));
+    row('vg', s.vigem_ok, t('wz.ok'), t('wz.missing'));
     const pad = $('wz-pad');
     pad.className = 'wrow ' + (s.pad_connected ? 'ok' : 'wait');
-    $('wz-pad-t').textContent = s.pad_connected && s.input ? s.input.name : 'Esperando un mando…';
-    $('wz-pad-s').textContent = s.pad_connected ? 'Mando detectado.' + (s.battery ? ' Batería: ' + s.battery.percent + ' %.' : '') : 'Switch Pro, DualShock 4, DualSense y otros.';
+    $('wz-pad-t').textContent = s.pad_connected && s.input ? tm(s.input.name) : t('wz.padwait');
+    $('wz-pad-s').textContent = s.pad_connected ? (s.battery ? t('wz.padok.bat', { n: s.battery.percent }) : t('wz.padok')) : t('wz.padwait.s');
     for (const id of ['xbox360', 'ds4']) $('wz-o-' + id).setAttribute('aria-pressed', s.output.id === id ? 'true' : 'false');
   }
   $('wz-hh-get').onclick = () => call('open_url', { url: URLS.hidhide });
@@ -1242,6 +1285,30 @@
   $('wz-close').onclick = wizClose;
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && wiz.open) { e.preventDefault(); e.stopPropagation(); wizClose(); } }, true);
 
+  // ── idioma ──
+  function buildLangSel() {
+    const sel = $('s-lang');
+    sel.textContent = '';
+    sel.append(h('option', { value: 'auto' }, t('lang.auto')));
+    for (const [code, name] of I18N.LANGS) sel.append(h('option', { value: code, lang: code }, name));
+    sel.value = I18N.pref;
+  }
+  buildLangSel();
+  $('s-lang').onchange = (e) => I18N.setLang(e.target.value);
+  const syncLangToNative = () => invoke('set_language', { lang: I18N.lang }).catch(() => {}); // menú de la bandeja
+  I18N.onChange(() => {
+    buildLangSel();
+    local = null;
+    buildSticks();
+    for (const e of document.querySelectorAll('[id]')) if (e._fn) e.textContent = e._fn();
+    if (diagRes) renderChecks();
+    $('diag').textContent = t('ex.diag.btn');
+    if (wiz.open) wizLabels();
+    if (last) { render(last); const st = Object.assign({}, DEF_SETTINGS, last.settings || {}); renderTarget(st); syncTuning(st); }
+    syncLangToNative();
+  });
+  syncLangToNative();
+
   go.onclick = () => call('set_enabled', { on: !(go.getAttribute('aria-pressed') === 'true') });
   $('outsel').onchange = (e) => { call('set_output', { id: e.target.value }); };
   $('devsel').onchange = (e) => call('select_device', { id: e.target.value });
@@ -1250,7 +1317,7 @@
   // Sin ventana visible no hace falta consultar al motor.
   async function tick() {
     if (document.hidden) { setTimeout(tick, 400); return; }
-    try { render(await invoke('get_status')); } catch (e) { $('note').textContent = 'Error: ' + e; }
+    try { render(await invoke('get_status')); } catch (e) { $('note').textContent = t('err.prefix', { e: tm(String(e)) }); }
     setTimeout(tick, 33);
   }
   if (!location.search.includes('demo')) tick();

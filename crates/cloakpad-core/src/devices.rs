@@ -1,7 +1,7 @@
 //! Descubrimiento y apertura de mandos físicos.
 use crate::dualshock::HidPad;
 use crate::generic::GenericPad;
-use crate::hidhide::instance_id_from_hid_path;
+use crate::platform::{device_key, instance_id_from_hid_path, is_virtual};
 use crate::pad::{PadModel, PadState};
 use crate::switch::SwitchPad;
 use hidapi::{HidApi, HidResult};
@@ -9,7 +9,8 @@ use std::ffi::CString;
 
 #[derive(Clone, Debug)]
 pub struct DeviceInfo {
-    /// Instance ID de PnP (sirve como identificador estable y para HidHide).
+    /// Identificador estable del mando: Instance ID de PnP en Windows (sirve también para HidHide);
+    /// `<padre sysfs>/<dispositivo HID>` en Linux (de ahí se sacan sus nodos evdev).
     pub id: String,
     pub model: PadModel,
     /// Nombre legible (el del modelo, o el del producto para los genéricos).
@@ -28,33 +29,6 @@ pub fn model_for(vid: u16, pid: u16) -> Option<PadModel> {
     }
 }
 
-/// ¿Es un mando virtual creado por ViGEmBus (p. ej. el nuestro)? Se reconoce porque algún
-/// ancestro en el árbol de dispositivos es un bus virtual `ROOT\...` (ViGEm = `ROOT\SYSTEM`);
-/// un mando real cuelga de USB/PCI/Bluetooth, cuya cadena solo acaba en `ROOT\ACPI_HAL`.
-#[cfg(windows)]
-pub fn is_virtual(instance_id: &str) -> bool {
-    use windows_sys::Win32::Devices::DeviceAndDriverInstallation::{CM_Get_Device_IDW, CM_Get_Parent, CM_Locate_DevNodeW, CR_SUCCESS};
-    let wide: Vec<u16> = instance_id.encode_utf16().chain([0]).collect();
-    let mut node = 0u32;
-    if unsafe { CM_Locate_DevNodeW(&mut node, wide.as_ptr(), 0) } != CR_SUCCESS { return false; }
-    let root_prefix = format!("ROOT{}", '\u{5c}');
-    for _ in 0..16 {
-        let mut parent = 0u32;
-        if unsafe { CM_Get_Parent(&mut parent, node, 0) } != CR_SUCCESS { return false; }
-        let mut buf = [0u16; 512];
-        if unsafe { CM_Get_Device_IDW(parent, buf.as_mut_ptr(), buf.len() as u32, 0) } != CR_SUCCESS { return false; }
-        let id = String::from_utf16_lossy(&buf[..buf.iter().position(|&c| c == 0).unwrap_or(buf.len())]);
-        // Todo el árbol cuelga de ROOT\ACPI_HAL (legítimo); un bus virtual como ViGEm es ROOT\SYSTEM.
-        let up = id.to_uppercase();
-        if up.starts_with(&root_prefix) && !up.starts_with(&format!("{root_prefix}ACPI_HAL")) { return true; }
-        node = parent;
-    }
-    false
-}
-
-#[cfg(not(windows))]
-pub fn is_virtual(_: &str) -> bool { false }
-
 /// Mandos que Cloakpad reconoce pero NO soporta aún (protocolo propietario que no se ha podido
 /// contrastar con documentación pública). No se listan como seleccionables ni caen en el lector genérico.
 /// Joy-Con (057E:2006/2007), adaptador GameCube (057E:0337), Switch 2 (057E:2066/2067/2069/2073),
@@ -67,12 +41,6 @@ pub const NOT_YET: &[(u16, u16)] = &[
 
 pub fn not_yet(vid: u16, pid: u16) -> bool {
     vid == 0x28DE || NOT_YET.contains(&(vid, pid))
-}
-
-/// Clave que agrupa las colecciones HID de un mismo mando: el Instance ID sin el sufijo final
-/// de colección (`...&0000`, `...&0001`).
-fn device_key(id: &str) -> &str {
-    id.rfind('&').map_or(id, |i| &id[..i])
 }
 
 /// Lista los mandos físicos (reconocidos y genéricos; sin los virtuales), una entrada por mando.
@@ -141,15 +109,6 @@ impl Input {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn clave_agrupa_colecciones() {
-        let a = "HID\\VID_2DC8&PID_9021&MI_00\\7&1A2B&0&0000";
-        let b = "HID\\VID_2DC8&PID_9021&MI_00\\7&1A2B&0&0001";
-        let c = "HID\\VID_2DC8&PID_9021&MI_00\\7&FFFF&0&0000";
-        assert_eq!(device_key(a), device_key(b));
-        assert_ne!(device_key(a), device_key(c));
-    }
 
     #[test]
     fn no_soportados() {
