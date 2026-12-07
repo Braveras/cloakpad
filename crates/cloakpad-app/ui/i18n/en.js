@@ -2,7 +2,7 @@ I18N.add('en', {
   'win.min': 'Minimize', 'win.max': 'Maximize', 'win.close': 'Close',
   'ui.settings': 'Settings',
   'rec.ok': 'Got it',
-  'in.label': 'Your controller', 'in.exp': 'experimental', 'in.devtip': 'Physical input controller', 'in.none': 'No controller connected',
+  'in.label': 'Your controller', 'in.bus.usb': 'USB', 'in.bus.bluetooth': 'Bluetooth', 'in.bus.tip': 'Controller connection type', 'in.exp': 'experimental', 'in.devtip': 'Physical input controller', 'in.none': 'No controller connected',
   'out.label': 'Games will see', 'out.tip': 'Virtual controller to emulate',
   'ghost.title': 'Connect your controller with a USB cable',
   'go.on': 'Turn on', 'go.off': 'Turn off', 'go.pause': 'Pause until the game closes',

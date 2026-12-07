@@ -11,7 +11,10 @@ use cloakpad_core::pad::btn;
 #[cfg(windows)]
 use cloakpad_core::{dualshock, output::{self, VirtualPad}, platform::VirtualGamepad, switch};
 use hidapi::HidApi;
+mod gyro_analyze;
+mod gyro_log;
 mod gyro_wizard;
+mod pad_info;
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
 use std::time::{Duration, Instant};
 
@@ -38,8 +41,10 @@ fn main() {
             Err(e) => { eprintln!("Error: {e}"); std::process::exit(1) }
         } }
         Some("list") => list(),
+        Some("pad-info") => std::process::exit(pad_info::run(&args[1..])),
         Some("imu") => imu(num.unwrap_or(5)),
         Some("gyro-test") => { let _lock = exclusive(); std::process::exit(gyro_wizard::run(&args[1..])) }
+        Some("gyro-analyze") => std::process::exit(gyro_analyze::run(&args[1..])),
         Some("run") => run(num, kind),
         Some("selftest") => {
             let ok = selftest();
@@ -48,7 +53,7 @@ fn main() {
         }
         Some("read") | None => read_pad(num.unwrap_or(15)),
         Some(other) => {
-            eprintln!("Comando desconocido: {other}\nUso: cloakpad-cli [list | read [s] | imu [s] | gyro-test [--auto] | run [s] [xbox360|ds4] | selftest | hh-status | hh-restore]");
+            eprintln!("Comando desconocido: {other}\nUso: cloakpad-cli [list | pad-info [--probe] | read [s] | imu [s] | gyro-test [--auto] | gyro-analyze <datos.csv> | run [s] [xbox360|ds4] | selftest | hh-status | hh-restore]");
             std::process::exit(2)
         }
     }
@@ -66,7 +71,7 @@ fn list() {
     let devs = devices::list(&api);
     if devs.is_empty() { println!("Ningún mando reconocido."); }
     for d in devs {
-        println!("{} ({:04X}:{:04X}){}\n    id: {}", d.name, d.vid, d.pid, if d.model.verified() { "" } else { "  [experimental: sin verificar con hardware]" }, d.id);
+        println!("{} ({:04X}:{:04X}, {}){}\n    id: {}", d.name, d.vid, d.pid, d.bus.id(), if d.model.verified() { "" } else { "  [experimental: sin verificar con hardware]" }, d.id);
     }
 }
 

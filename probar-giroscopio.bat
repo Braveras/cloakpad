@@ -12,4 +12,5 @@ if exist "target\release\cloakpad-cli.exe" (
   cargo run -q -p cloakpad-cli -- gyro-test %*
 )
 echo.
+echo Los resultados quedan en la carpeta logs\ (envia el .txt y el .csv mas recientes si algo falla).
 pause

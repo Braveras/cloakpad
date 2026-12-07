@@ -2,7 +2,7 @@ I18N.add('ja', {
   'win.min': '最小化', 'win.max': '最大化', 'win.close': '閉じる',
   'ui.settings': '設定',
   'rec.ok': 'OK',
-  'in.label': 'お使いのコントローラー', 'in.exp': '試験的', 'in.devtip': '入力に使う物理コントローラー', 'in.none': 'コントローラー未接続',
+  'in.label': 'お使いのコントローラー', 'in.bus.usb': 'USB', 'in.bus.bluetooth': 'Bluetooth', 'in.bus.tip': 'コントローラーの接続方式', 'in.exp': '試験的', 'in.devtip': '入力に使う物理コントローラー', 'in.none': 'コントローラー未接続',
   'out.label': 'ゲームに見せる機種', 'out.tip': 'エミュレートする仮想コントローラー',
   'ghost.title': 'コントローラーを USB ケーブルで接続してください',
   'go.on': 'オンにする', 'go.off': 'オフにする', 'go.pause': 'ゲーム終了まで一時停止',

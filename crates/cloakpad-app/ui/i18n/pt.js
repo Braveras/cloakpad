@@ -2,7 +2,7 @@ I18N.add('pt', {
   'win.min': 'Minimizar', 'win.max': 'Maximizar', 'win.close': 'Fechar',
   'ui.settings': 'Configurações',
   'rec.ok': 'Entendi',
-  'in.label': 'Seu controle', 'in.exp': 'experimental', 'in.devtip': 'Controle físico de entrada', 'in.none': 'Nenhum controle conectado',
+  'in.label': 'Seu controle', 'in.bus.usb': 'USB', 'in.bus.bluetooth': 'Bluetooth', 'in.bus.tip': 'Tipo de conexão do controle', 'in.exp': 'experimental', 'in.devtip': 'Controle físico de entrada', 'in.none': 'Nenhum controle conectado',
   'out.label': 'Os jogos verão', 'out.tip': 'Controle virtual que será emulado',
   'ghost.title': 'Conecte seu controle com um cabo USB',
   'go.on': 'Ativar', 'go.off': 'Desativar', 'go.pause': 'Pausar até fechar o jogo',

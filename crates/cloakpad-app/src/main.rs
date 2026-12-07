@@ -24,11 +24,13 @@ struct Device {
     family: &'static str,
     verified: bool,
     has_motion: bool,
+    /// "usb" | "bluetooth" | "unknown"
+    bus: &'static str,
 }
 
 impl From<&DeviceView> for Device {
     fn from(d: &DeviceView) -> Self {
-        Self { id: d.id.clone(), name: d.name.clone(), family: d.family, verified: d.verified, has_motion: d.has_motion }
+        Self { id: d.id.clone(), name: d.name.clone(), family: d.family, verified: d.verified, has_motion: d.has_motion, bus: d.bus }
     }
 }
 

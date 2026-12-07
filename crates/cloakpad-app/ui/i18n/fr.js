@@ -2,7 +2,7 @@ I18N.add('fr', {
   'win.min': 'Réduire', 'win.max': 'Agrandir', 'win.close': 'Fermer',
   'ui.settings': 'Réglages',
   'rec.ok': 'Compris',
-  'in.label': 'Votre manette', 'in.exp': 'expérimental', 'in.devtip': 'Manette physique en entrée', 'in.none': 'Aucune manette connectée',
+  'in.label': 'Votre manette', 'in.bus.usb': 'USB', 'in.bus.bluetooth': 'Bluetooth', 'in.bus.tip': 'Type de connexion de la manette', 'in.exp': 'expérimental', 'in.devtip': 'Manette physique en entrée', 'in.none': 'Aucune manette connectée',
   'out.label': 'Les jeux verront', 'out.tip': 'Manette virtuelle émulée',
   'ghost.title': 'Branchez votre manette avec un câble USB',
   'go.on': 'Activer', 'go.off': 'Désactiver', 'go.pause': 'Pause jusqu’à la fermeture du jeu',

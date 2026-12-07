@@ -2,6 +2,7 @@
 use crate::dualshock::HidPad;
 use crate::generic::GenericPad;
 use crate::platform::{device_key, instance_id_from_hid_path, is_virtual};
+pub use crate::pad::Bus;
 use crate::pad::{PadModel, PadState};
 use crate::switch::SwitchPad;
 use hidapi::{HidApi, HidResult};
@@ -18,6 +19,23 @@ pub struct DeviceInfo {
     pub vid: u16,
     pub pid: u16,
     pub path: CString,
+    /// Conexión del mando (USB / Bluetooth / desconocida).
+    pub bus: Bus,
+    /// Instance ID de TODAS las colecciones HID del mismo mando (incluye `id`; los mandos Bluetooth suelen exponer varias):
+    /// son las que hay que ocultar juntas.
+    pub all_ids: Vec<String>,
+}
+
+/// Tipo de conexión de un dispositivo HID. La ruta / Instance ID manda cuando es concluyente (`BTHENUM`, el UUID del
+/// perfil HID, `HID\VID_`); si no, el `bus_type()` de hidapi.
+pub fn bus_of(d: &hidapi::DeviceInfo, id: &str) -> Bus {
+    let deduced = Bus::deduce(id);
+    let deduced = if deduced == Bus::Unknown { Bus::deduce(&d.path().to_string_lossy()) } else { deduced };
+    match (deduced, d.bus_type()) {
+        (Bus::Unknown, hidapi::BusType::Usb) => Bus::Usb,
+        (Bus::Unknown, hidapi::BusType::Bluetooth) => Bus::Bluetooth,
+        (b, _) => b,
+    }
 }
 
 pub fn model_for(vid: u16, pid: u16) -> Option<PadModel> {
@@ -58,7 +76,8 @@ pub fn list(api: &HidApi) -> Vec<DeviceInfo> {
             (PadModel::Generic, _) => format!("Mando genérico ({vid:04X}:{pid:04X})"),
             (m, _) => m.name().to_string(),
         };
-        let info = DeviceInfo { id, model, name, vid, pid, path: d.path().to_owned() };
+        let bus = bus_of(d, &id);
+        let info = DeviceInfo { all_ids: vec![id.clone()], id, model, name, vid, pid, path: d.path().to_owned(), bus };
         match out.iter_mut().find(|(x, _)| device_key(&x.id) == device_key(&info.id)) {
             None => out.push((info, d.usage())),
             // Prefiere la colección Game Pad (0x05) a la Joystick (0x04).
@@ -66,7 +85,44 @@ pub fn list(api: &HidApi) -> Vec<DeviceInfo> {
             Some(_) => {}
         }
     }
-    out.into_iter().map(|(i, _)| i).collect()
+    let mut out: Vec<DeviceInfo> = out.into_iter().map(|(i, _)| i).collect();
+    // Todas las colecciones HID del mismo mando (cualquier usage), para ocultarlas juntas.
+    for info in &mut out {
+        for d in api.device_list() {
+            if let Some(other) = instance_id_from_hid_path(&d.path().to_string_lossy()) {
+                if device_key(&other) == device_key(&info.id) && !info.all_ids.iter().any(|x| x.eq_ignore_ascii_case(&other)) {
+                    info.all_ids.push(other);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Entrada abierta solo para leer informes en crudo (diagnóstico). Aplica el protocolo de activación de cada modelo/bus
+/// (y nada más): handshake del Switch Pro, feature report de los mandos PlayStation por Bluetooth.
+pub enum RawInput {
+    Switch(crate::switch::ProController),
+    Hid(HidPad),
+    Generic(hidapi::HidDevice),
+}
+
+impl RawInput {
+    pub fn open(api: &HidApi, info: &DeviceInfo) -> HidResult<Self> {
+        match info.model {
+            PadModel::SwitchPro => Ok(RawInput::Switch(crate::switch::ProController::open_path(api, &info.path, info.bus)?)),
+            PadModel::Generic => Ok(RawInput::Generic(api.open_path(&info.path)?)),
+            m => Ok(RawInput::Hid(HidPad::new(api.open_path(&info.path)?, m, info.bus))),
+        }
+    }
+
+    pub fn read(&self, buf: &mut [u8], timeout_ms: i32) -> HidResult<usize> {
+        match self {
+            RawInput::Switch(p) => p.read_raw(buf, timeout_ms),
+            RawInput::Hid(p) => p.read_raw(buf, timeout_ms),
+            RawInput::Generic(d) => d.read_timeout(buf, timeout_ms),
+        }
+    }
 }
 
 /// Mando de entrada abierto, de cualquier modelo.
@@ -79,9 +135,9 @@ pub enum Input {
 impl Input {
     pub fn open(api: &HidApi, info: &DeviceInfo, auto_center: bool) -> HidResult<Self> {
         match info.model {
-            PadModel::SwitchPro => Ok(Input::Switch(SwitchPad::open(api, &info.path, auto_center)?)),
+            PadModel::SwitchPro => Ok(Input::Switch(SwitchPad::open(api, &info.path, info.bus, auto_center)?)),
             PadModel::Generic => Ok(Input::Generic(GenericPad::new(api.open_path(&info.path)?)?)),
-            m => Ok(Input::Hid(HidPad::new(api.open_path(&info.path)?, m))),
+            m => Ok(Input::Hid(HidPad::new(api.open_path(&info.path)?, m, info.bus))),
         }
     }
 
@@ -138,5 +194,33 @@ mod tests {
         assert!(!not_yet(0x057E, 0x2009)); // Switch Pro sí
         assert_eq!(model_for(0x054C, 0x0DF2), Some(PadModel::DualSense)); // DualSense Edge
         assert_eq!(model_for(0x18D1, 0x9400), None); // Stadia → genérico
+    }
+
+    #[test]
+    fn bus_por_ruta_o_instance_id() {
+        let bs = '\\';
+        // Windows, Switch Pro por USB y por Bluetooth (ruta de hidapi / Instance ID de PnP)
+        let usb = format!("HID{bs}VID_057E&PID_2009{bs}8&35C399E5&0&0000");
+        let bt = format!("HID{bs}{{00001124-0000-1000-8000-00805F9B34FB}}_VID&0002057E_PID&2009{bs}9&1A2B3C4D&0&0000");
+        assert_eq!(Bus::deduce(&usb), Bus::Usb);
+        assert_eq!(Bus::deduce(&bt), Bus::Bluetooth);
+        assert_eq!(Bus::deduce(&format!("{bs}{bs}?{bs}hid#vid_057e&pid_2009#8&35c399e5&0&0000#{{4d1e55b2-f16f-11cf-88cb-001111000030}}")), Bus::Usb);
+        assert_eq!(Bus::deduce(&format!("{bs}{bs}?{bs}hid#{{00001124-0000-1000-8000-00805f9b34fb}}_vid&0002057e_pid&2009#9&1a2b&0&0000#{{4d1e55b2-f16f-11cf-88cb-001111000030}}")), Bus::Bluetooth);
+        assert_eq!(Bus::deduce(&format!("BTHENUM{bs}DEV_B88AEC123456{bs}7&1&0&BLUETOOTHDEVICE_B88AEC123456")), Bus::Bluetooth);
+        // Linux: Instance ID `<padre>/<bus>:<vid>:<pid>.<n>` (0003 USB, 0005 Bluetooth)
+        assert_eq!(Bus::deduce("3-1.4.2:1.0/0003:057E:2009.0001"), Bus::Usb);
+        assert_eq!(Bus::deduce("hci0:11/0005:057E:2009.0007"), Bus::Bluetooth);
+        assert_eq!(Bus::deduce("/dev/hidraw0"), Bus::Unknown);
+        assert_eq!(Bus::Bluetooth.id(), "bluetooth");
+    }
+
+    #[test]
+    fn un_mando_usb_y_otro_bluetooth_del_mismo_modelo_no_se_mezclan() {
+        let bs = '\\';
+        let usb = format!("HID{bs}VID_057E&PID_2009{bs}8&35C399E5&0&0000");
+        let bt = format!("HID{bs}{{00001124-0000-1000-8000-00805F9B34FB}}_VID&0002057E_PID&2009{bs}9&1A2B3C4D&0&0000");
+        let bt2 = format!("HID{bs}{{00001124-0000-1000-8000-00805F9B34FB}}_VID&0002057E_PID&2009{bs}9&1A2B3C4D&0&0001");
+        assert_ne!(device_key(&usb), device_key(&bt));
+        assert_eq!(device_key(&bt), device_key(&bt2)); // las colecciones del mismo mando BT se agrupan
     }
 }

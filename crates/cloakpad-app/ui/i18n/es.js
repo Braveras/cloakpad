@@ -6,7 +6,7 @@ I18N.add('es', {
   'win.min': 'Minimizar', 'win.max': 'Maximizar', 'win.close': 'Cerrar',
   'ui.settings': 'Ajustes',
   'rec.ok': 'Entendido',
-  'in.label': 'Tu mando', 'in.exp': 'experimental', 'in.devtip': 'Mando físico de entrada', 'in.none': 'Sin mando conectado',
+  'in.label': 'Tu mando', 'in.bus.usb': 'USB', 'in.bus.bluetooth': 'Bluetooth', 'in.bus.tip': 'Tipo de conexión del mando', 'in.exp': 'experimental', 'in.devtip': 'Mando físico de entrada', 'in.none': 'Sin mando conectado',
   'out.label': 'Los juegos verán', 'out.tip': 'Mando virtual que se emula',
   'ghost.title': 'Conecta tu mando con un cable USB',
   'go.on': 'Activar', 'go.off': 'Desactivar', 'go.pause': 'Pausar hasta cerrar el juego',

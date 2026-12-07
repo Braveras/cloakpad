@@ -223,6 +223,119 @@ pub fn consensus_factor(factors: &[f32]) -> Option<f32> {
 }
 
 // ---------------------------------------------------------------------------------------------------------
+// Causa común cuando fallan todos los giros
+// ---------------------------------------------------------------------------------------------------------
+
+/// Pista sobre el origen de un error de escala constante.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScaleHint { Half, Double, Other }
+
+/// Una causa que explica a la vez todos los gestos medidos.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Cause {
+    /// Casi no hay señal en ningún gesto.
+    NoSignal { max_deg: f32 },
+    /// Un eje marca el mismo ángulo en todos los gestos (sesgo/deriva).
+    Drift { axis: usize, mean_deg: f32 },
+    /// Permutación de ejes: `map[eje real] = Some((eje por el que llega, signo))`; `None` = no observado.
+    AxisMap { map: [Option<(usize, f32)>; 3] },
+    /// Signo invertido en estos ejes (reales) en todos los gestos.
+    Inverted { axes: Vec<usize> },
+    /// Magnitud medida = `ratio` × esperada, igual en todos los gestos (`factor` = 1 / ratio).
+    Scale { ratio: f32, factor: f32, hint: ScaleHint },
+    /// Los gestos fallan de forma distinta: no hay una única causa.
+    Mixed,
+}
+
+/// Busca una causa común a los gestos medidos: `obs` = (índice en `MOVEMENTS`, ángulos acumulados °).
+/// Lo normal es llamarla solo cuando todos fallan (`common_cause_if_all_fail`).
+pub fn common_cause(obs: &[(usize, [f32; 3])]) -> Vec<Cause> {
+    let mut out = Vec::new();
+    if obs.len() < 2 { return out; }
+    let mut obs = obs.to_vec();
+    let max_deg = obs.iter().map(|(_, a)| norm(a)).fold(0.0, f32::max);
+    if max_deg < MIN_FRACTION * 90.0 { return vec![Cause::NoSignal { max_deg }]; }
+    // Deriva: un eje con el mismo ángulo (y signo) en todos los gestos que NO deberían moverlo.
+    for k in 0..3 {
+        let others: Vec<f32> = obs.iter().filter(|(i, _)| MOVEMENTS[*i].axis != k).map(|o| o.1[k]).collect();
+        if others.len() < 2 { continue; }
+        let mean = others.iter().sum::<f32>() / others.len() as f32;
+        if mean.abs() >= MIN_FRACTION * 90.0 && others.iter().all(|v| v * mean > 0.0 && (v - mean).abs() <= 0.35 * mean.abs()) {
+            out.push(Cause::Drift { axis: k, mean_deg: mean });
+            for o in obs.iter_mut() { o.1[k] -= mean; }
+        }
+    }
+    // Eje por el que llegó cada gesto (y con qué signo relativo al esperado).
+    let mut map: [Option<(usize, f32)>; 3] = [None; 3];
+    let (mut conflict, mut ratios) = (false, Vec::new());
+    for (i, a) in &obs {
+        let m = MOVEMENTS[*i];
+        let abs = [a[0].abs(), a[1].abs(), a[2].abs()];
+        let d = (0..3).max_by(|&x, &y| abs[x].total_cmp(&abs[y])).unwrap_or(0);
+        if abs[d] < 0.4 * m.degrees { conflict = true; continue; }
+        let link = (d, a[d].signum() * m.sign);
+        match map[m.axis] { None => map[m.axis] = Some(link), Some(p) if p != link => conflict = true, _ => {} }
+        ratios.push(abs[d] / m.degrees);
+    }
+    let used: Vec<usize> = map.iter().flatten().map(|p| p.0).collect();
+    if (0..3).any(|k| used.iter().filter(|&&u| u == k).count() > 1) { conflict = true; }
+    if conflict { out.push(Cause::Mixed); return out; }
+    if map.iter().enumerate().any(|(a, p)| p.is_some_and(|(d, _)| d != a)) {
+        out.push(Cause::AxisMap { map });
+    } else {
+        let axes: Vec<usize> = (0..3).filter(|&a| map[a].is_some_and(|p| p.1 < 0.0)).collect();
+        if !axes.is_empty() { out.push(Cause::Inverted { axes }); }
+    }
+    ratios.sort_by(f32::total_cmp);
+    let med = ratios[ratios.len() / 2];
+    if ratios.iter().any(|r| (r / med - 1.0).abs() > 0.2) { if !out.contains(&Cause::Mixed) { out.push(Cause::Mixed); } }
+    else if (med - 1.0).abs() > SCALE_TOL {
+        let hint = if (0.4..=0.62).contains(&med) { ScaleHint::Half } else if (1.6..=2.5).contains(&med) { ScaleHint::Double } else { ScaleHint::Other };
+        out.push(Cause::Scale { ratio: med, factor: 1.0 / med, hint });
+    }
+    out
+}
+
+/// Causas comunes de los gestos que NO salen bien (al menos dos). Devuelve las causas y si fallaron todos los
+/// gestos medidos (`true`) o solo una parte (`false`: el análisis se hace solo con los que fallan). `None` si
+/// fallan menos de dos.
+pub fn failure_causes(obs: &[(usize, [f32; 3])]) -> Option<(Vec<Cause>, bool)> {
+    let failing: Vec<(usize, [f32; 3])> = obs.iter().copied().filter(|(i, a)| { let m = MOVEMENTS[*i]; diagnose(*a, m.axis, m.sign, m.degrees).verdict != Verdict::Pass }).collect();
+    if failing.len() < 2 { return None; }
+    Some((common_cause(&failing), failing.len() == obs.len()))
+}
+
+fn num(x: f32, dec: usize) -> String { format!("{x:.dec$}").replace('.', ",") }
+
+/// Texto en español de una causa, con los números.
+pub fn describe_cause(c: &Cause) -> String {
+    let code = |f: &dyn Fn(usize) -> String| format!("[{}, {}, {}]", f(0), f(1), f(2));
+    match c {
+        Cause::NoSignal { max_deg } => format!("casi no se midió giro (como mucho {}° en total, esperado ≈90° por gesto): el mando no se movió, el giro no llega, o el ruido/sesgo domina la medida.", num(*max_deg, 1)),
+        Cause::Drift { axis, mean_deg } => format!("el eje {} marca ≈{}° en TODOS los gestos, hagas lo que hagas: deriva/sesgo (calibración del reposo mala o mando no quieto al empezar; repite el paso 1).", AXIS_NAMES[*axis], num(*mean_deg, 0)),
+        Cause::AxisMap { map } => {
+            let parts: Vec<String> = (0..3).filter_map(|a| map[a].map(|(d, s)| format!("el eje real {} llega por {}{}", AXIS_NAMES[a], if s < 0.0 { "-" } else { "+" }, AXIS_NAMES[d]))).collect();
+            let expr = code(&|a| match map[a] { Some((d, s)) => format!("{}v[{d}]", if s < 0.0 { "-" } else { "" }), None => format!("v[{a}]") });
+            format!("ejes permutados en todos los gestos ({}). Mapeo exacto: en crates/cloakpad-core/src/switch.rs, aplicando sobre lo que llega ahora, imu_axes(v) debe devolver {expr}{}.", parts.join("; "), if map.iter().any(|m| m.is_none()) { " (el eje sin datos se deja como está: repite ese gesto para confirmarlo)" } else { "" })
+        }
+        Cause::Inverted { axes } => {
+            let names: Vec<&str> = axes.iter().map(|&a| AXIS_NAMES[a]).collect();
+            let expr = code(&|a| format!("{}v[{a}]", if axes.contains(&a) { "-" } else { "" }));
+            format!("signo invertido en {} en todos los gestos{}. Aplicando sobre lo que llega ahora, imu_axes(v) debe devolver {expr}.", names.join(", "), if axes.len() == 3 { " (los tres ejes)" } else { "" })
+        }
+        Cause::Scale { ratio, factor, hint } => {
+            let extra = match hint {
+                ScaleHint::Half => " Ángulo ≈ esperado/2: sospecha de 3 muestras por informe mal promediadas o de un dt mal calculado (la mitad del real).",
+                ScaleHint::Double => " Ángulo ≈ el doble: sospecha de un dt mal calculado (el doble del real) o de muestras del informe contadas dos veces.",
+                ScaleHint::Other => "",
+            };
+            format!("relación constante: el ángulo medido es {}× el esperado en todos los gestos (factor de corrección ×{}); GYRO_FULL_DPS = {} en vez de {}.{extra} `cloakpad-cli gyro-analyze <csv> --dt-fijo 15` ayuda a separar escala de reloj.", num(*ratio, 2), num(*factor, 2), num(GYRO_FULL_DPS * factor, 0), num(GYRO_FULL_DPS, 0))
+        }
+        Cause::Mixed => "no hay una única causa común clara: cada gesto falla de forma distinta (mezcla de ejes, signos y/o escalas incoherentes). Mira los ángulos por gesto en la tabla.".into(),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
 // Reposo (paso 1) y gravedad (paso 4)
 // ---------------------------------------------------------------------------------------------------------
 
@@ -535,6 +648,81 @@ mod tests {
         assert!(izq.0 < -STICK_MIN as i16 && izq.1 == 0, "{izq:?}");
         let arriba = simulate_stick(&run(&synth(0, 90.0, 1.0, 1.0, [0.0; 3], 0.0, 2)).unwrap().samples, GyroAxes::Turn);
         assert!(arriba.1 > STICK_MIN as i16 && arriba.0 == 0, "{arriba:?}");
+    }
+
+    /// Ángulos de los 6 gestos con la señal sintética deformada por `f` (lo que haría un error del sensor).
+    fn obs_with(f: impl Fn([f32; 3]) -> [f32; 3]) -> Vec<(usize, [f32; 3])> {
+        MOVEMENTS.iter().enumerate().map(|(i, m)| {
+            let sig = synth(m.axis, 90.0 * m.sign, 1.1, 1.0, [0.0; 3], 0.05, 11 + i as u32);
+            let seg = run(&sig).unwrap();
+            let bad: Vec<(f32, [f32; 3])> = seg.samples.iter().map(|(t, g)| (*t, f(*g))).collect();
+            (i, integrate(&bad))
+        }).collect()
+    }
+
+    #[test]
+    fn causa_comun_sin_error_no_se_activa() {
+        assert!(failure_causes(&obs_with(|g| g)).is_none());
+    }
+
+    #[test]
+    fn causa_escala_la_mitad() {
+        let obs = obs_with(|g| g.map(|v| v * 0.5));
+        let (causes, all) = failure_causes(&obs).expect("fallan"); assert!(all);
+        assert!(matches!(causes.as_slice(), [Cause::Scale { ratio, hint: ScaleHint::Half, .. }] if (*ratio - 0.5).abs() < 0.05), "{causes:?}");
+        assert!(describe_cause(&causes[0]).contains("mitad"));
+    }
+
+    #[test]
+    fn causa_escala_el_doble() {
+        let (causes, _) = failure_causes(&obs_with(|g| g.map(|v| v * 2.0))).unwrap();
+        assert!(matches!(causes.as_slice(), [Cause::Scale { ratio, hint: ScaleHint::Double, factor }] if (*ratio - 2.0).abs() < 0.2 && (*factor - 0.5).abs() < 0.05), "{causes:?}");
+    }
+
+    #[test]
+    fn causa_ejes_x_z_cambiados() {
+        // el eje y sigue bien: fallan solo 4 de 6 y se analizan esos
+        let (causes, all) = failure_causes(&obs_with(|g| [g[2], g[1], g[0]])).unwrap();
+        assert!(!all);
+        match causes.as_slice() {
+            [Cause::AxisMap { map }] => assert_eq!(*map, [Some((2, 1.0)), None, Some((0, 1.0))]),
+            c => panic!("{c:?}"),
+        }
+        assert!(describe_cause(&causes[0]).contains("[v[2], v[1], v[0]]"));
+    }
+
+    #[test]
+    fn causa_todos_invertidos() {
+        let (causes, all) = failure_causes(&obs_with(|g| g.map(|v| -v))).unwrap();
+        assert!(all);
+        assert_eq!(causes, vec![Cause::Inverted { axes: vec![0, 1, 2] }]);
+        assert!(describe_cause(&causes[0]).contains("[-v[0], -v[1], -v[2]]"));
+    }
+
+    #[test]
+    fn causa_mezcla_permutacion_signo_y_escala() {
+        // x<->z, z (real) invertido y todo a la mitad
+        let (causes, all) = failure_causes(&obs_with(|g| [g[2] * 0.5, g[1] * 0.5, -g[0] * 0.5])).unwrap();
+        assert!(all);
+        assert!(causes.iter().any(|c| matches!(c, Cause::AxisMap { map } if map[0] == Some((2, -1.0)) && map[2] == Some((0, 1.0)) && map[1] == Some((1, 1.0)))), "{causes:?}");
+        assert!(causes.iter().any(|c| matches!(c, Cause::Scale { hint: ScaleHint::Half, .. })), "{causes:?}");
+    }
+
+    #[test]
+    fn causa_mezcla_incoherente() {
+        // x a la mitad y z al doble: ninguna causa única
+        let (causes, _) = failure_causes(&obs_with(|g| [g[0] * 0.5, g[1], g[2] * 2.0])).unwrap();
+        assert!(causes.contains(&Cause::Mixed), "{causes:?}");
+    }
+
+    #[test]
+    fn causa_sin_senal_y_deriva() {
+        let (causes, _) = failure_causes(&obs_with(|g| g.map(|v| v * 0.02))).unwrap();
+        assert!(matches!(causes.as_slice(), [Cause::NoSignal { .. }]), "{causes:?}");
+        // señal correcta pero z marca +40° de más en todos los gestos: deriva en z (y nada más)
+        let obs: Vec<(usize, [f32; 3])> = MOVEMENTS.iter().enumerate().map(|(i, m)| { let mut a = [0.0; 3]; a[m.axis] = 90.0 * m.sign; a[2] += 40.0; (i, a) }).collect();
+        let causes = common_cause(&obs);
+        assert!(matches!(causes.as_slice(), [Cause::Drift { axis: 2, mean_deg }] if (*mean_deg - 40.0).abs() < 1.0), "{causes:?}");
     }
 
     #[test]

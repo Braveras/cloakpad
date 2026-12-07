@@ -32,11 +32,13 @@ pub struct DeviceView {
     pub verified: bool,
     /// El mando entrega movimiento (giroscopio + acelerómetro).
     pub has_motion: bool,
+    /// Conexión: "usb" | "bluetooth" | "unknown".
+    pub bus: &'static str,
 }
 
 impl From<&DeviceInfo> for DeviceView {
     fn from(d: &DeviceInfo) -> Self {
-        Self { id: d.id.clone(), name: d.name.clone(), family: d.model.family().id(), verified: d.model.verified(), has_motion: d.model.has_motion() }
+        Self { id: d.id.clone(), name: d.name.clone(), family: d.model.family().id(), verified: d.model.verified(), has_motion: d.model.has_motion(), bus: d.bus.id() }
     }
 }
 
@@ -275,7 +277,7 @@ fn start_emulation(dev: &DeviceInfo, kind: OutputKind) -> Result<Emulation, Stri
     // Antes de ocultar nada: si el mando virtual no está disponible (ViGEmBus / uinput), ocultar el
     // físico solo dejaría al usuario sin mando.
     platform::virtual_check()?;
-    let guard = HideGuard::hide(&dev.id).map_err(|e| format!("No se pudo ocultar el mando con {HIDER_NAME}: {e}"))?;
+    let guard = HideGuard::hide_all(&dev.all_ids).map_err(|e| format!("No se pudo ocultar el mando con {HIDER_NAME}: {e}"))?;
     let mut vpad = VirtualPad::plug(kind)?;
     let slot = vpad.xinput_slot();
     let vib_rx = vpad.vibration();
@@ -637,7 +639,7 @@ mod tests {
     use std::ffi::CString;
 
     fn dev(id: &str, model: PadModel) -> DeviceInfo {
-        DeviceInfo { id: id.into(), model, name: model.name().into(), vid: 0, pid: 0, path: CString::new("x").unwrap() }
+        DeviceInfo { id: id.into(), model, name: model.name().into(), vid: 0, pid: 0, path: CString::new("x").unwrap(), bus: crate::pad::Bus::Usb, all_ids: vec![id.into()] }
     }
 
     #[test]

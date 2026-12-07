@@ -33,6 +33,40 @@ pub mod btn {
     ];
 }
 
+/// Tipo de conexión del mando físico.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Bus {
+    Usb,
+    Bluetooth,
+    #[default]
+    Unknown,
+}
+
+impl Bus {
+    /// Identificador estable (el que ve la interfaz).
+    pub fn id(self) -> &'static str {
+        match self { Bus::Usb => "usb", Bus::Bluetooth => "bluetooth", Bus::Unknown => "unknown" }
+    }
+
+    /// Deduce el bus por la ruta HID o el Instance ID cuando hidapi no lo informa.
+    /// Windows: un mando Bluetooth clásico cuelga de `BTHENUM` y su HID lleva el UUID del perfil HID
+    /// (`{00001124-0000-1000-8000-00805f9b34fb}`; BLE usa `BTHLEDEVICE` / `{00001812-...}`), y uno USB
+    /// es `HID\VID_xxxx&PID_xxxx`. Linux: el Instance ID es `<padre>/<BUS>:<VID>:<PID>.<n>` con BUS 0005 = Bluetooth
+    /// y 0003 = USB (`/dev/hidraw*` solo no dice nada).
+    pub fn deduce(path_or_id: &str) -> Bus {
+        let u = path_or_id.to_uppercase();
+        let has = |s: &str| u.contains(s);
+        if has("BTHENUM") || has("BTHLEDEVICE") || has("00001124-0000-1000-8000-00805F9B34FB") || has("00001812-0000-1000-8000-00805F9B34FB") || has("/0005:") {
+            Bus::Bluetooth
+        } else if has("HID#VID_") || has("HID\\VID_") || has("/0003:") || has("USB#") {
+            Bus::Usb
+        } else {
+            Bus::Unknown
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PadState {
     pub buttons: u32,

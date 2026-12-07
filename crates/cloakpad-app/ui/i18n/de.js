@@ -2,7 +2,7 @@ I18N.add('de', {
   'win.min': 'Minimieren', 'win.max': 'Maximieren', 'win.close': 'Schließen',
   'ui.settings': 'Einstellungen',
   'rec.ok': 'Verstanden',
-  'in.label': 'Dein Controller', 'in.exp': 'experimentell', 'in.devtip': 'Physischer Eingabe-Controller', 'in.none': 'Kein Controller verbunden',
+  'in.label': 'Dein Controller', 'in.bus.usb': 'USB', 'in.bus.bluetooth': 'Bluetooth', 'in.bus.tip': 'Verbindungsart des Controllers', 'in.exp': 'experimentell', 'in.devtip': 'Physischer Eingabe-Controller', 'in.none': 'Kein Controller verbunden',
   'out.label': 'Spiele sehen', 'out.tip': 'Emulierter virtueller Controller',
   'ghost.title': 'Verbinde deinen Controller per USB-Kabel',
   'go.on': 'Aktivieren', 'go.off': 'Deaktivieren', 'go.pause': 'Pausieren, bis das Spiel endet',

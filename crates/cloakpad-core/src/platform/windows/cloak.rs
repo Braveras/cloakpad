@@ -86,7 +86,9 @@ fn restore_with(hh: &HidHide) -> io::Result<()> {
 pub struct HideGuard(HidHide);
 
 impl Hider for HideGuard {
-    fn hide(instance_id: &str) -> io::Result<Self> {
+    fn hide(instance_id: &str) -> io::Result<Self> { Self::hide_all(&[instance_id.to_string()]) }
+
+    fn hide_all(instance_ids: &[String]) -> io::Result<Self> {
         let exe = std::env::current_exe()?;
         let nt = hidhide::to_nt_path(&exe.to_string_lossy()).ok_or_else(|| io::Error::other("no se pudo convertir la ruta del ejecutable"))?;
         let hh = HidHide::open()?;
@@ -94,7 +96,9 @@ impl Hider for HideGuard {
         let guard = HideGuard(hh); // desde aquí Drop restaura aunque algo falle
         let hh = &guard.0;
         let mut bl = hh.blacklist()?;
-        if !bl.iter().any(|x| x.eq_ignore_ascii_case(instance_id)) { bl.push(instance_id.to_string()); }
+        for instance_id in instance_ids {
+            if !bl.iter().any(|x| x.eq_ignore_ascii_case(instance_id)) { bl.push(instance_id.clone()); }
+        }
         let mut wl = hh.whitelist()?;
         if !wl.iter().any(|x| x.eq_ignore_ascii_case(&nt)) { wl.push(nt); }
         hh.set_blacklist(&bl)?;

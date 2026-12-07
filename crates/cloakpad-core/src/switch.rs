@@ -1,4 +1,17 @@
-//! Nintendo Switch Pro Controller por USB (protocolo según dekuNukem/Nintendo_Switch_Reverse_Engineering).
+//! Nintendo Switch Pro Controller por USB y por Bluetooth (protocolo según
+//! dekuNukem/Nintendo_Switch_Reverse_Engineering, `bluetooth_hid_notes.md`, `imu_sensor_notes.md`, `spi_flash_notes.md`).
+//!
+//! Por USB el mando se activa con los comandos `0x80` (sección «USB» de las notas). Por Bluetooth NO hay comandos
+//! `0x80`: el mando empieza enviando informes simples `0x3F` y hay que pedirle el modo estándar con el subcomando
+//! `0x03` (argumento `0x30`) dentro de un informe de salida `0x01` (contador, 8 bytes de vibración neutra,
+//! subcomando, argumentos). Desde ahí el informe `0x30`, la respuesta `0x21` a los subcomandos (IMU `0x40`, SPI `0x10`,
+//! luz de jugador `0x30`, vibración `0x48`) y la vibración HD (informe de salida `0x10`) tienen exactamente los mismos
+//! offsets que por USB, así que el parseo es compartido. La diferencia práctica en Windows es el tamaño: el informe
+//! de salida `0x01` por Bluetooth mide 49 bytes (id + 48), no 64, y un `write` de otro tamaño lo rechaza la pila HID.
+//!
+//! ⚠ La ruta Bluetooth está implementada según la documentación y probada con informes sintéticos, pero pendiente de
+//! verificar con un mando real emparejado por Bluetooth.
+use crate::pad::Bus;
 use hidapi::{HidDevice, HidResult};
 
 pub const VID: u16 = 0x057E;
@@ -14,6 +27,28 @@ pub struct ProController {
     imu: ImuCal,
     /// De dónde salió `imu` (para diagnóstico).
     imu_cal_source: ImuCalSource,
+    bus: Bus,
+    /// Bluetooth: informes simples 0x3F seguidos (el mando no está en modo estándar) y cuándo se le reenvió la orden.
+    simple_run: std::cell::Cell<u32>,
+    mode_kick: std::cell::Cell<Option<Instant>>,
+}
+
+/// Tamaño del informe de salida 0x01 (subcomandos): USB 64 bytes, Bluetooth 49 (id + 48).
+pub const OUT_LEN_USB: usize = 64;
+pub const OUT_LEN_BT: usize = 49;
+/// Vibración neutra (HD rumble «parada») de los informes 0x01 y 0x10.
+pub const RUMBLE_NEUTRAL: [u8; 8] = [0x00, 0x01, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40];
+
+/// Informe de salida 0x01 con un subcomando: `[0x01, contador, 8 bytes de vibración neutra, subcomando, args…]`
+/// rellenado con ceros hasta `len`.
+pub fn subcommand_report(counter: u8, sub: u8, args: &[u8], len: usize) -> Vec<u8> {
+    let mut buf = vec![0u8; len.max(11 + args.len())];
+    buf[0] = 0x01;
+    buf[1] = counter & 0x0F;
+    buf[2..10].copy_from_slice(&RUMBLE_NEUTRAL);
+    buf[10] = sub;
+    buf[11..11 + args.len()].copy_from_slice(args);
+    buf
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -34,11 +69,22 @@ pub const BUTTON_NAMES: [&str; 22] = [
 
 impl ProController {
     /// Abre ESE dispositivo concreto (por ruta), para no confundir dos mandos idénticos.
-    pub fn open_path(api: &hidapi::HidApi, path: &std::ffi::CStr) -> HidResult<Self> {
+    pub fn open_path(api: &hidapi::HidApi, path: &std::ffi::CStr, bus: Bus) -> HidResult<Self> {
         let dev = api.open_path(path)?;
-        let mut c = Self { dev, counter: Default::default(), imu_zero_run: Default::default(), imu_kick: Default::default(), imu: ImuCal::THEORETICAL, imu_cal_source: ImuCalSource::Theoretical };
+        let mut c = Self {
+            dev, counter: Default::default(), imu_zero_run: Default::default(), imu_kick: Default::default(),
+            imu: ImuCal::THEORETICAL, imu_cal_source: ImuCalSource::Theoretical,
+            bus, simple_run: Default::default(), mode_kick: Default::default(),
+        };
         c.handshake()?;
         Ok(c)
+    }
+
+    pub fn bus(&self) -> Bus { self.bus }
+
+    /// Lee un informe tal cual llega (diagnóstico: `cloakpad-cli pad-info --probe`).
+    pub fn read_raw(&self, buf: &mut [u8], timeout_ms: i32) -> HidResult<usize> {
+        self.dev.read_timeout(buf, timeout_ms)
     }
 
     pub fn imu_cal(&self) -> &ImuCal { &self.imu }
@@ -59,12 +105,23 @@ impl ProController {
     }
 
     fn handshake(&mut self) -> HidResult<()> {
-        // 0x01 estado/MAC, 0x02 handshake UART, 0x04 forzar solo-USB (sin timeout a Bluetooth)
-        for cmd in [0x01u8, 0x02, 0x04] {
-            self.send_usb(cmd)?;
+        if self.bus == Bus::Bluetooth {
+            // Sin comandos 0x80 (solo existen por USB). El mando está en modo simple (0x3F): se le pide el estándar 0x30,
+            // esperando el ack 0x21; si la primera orden se pierde (mando recién despertado) se repite una vez.
+            if self.subcommand_reply(0x03, &[0x30], IMU_REPLY_TIMEOUT)?.is_none() {
+                let _ = self.subcommand_reply(0x03, &[0x30], IMU_REPLY_TIMEOUT)?;
+            }
+            // Vibración HD habilitada (0x48) y luz de jugador 1 (0x30): con ella el mando deja de parpadear «sin asignar».
+            let _ = self.subcommand_reply(0x48, &[0x01], IMU_REPLY_TIMEOUT);
+            let _ = self.subcommand_reply(0x30, &[0x01], IMU_REPLY_TIMEOUT);
+        } else {
+            // 0x01 estado/MAC, 0x02 handshake UART, 0x04 forzar solo-USB (sin timeout a Bluetooth)
+            for cmd in [0x01u8, 0x02, 0x04] {
+                self.send_usb(cmd)?;
+            }
+            // Modo de reporte completo 0x30
+            self.subcommand(0x03, &[0x30])?;
         }
-        // Modo de reporte completo 0x30
-        self.subcommand(0x03, &[0x30])?;
         // IMU: subcomando 0x40 (enable IMU) y calibración de la SPI. Todo esto es opcional: si el mando no
         // responde se sigue con la calibración teórica y la conexión no se ve afectada.
         let _ = self.subcommand_reply(0x40, &[0x01], IMU_REPLY_TIMEOUT);
@@ -114,14 +171,9 @@ impl ProController {
     }
 
     pub fn subcommand(&self, sub: u8, args: &[u8]) -> HidResult<()> {
-        let mut buf = [0u8; 64];
-        buf[0] = 0x01;
-        buf[1] = self.counter.get();
+        let len = if self.bus == Bus::Bluetooth { OUT_LEN_BT } else { OUT_LEN_USB };
+        let buf = subcommand_report(self.counter.get(), sub, args, len);
         self.counter.set((self.counter.get() + 1) & 0x0F);
-        // rumble neutro
-        buf[2..10].copy_from_slice(&[0x00, 0x01, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40]);
-        buf[10] = sub;
-        buf[11..11 + args.len()].copy_from_slice(args);
         self.dev.write(&buf)?;
         Ok(())
     }
@@ -133,16 +185,21 @@ impl ProController {
         if n > 0 && std::env::var("CLOAKPAD_DEBUG").is_ok() {
             println!("raw id={:02X} len={n} {:02X?}", r[0], &r[..n.min(16)]);
         }
-        if n < 12 || r[0] != 0x30 {
-            return Ok(None);
+        // Bluetooth: si el mando vuelve de dormir o se reconecta en modo simple (0x3F), se repite la orden del modo estándar.
+        if self.bus == Bus::Bluetooth && n > 0 {
+            if r[0] == 0x3F {
+                let run = self.simple_run.get() + 1;
+                self.simple_run.set(run);
+                if run >= SIMPLE_REPORTS_BEFORE_KICK && self.mode_kick.get().is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
+                    self.mode_kick.set(Some(Instant::now()));
+                    let _ = self.subcommand(0x03, &[0x30]);
+                }
+            } else if r[0] == 0x30 {
+                self.simple_run.set(0);
+            }
         }
-        let mut buttons = r[3] as u32 | (r[4] as u32) << 8 | (r[5] as u32) << 16;
-        // L y ZL están en bits altos del byte 5: los dejamos en 0x40/0x80 → bits 22/23
-        buttons &= 0x00FF_FFFF;
-        let stick = |b: &[u8]| -> (u16, u16) {
-            (b[0] as u16 | ((b[1] as u16 & 0x0F) << 8), (b[1] as u16 >> 4) | ((b[2] as u16) << 4))
-        };
-        let imu = (n >= 49).then(|| parse_imu(&r[13..49]));
+        let Some(s) = parse_standard(&r[..n]) else { return Ok(None) };
+        let imu = s.imu;
         // Otro programa (p. ej. Steam al reaparecer el mando tras ocultarlo) puede apagar el IMU: el informe sigue
         // llegando pero con las muestras a cero. Un acelerómetro vivo nunca da 0 exacto en los tres ejes durante
         // 0,4 s, así que se reenvía «activar IMU» (como mucho una vez por segundo).
@@ -158,8 +215,26 @@ impl ProController {
                 self.imu_zero_run.set(0);
             }
         }
-        Ok(Some(State { buttons, left: stick(&r[6..9]), right: stick(&r[9..12]), battery: r[2] >> 4, imu }))
+        Ok(Some(s))
     }
+}
+
+/// Informes simples 0x3F seguidos (Bluetooth) tras los que se reenvía «modo estándar».
+const SIMPLE_REPORTS_BEFORE_KICK: u32 = 20;
+
+/// Informe estándar 0x30 (USB 64 bytes, Bluetooth 49 con el id incluido) → estado crudo. `None` si es otro informe o
+/// viene truncado. Misma disposición por los dos buses: botones 3..6, stick izq. 6..9, der. 9..12, batería en el nibble alto
+/// del byte 2 e IMU (3 muestras) en 13..49.
+pub fn parse_standard(r: &[u8]) -> Option<State> {
+    if r.len() < 12 || r[0] != 0x30 { return None; }
+    let mut buttons = r[3] as u32 | (r[4] as u32) << 8 | (r[5] as u32) << 16;
+    // L y ZL están en bits altos del byte 5: los dejamos en 0x40/0x80 → bits 22/23
+    buttons &= 0x00FF_FFFF;
+    let stick = |b: &[u8]| -> (u16, u16) {
+        (b[0] as u16 | ((b[1] as u16 & 0x0F) << 8), (b[1] as u16 >> 4) | ((b[2] as u16) << 4))
+    };
+    let imu = (r.len() >= 49).then(|| parse_imu(&r[13..49]));
+    Some(State { buttons, left: stick(&r[6..9]), right: stick(&r[9..12]), battery: r[2] >> 4, imu })
 }
 
 // ───────────────────────── IMU (giroscopio + acelerómetro) ─────────────────────────
@@ -441,8 +516,8 @@ pub struct SwitchPad {
 impl SwitchPad {
     pub const MODEL: PadModel = PadModel::SwitchPro;
 
-    pub fn open(api: &hidapi::HidApi, path: &std::ffi::CStr, auto_center: bool) -> HidResult<Self> {
-        let pad = ProController::open_path(api, path)?;
+    pub fn open(api: &hidapi::HidApi, path: &std::ffi::CStr, bus: Bus, auto_center: bool) -> HidResult<Self> {
+        let pad = ProController::open_path(api, path, bus)?;
         let mut me = Self { pad, battery: Default::default(), motion: Default::default(), gyro_bias: [0.0; 3], left: StickCal::centered(2048.0, 2048.0), right: StickCal::centered(2048.0, 2048.0) };
         if auto_center { me.recalibrate(); }
         // Sesgo del giro en reposo al conectar; si el mando se está moviendo se queda en 0 (el botón
@@ -525,6 +600,8 @@ impl SwitchPad {
 
     /// Informe de salida (vibración, ver `rumble`).
     pub fn write_report(&self, data: &[u8]) -> HidResult<()> { self.pad.write_report(data) }
+
+    pub fn bus(&self) -> Bus { self.pad.bus() }
 }
 
 #[cfg(test)]
@@ -654,6 +731,84 @@ mod tests {
         // la media de las 3 muestras
         let m = motion_from_raw(&ImuCal::THEORETICAL, &[[3 * 4096, 0, 0, 0, 0, 0], [0; 6], [0; 6]]);
         assert!((m.accel[0] - 1.0).abs() < 1e-5, "{m:?}");
+    }
+
+    // ── Bluetooth ──
+
+    /// Informe estándar 0x30 de 49 bytes tal como lo entrega Windows por Bluetooth (id incluido).
+    fn bt_0x30() -> [u8; 49] {
+        let mut r = [0u8; 49];
+        r[0] = 0x30;
+        r[1] = 0x7B; // temporizador
+        r[2] = 0x91; // batería llena + cargando, conexión 1
+        r[3] = 0b0000_1010; // derecha: A (bit 3) y X (bit 1)
+        r[4] = 0b0000_0010; // +
+        r[5] = 0b0100_0001; // abajo (bit 0) y L (bit 6)
+        // sticks de 12 bits empaquetados en 3 bytes cada uno (x en 0..12, y en 12..24)
+        let (lx, ly, rx, ry) = (0x7F5u16, 0x801u16, 0x123u16, 0xEDCu16);
+        r[6] = lx as u8; r[7] = ((lx >> 8) as u8 & 0x0F) | ((ly & 0x0F) << 4) as u8; r[8] = (ly >> 4) as u8;
+        r[9] = rx as u8; r[10] = ((rx >> 8) as u8 & 0x0F) | ((ry & 0x0F) << 4) as u8; r[11] = (ry >> 4) as u8;
+        r[12] = 0x80; // vibrador
+        // IMU: muestra 0 con acelerómetro z = 4096 (1 g) y giro x = 100
+        r[13 + 4..13 + 6].copy_from_slice(&4096i16.to_le_bytes());
+        r[13 + 6..13 + 8].copy_from_slice(&100i16.to_le_bytes());
+        r
+    }
+
+    #[test]
+    fn informe_estandar_bluetooth_botones_sticks_bateria() {
+        let s = parse_standard(&bt_0x30()).expect("0x30 válido");
+        assert_eq!(s.buttons & S_A, S_A);
+        assert_eq!(s.buttons & S_X, S_X);
+        assert_eq!(s.buttons & S_PLUS, S_PLUS);
+        assert_eq!(s.buttons & S_DOWN, S_DOWN);
+        assert_eq!(s.buttons & S_L, S_L);
+        assert_eq!(s.buttons & (S_B | S_Y | S_ZL | S_ZR), 0);
+        assert_eq!(s.left, (0x7F5, 0x801));
+        assert_eq!(s.right, (0x123, 0xEDC));
+        assert_eq!(battery_from_nibble(s.battery), Some(crate::pad::Battery { percent: 100, charging: true }));
+        // se traduce igual que por USB
+        let p = switch_to_pad(&s, &CAL, &CAL);
+        assert_eq!(p.buttons, btn::EAST | btn::NORTH | btn::START | btn::DOWN | btn::LB);
+    }
+
+    #[test]
+    fn informe_estandar_bluetooth_imu() {
+        let s = parse_standard(&bt_0x30()).unwrap();
+        let raw = s.imu.expect("49 bytes traen IMU");
+        assert_eq!((raw[0][2], raw[0][3], raw[1], raw[2]), (4096, 100, [0; 6], [0; 6]));
+        let m = motion_from_raw(&ImuCal::THEORETICAL, &raw);
+        assert!((m.accel[2] - 1.0 / 3.0).abs() < 1e-4, "{m:?}"); // la media de las 3 muestras
+        assert!(m.gyro[0] > 1.9 && m.gyro[0] < 2.1, "{m:?}"); // 100·0,061/3 ≈ 2,03 °/s
+        // un informe sin IMU (corto) sigue dando botones
+        assert!(parse_standard(&bt_0x30()[..12]).unwrap().imu.is_none());
+    }
+
+    #[test]
+    fn informes_que_no_son_0x30_se_ignoran() {
+        let mut simple = [0u8; 12]; // informe simple 0x3F de Bluetooth: 12 bytes con el id
+        simple[0] = 0x3F;
+        assert!(parse_standard(&simple).is_none());
+        let mut r = bt_0x30();
+        r[0] = 0x21; // respuesta a un subcomando
+        assert!(parse_standard(&r).is_none());
+        assert!(parse_standard(&[]).is_none());
+        assert!(parse_standard(&[0x30; 8]).is_none());
+    }
+
+    #[test]
+    fn informe_de_activacion_por_bluetooth() {
+        // subcomando 0x03 (modo de informe de entrada) = 0x30, con contador 5, de 49 bytes
+        let r = subcommand_report(5, 0x03, &[0x30], OUT_LEN_BT);
+        assert_eq!(r.len(), 49);
+        assert_eq!(&r[..11], &[0x01, 0x05, 0x00, 0x01, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40, 0x03]);
+        assert_eq!(r[11], 0x30);
+        assert!(r[12..].iter().all(|b| *b == 0));
+        // el contador es de 4 bits y da la vuelta
+        assert_eq!(subcommand_report(0x17, 0x40, &[0x01], OUT_LEN_BT)[1], 0x07);
+        // USB: mismo contenido, 64 bytes (comportamiento previo)
+        let u = subcommand_report(0, 0x10, &[0x26, 0x80, 0x00, 0x00, 26], OUT_LEN_USB);
+        assert_eq!((u.len(), u[0], u[10], &u[11..16]), (64, 0x01, 0x10, &[0x26u8, 0x80, 0, 0, 26][..]));
     }
 
     #[test]

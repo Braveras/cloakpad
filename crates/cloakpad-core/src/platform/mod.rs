@@ -53,6 +53,11 @@ pub use backend::*;
 pub trait Hider: Sized {
     /// `instance_id` es el `DeviceInfo::id` del mando (formato propio de cada plataforma).
     fn hide(instance_id: &str) -> io::Result<Self>;
+    /// Oculta todas las colecciones HID de un mismo mando (`DeviceInfo::all_ids`; los mandos Bluetooth suelen exponer varias).
+    /// Por defecto solo oculta la primera: el backend de Windows las oculta todas.
+    fn hide_all(instance_ids: &[String]) -> io::Result<Self> {
+        Self::hide(instance_ids.first().map_or("", String::as_str))
+    }
 }
 
 /// Mando virtual que ven los juegos.

@@ -129,6 +129,25 @@ Con `run` activo: `evtest` sobre el nodo del mando físico no debe mostrar event
 «Microsoft X-Box 360 pad» sí. `jstest-gtk` (o `sudo libinput debug-events`) muestra el virtual. Si ves el físico doble en un
 juego, es el límite de hidraw explicado arriba.
 
+## Conexión: USB, Bluetooth y Wi-Fi
+
+* `DeviceInfo.bus` (`Usb | Bluetooth | Unknown`, `pad::Bus`): se deduce primero de la ruta / Instance ID (Windows:
+  `BTHENUM`, el UUID del perfil HID `{00001124-0000-1000-8000-00805f9b34fb}` o `HID\VID_`; Linux: `/0005:` Bluetooth, `/0003:` USB)
+  y, si no es concluyente, de `bus_type()` de hidapi 2.6. La interfaz lo muestra en «Tu mando».
+* **Switch Pro por Bluetooth** (implementado, **pendiente de verificar**): sin comandos `0x80`; informe de salida `0x01` de
+  49 bytes (contador, vibración neutra, subcomando `0x03` = `0x30`), luego `0x48` (vibración), `0x30` (luz de jugador),
+  `0x40` (IMU) y lectura de la SPI; informe `0x30` con los mismos offsets que por USB; vibración por el informe `0x10`. Si el
+  mando vuelve en modo simple (`0x3F`), se repite la orden. Fuente: dekuNukem, `bluetooth_hid_notes.md`, `imu_sensor_notes.md`.
+* **DualShock 4 / DualSense por Bluetooth** (experimental, sin hardware): se activan leyendo el feature report `0x05`;
+  informes `0x11` (offsets +2) y `0x31` (+1) de 78 bytes con CRC32 (semilla `0xA1` entrada, `0xA2` salida). Fuente: `hid-sony.c`
+  y `hid-playstation.c`. La vibración de PlayStation sigue desactivada.
+* **HidHide**: se ocultan todas las colecciones HID del mando (`DeviceInfo.all_ids`, mismo `device_key`); un mando USB y otro
+  Bluetooth del mismo modelo tienen Instance ID distintos y no se confunden. La reconexión tras dormirse la hace el motor
+  (escaneo cada 1-2 s, igual que por USB).
+* **Wi-Fi**: ningún mando de PC habla Wi-Fi directo. Los inalámbricos con dongle USB (Xbox Wireless Adapter, 8BitDo 2.4G,
+  Steam Controller) aparecen como USB HID/XInput: los HID los lee el lector genérico; los XInput de Xbox no se soportan como entrada.
+* Diagnóstico: `cloakpad-cli pad-info [--probe]`.
+
 ## Windows
 
 Sin cambios de comportamiento: HidHide + ViGEmBus, copia de seguridad de las listas de HidHide en

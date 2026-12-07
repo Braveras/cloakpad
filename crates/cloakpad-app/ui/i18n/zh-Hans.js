@@ -2,7 +2,7 @@ I18N.add('zh-Hans', {
   'win.min': '最小化', 'win.max': '最大化', 'win.close': '关闭',
   'ui.settings': '设置',
   'rec.ok': '知道了',
-  'in.label': '你的手柄', 'in.exp': '实验性', 'in.devtip': '用于输入的实体手柄', 'in.none': '未连接手柄',
+  'in.label': '你的手柄', 'in.bus.usb': 'USB', 'in.bus.bluetooth': 'Bluetooth', 'in.bus.tip': '手柄连接方式', 'in.exp': '实验性', 'in.devtip': '用于输入的实体手柄', 'in.none': '未连接手柄',
   'out.label': '游戏将看到', 'out.tip': '要模拟的虚拟手柄',
   'ghost.title': '请用 USB 线连接手柄',
   'go.on': '开启', 'go.off': '关闭', 'go.pause': '暂停，直到游戏关闭',

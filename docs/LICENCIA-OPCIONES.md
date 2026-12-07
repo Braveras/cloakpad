@@ -46,5 +46,5 @@ Si prefieres que los forks sigan abiertos: **GPL-3.0**.
 
 1. Crear `LICENSE` (y `LICENSE-APACHE` si es doble) en la raíz.
 2. Añadir `license = "..."` en el `Cargo.toml` de cada crate y `"copyright"` en `tauri.conf.json` > `bundle`.
-3. Sustituir el bloque «[PENDIENTE]» de `README.md` y `README.en.md`.
+3. Sustituir el bloque «[PENDIENTE]» de `README.md` y `README.es.md`.
 4. Si hay otros contribuyentes además del dueño, decidir ya si hará falta un acuerdo de contribución o sólo «inbound = outbound».

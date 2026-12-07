@@ -10,6 +10,23 @@ use hidapi::HidApi;
 use std::io::{BufRead, IsTerminal, Write};
 use std::time::{Duration, Instant};
 
+use crate::gyro_log;
+
+// Dentro de este módulo todo lo que se imprime con `println!`/`print!`/`eprintln!` se copia además al registro
+// (`logs/gyro-test-resultado-*.txt`, ver `gyro_log`). Para escribir SOLO en consola (barras de progreso con `\r`)
+// se usa `std::print!` / `std::println!` explícitamente.
+macro_rules! println {
+    () => { gyro_log::emit("", true) };
+    ($($a:tt)*) => { gyro_log::emit(&format!($($a)*), true) };
+}
+macro_rules! print { ($($a:tt)*) => { gyro_log::emit(&format!($($a)*), false) }; }
+macro_rules! eprintln {
+    ($($a:tt)*) => {{ let t = format!($($a)*); std::eprintln!("{t}"); gyro_log::log_only(&format!("{t}\n")); }};
+}
+
+/// Tiempo nominal que cubre un informe del Switch Pro: 3 muestras de IMU separadas 5 ms.
+const NOMINAL_DT_S: f32 = 0.015;
+
 /// °/s por LSB que corresponde a `GYRO_FULL_DPS` con el coeficiente teórico/de fábrica (15335).
 const COEF: f32 = 15335.0;
 
@@ -94,6 +111,7 @@ impl Ctx<'_> {
         print!("{msg}"); let _ = std::io::stdout().flush();
         let mut s = String::new();
         let _ = std::io::stdin().lock().read_line(&mut s);
+        gyro_log::log_only("\n");
         self.pump(0.3); // drena los informes acumulados mientras esperábamos
     }
 
@@ -103,6 +121,7 @@ impl Ctx<'_> {
         print!("   Intro = seguir, «r» + Intro = repetir esta prueba: "); let _ = std::io::stdout().flush();
         let mut s = String::new();
         let _ = std::io::stdin().lock().read_line(&mut s);
+        gyro_log::log_only(&format!("{}\n", s.trim()));
         self.pump(0.3);
         s.trim().eq_ignore_ascii_case("r")
     }
@@ -122,10 +141,14 @@ impl Ctx<'_> {
     /// Mide `secs` s con el mando quieto: (giro tras sesgo, acelerómetro).
     fn collect_still(&self, secs: f32) -> Result<(Vec<[f32; 3]>, Vec<[f32; 3]>), String> {
         let (mut g, mut a) = (Vec::new(), Vec::new());
-        let end = Instant::now() + Duration::from_secs_f32(secs);
+        let t0 = Instant::now();
+        let end = t0 + Duration::from_secs_f32(secs);
         while Instant::now() < end {
             self.pad.poll().map_err(|e| e.to_string())?;
-            if let Some(m) = self.pad.take_motion() { g.push(m.gyro); a.push(m.accel); }
+            if let Some(m) = self.pad.take_motion() {
+                gyro_log::csv_sample(t0.elapsed().as_secs_f32() * 1000.0, m.gyro, m.accel, self.pad.gyro_bias());
+                g.push(m.gyro); a.push(m.accel);
+            }
         }
         Ok((g, a))
     }
@@ -142,13 +165,15 @@ impl Ctx<'_> {
             if moving_since.is_some_and(|m| m.elapsed().as_secs_f32() > self.o.max + 3.0) { return Ok(None); } // el mando dejó de informar
             self.pad.poll().map_err(|e| e.to_string())?;
             let Some(m) = self.pad.take_motion() else { continue };
+            let waited = t0.elapsed().as_secs_f32(); // instante en que llegó el informe (no el de antes de esperarlo)
+            gyro_log::csv_sample(waited * 1000.0, m.gyro, m.accel, self.pad.gyro_bias());
             match seg.push(waited, m.gyro) {
                 SegState::Waiting => {}
                 SegState::Moving { angles, .. } => {
                     moving_since.get_or_insert_with(Instant::now);
-                    if tty { print!("\r   midiendo...  x {}°  y {}°  z {}°   ", ns(angles[0], 0), ns(angles[1], 0), ns(angles[2], 0)); let _ = std::io::stdout().flush(); }
+                    if tty { std::print!("\r   midiendo...  x {}°  y {}°  z {}°   ", ns(angles[0], 0), ns(angles[1], 0), ns(angles[2], 0)); let _ = std::io::stdout().flush(); }
                 }
-                SegState::Done(s) => { if tty { println!(); } return Ok(Some(s)); }
+                SegState::Done(s) => { if tty { std::println!(); } return Ok(Some(s)); }
             }
         }
     }
@@ -169,6 +194,7 @@ fn sign_fix(axis: usize) -> String {
 fn run_gesture(c: &mut Ctx, idx: usize, label: &str) -> Result<(), String> {
     let m = MOVEMENTS[idx];
     loop {
+        gyro_log::csv_begin(if idx < 2 { 2 } else { 3 }, m.id, m.name);
         println!("\n   >> Prueba: {}.", m.name);
         println!("      Hazlo a velocidad normal, sin prisas, y quédate QUIETO al terminar (el asistente lo detecta solo).");
         c.enter("      Pulsa Intro cuando estés listo... ");
@@ -184,7 +210,13 @@ fn run_gesture(c: &mut Ctx, idx: usize, label: &str) -> Result<(), String> {
         println!("   Ángulos acumulados: x {}°  y {}°  z {}°   (duración {} s, pico {} °/s{})",
             ns(seg.angles[0], 1), ns(seg.angles[1], 1), ns(seg.angles[2], 1), n(seg.duration_s, 1), n(seg.peak_dps, 0),
             if seg.timed_out { ", cortado por el tiempo máximo" } else { "" });
-        println!("   Esperado: {}{}° en el eje {}.", if m.sign < 0.0 { "-" } else { "+" }, n(m.degrees, 0), AXIS_NAMES[m.axis]);
+        gyro_log::csv_summary(seg.angles, seg.duration_s, seg.peak_dps);
+        // Comprobación del reloj: el mismo movimiento integrado con la tasa nominal de informes (15 ms cada uno).
+        let nominal = integrate(&seg.samples.iter().enumerate().map(|(i, s)| (i as f32 * NOMINAL_DT_S, s.1)).collect::<Vec<_>>());
+        let dt_obs = if seg.samples.len() > 1 { seg.duration_s / (seg.samples.len() - 1) as f32 } else { 0.0 };
+        println!("   Con la tasa nominal de informes ({} ms): x {}°  y {}°  z {}°   (dt medio real {} ms, {} informes)",
+            n(NOMINAL_DT_S * 1000.0, 0), ns(nominal[0], 1), ns(nominal[1], 1), ns(nominal[2], 1), n(dt_obs * 1000.0, 1), seg.samples.len());
+        println!("   Esperado: {}{}° en el eje {}.",if m.sign < 0.0 { "-" } else { "+" }, n(m.degrees, 0), AXIS_NAMES[m.axis]);
         let (detail, fix): (String, Option<String>) = match d.finding {
             Finding::Ok => (format!("{}° en {} ({} % de lo esperado).", ns(d.measured_deg, 0), AXIS_NAMES[m.axis], n(d.ratio * 100.0, 0)), None),
             Finding::WrongSign => (
@@ -217,6 +249,8 @@ fn step_rest(c: &mut Ctx) -> Result<(), String> {
     c.countdown();
     println!("   Calibrando el sesgo del giro (0,8 s) y midiendo {} s. No lo muevas...", n(c.o.quieto, 1));
     let cal = c.pad.calibrate_gyro();
+    gyro_log::csv_meta("sesgo_dps", &format!("{:?}", c.pad.gyro_bias()));
+    gyro_log::csv_begin(1, "reposo", "reposo: ruido, sesgo y gravedad");
     let (g, a) = c.collect_still(c.o.quieto)?;
     let r = judge_rest(&cal, &g, &a);
     if let Some(b) = r.bias { println!("   Sesgo calibrado (°/s): x {}  y {}  z {}", ns(b[0], 3), ns(b[1], 3), ns(b[2], 3)); }
@@ -242,6 +276,7 @@ fn step_posture(c: &mut Ctx) -> Result<(), String> {
             c.enter("      Pulsa Intro cuando lo tengas quieto en esa postura... ");
             c.countdown();
             c.pump(0.5);
+            gyro_log::csv_begin(4, p.id, p.name);
             let (g, a) = c.collect_still(c.o.quieto)?;
             let label = format!("4. Gravedad: {}", p.id);
             if a.len() < 10 { c.add(&label, Verdict::Fail, format!("muy pocas lecturas del acelerómetro ({}).", a.len())); break; }
@@ -312,6 +347,48 @@ pub fn run(args: &[String]) -> i32 {
         Ok(o) => o,
         Err(e) => { if !e.is_empty() { eprintln!("{e}"); } eprintln!("{USAGE}"); return if e.is_empty() { 0 } else { 2 } }
     };
+    match gyro_log::init() {
+        Ok((log, csv)) => {
+            let _ = ctrlc::set_handler(|| {
+                println!("\n[INTERRUMPIDO] Se cerró el asistente con Ctrl+C a las {}. Lo medido hasta aquí queda guardado.", gyro_log::now_text());
+                que_enviar();
+                std::process::exit(130);
+            });
+            println!("Registro automático (se escribe línea a línea; si algo se corta, lo ya hecho queda guardado):");
+            println!("   Resultado: {}\n   Datos:     {}\n", log.display(), csv.display());
+        }
+        Err(e) => std::eprintln!("[AVISO] No se pudo crear el registro ({e}): la prueba sigue, pero no quedará nada guardado."),
+    }
+    let cmdline = args.join(" ");
+    println!("Fecha: {}   Versión: cloakpad-cli {}   Parámetros: {}", gyro_log::now_text(), env!("CARGO_PKG_VERSION"), if cmdline.is_empty() { "(ninguno)".into() } else { cmdline.clone() });
+    gyro_log::csv_meta("formato", "cloakpad gyro-test datos v1; decimales con punto; t_ms desde el inicio de cada prueba (reloj del PC al leer cada informe)");
+    gyro_log::csv_meta("fecha", &gyro_log::now_text());
+    gyro_log::csv_meta("version", &format!("cloakpad-cli {}", env!("CARGO_PKG_VERSION")));
+    gyro_log::csv_meta("parametros", &cmdline);
+    gyro_log::csv_meta("reposo_s", &o.reposo.to_string());
+    gyro_log::csv_meta("max_s", &o.max.to_string());
+    gyro_log::csv_meta("raw", "media de las 3 muestras de cada informe, reconstruida con la calibracion (no es un i16 exacto)");
+    let code = run_inner(&o);
+    que_enviar();
+    if !o.auto && !o.sin_pausa {
+        print!("\nPulsa Intro para cerrar... "); let _ = std::io::stdout().flush();
+        let mut s = String::new(); let _ = std::io::stdin().lock().read_line(&mut s);
+        gyro_log::log_only("\n");
+    }
+    code
+}
+
+/// Dónde han quedado el registro y los datos (rutas absolutas) y qué mandar si algo no va bien.
+fn que_enviar() {
+    if let Some((log, csv)) = gyro_log::paths() {
+        println!("\n Qué enviar (si hay algún FALLO, manda estos dos archivos; con el CSV se puede reanalizar sin repetir la prueba):");
+        println!("   1. Resultado: {}", log.display());
+        println!("   2. Datos:     {}", csv.display());
+        println!("   Reanálisis:   cloakpad-cli gyro-analyze \"{}\"", csv.display());
+    }
+}
+
+fn run_inner(o: &Opts) -> i32 {
     println!("==================================================================");
     println!("  Asistente de prueba del giroscopio — Cloakpad");
     println!("==================================================================");
@@ -336,7 +413,21 @@ pub fn run(args: &[String]) -> i32 {
     println!("   [OK] Mando conectado: {}", info.name);
     let (cal, src) = pad.imu_cal();
     println!("   Calibración del IMU: {src:?} (coef. giro {:?}); GYRO_FULL_DPS = {}", cal.gyro_coef, n(GYRO_FULL_DPS, 0));
-    let mut c = Ctx { pad, o: &o, rows: Vec::new(), segs: vec![None; MOVEMENTS.len()], factors: Vec::new(), todo: Vec::new(), lost: false };
+    let (conn, path) = (format!("{:?}", pad.bus()), info.path.to_string_lossy().to_string());
+    println!("   Mando: {} | VID:PID {:04X}:{:04X} | conexión {conn} | ruta {path}", info.name, info.vid, info.pid);
+    println!("   Calibración: origen del giro {:?}, coef. del giro {:?}, GYRO_FULL_DPS = {} (= {} °/s por unidad)", cal.gyro_origin, cal.gyro_coef, n(GYRO_FULL_DPS, 0), n(GYRO_FULL_DPS / (cal.gyro_coef[0] - cal.gyro_origin[0]), 5));
+    gyro_log::set_cal(cal);
+    gyro_log::csv_meta("mando", &info.name);
+    gyro_log::csv_meta("vid_pid", &format!("{:04X}:{:04X}", info.vid, info.pid));
+    gyro_log::csv_meta("ruta", &path);
+    gyro_log::csv_meta("conexion", &conn);
+    gyro_log::csv_meta("calibracion", &format!("{src:?}"));
+    gyro_log::csv_meta("gyro_origen", &format!("{:?}", cal.gyro_origin));
+    gyro_log::csv_meta("gyro_coef", &format!("{:?}", cal.gyro_coef));
+    gyro_log::csv_meta("gyro_full_dps", &GYRO_FULL_DPS.to_string());
+    gyro_log::csv_meta("dps_por_unidad", &(GYRO_FULL_DPS / (cal.gyro_coef[0] - cal.gyro_origin[0])).to_string());
+    gyro_log::csv_meta("sesgo_dps", &format!("{:?}", pad.gyro_bias()));
+    let mut c = Ctx { pad, o, rows: Vec::new(), segs: vec![None; MOVEMENTS.len()], factors: Vec::new(), todo: Vec::new(), lost: false };
     // ¿llega el IMU?
     let (mut reports, mut nonzero) = (0u32, 0u32);
     let end = Instant::now() + Duration::from_secs(3);
@@ -390,9 +481,13 @@ pub fn run(args: &[String]) -> i32 {
         println!("\n Qué hacer:");
         for (i, t) in c.todo.iter().enumerate() { println!("  {}. {t}", i + 1); }
     }
-    if !o.auto && !o.sin_pausa {
-        print!("\nPulsa Intro para cerrar... "); let _ = std::io::stdout().flush();
-        let mut s = String::new(); let _ = std::io::stdin().lock().read_line(&mut s);
+    // Causa común cuando fallan los giros (todos o varios)
+    let obs: Vec<(usize, [f32; 3])> = c.segs.iter().enumerate().filter_map(|(i, s)| s.as_ref().map(|s| (i, s.angles))).collect();
+    if let Some((causes, all)) = failure_causes(&obs) {
+        println!("\n Causa probable ({}; ángulos medidos por gesto, °):", if all { format!("fallaron los {} giros medidos", obs.len()) } else { "solo se analizan los giros que fallaron".to_string() });
+        for (i, a) in &obs { println!("   {:<5} x {:>8}  y {:>8}  z {:>8}   (esperado {}{}° en {})", MOVEMENTS[*i].id, ns(a[0], 1), ns(a[1], 1), ns(a[2], 1), if MOVEMENTS[*i].sign < 0.0 { "-" } else { "+" }, n(MOVEMENTS[*i].degrees, 0), AXIS_NAMES[MOVEMENTS[*i].axis]); }
+        if causes.is_empty() { println!("   Ninguna causa común reconocible: los fallos no siguen un patrón único."); }
+        for cause in &causes { println!("   * {}", describe_cause(cause)); }
     }
     if worst == Verdict::Fail { 1 } else { 0 }
 }
