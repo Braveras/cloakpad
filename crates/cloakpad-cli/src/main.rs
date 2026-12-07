@@ -1,4 +1,5 @@
 mod hidhide;
+mod hidtest;
 mod switch;
 use hidapi::HidApi;
 use std::time::{Duration, Instant};
@@ -7,7 +8,9 @@ fn main() {
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
         Some("hh-status") => hh_status(),
-        Some("hide-test") => hide_test(args.next().and_then(|s| s.parse().ok()).unwrap_or(30)),
+        Some("hide-test") => hidtest::run(args.next().and_then(|s| s.parse().ok()).unwrap_or(30)),
+        Some("hh-restore") => { if let Err(e) = hidtest::restore() { eprintln!("Error: {e}"); std::process::exit(1) } }
+        Some("visible") => { let mut api = HidApi::new().unwrap(); println!("{}", hidtest::pad_visible(&mut api)); }
         other => read_pad(other.and_then(|s| s.parse().ok()).unwrap_or(15)),
     }
 }
