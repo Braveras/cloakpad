@@ -527,7 +527,7 @@
       if (!apps.length) box.append(h('div', { class: 'empty' }, 'No hay más programas con ventana abierta.'));
       for (const a of apps) {
         const b = h('button', { class: 'app' }, h('span', {}, a.title), h('span', {}, a.exe));
-        b.onclick = () => { call('add_profile', { exe: a.exe, name: a.title.slice(0, 40) }); $('picker').hidden = true; };
+        b.onclick = () => { call('add_profile', { exe: a.exe, name: Array.from(a.title).slice(0, 40).join('') }); $('picker').hidden = true; };
         box.append(b);
       }
     } catch (e) { box.textContent = ''; box.append(h('div', { class: 'empty' }, 'No se pudo listar: ' + e)); }

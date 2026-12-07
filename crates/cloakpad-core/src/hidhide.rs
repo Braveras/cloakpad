@@ -19,6 +19,7 @@ const CLR_SESSION_BLACKLIST: u32 = ctl(2057);
 const SET_WHITELIST: u32 = ctl(2049);
 const SET_BLACKLIST: u32 = ctl(2051);
 const SET_ACTIVE: u32 = ctl(2053);
+const SET_WLINVERSE: u32 = ctl(2055);
 
 pub struct HidHide(HANDLE);
 
@@ -55,8 +56,14 @@ impl HidHide {
     /// Lee una lista MULTI_SZ: primero se pregunta el tamaño (salida vacía → tamaño requerido).
     fn get_list(&self, code: u32) -> io::Result<Vec<String>> {
         let mut ret = 0u32;
-        unsafe { DeviceIoControl(self.0, code, null_mut(), 0, null_mut(), 0, &mut ret, null_mut()) };
-        if ret == 0 { return Ok(vec![]); }
+        let ok = unsafe { DeviceIoControl(self.0, code, null_mut(), 0, null_mut(), 0, &mut ret, null_mut()) };
+        if ret == 0 {
+            // Lista vacía (la consulta de tamaño acaba bien) o error real: no hay que confundirlos,
+            // porque una lectura fallida guardada como "vacía" borraría las listas del usuario al restaurar.
+            if ok != 0 { return Ok(vec![]); }
+            let e = io::Error::last_os_error();
+            return match e.raw_os_error() { Some(122) | Some(234) => Ok(vec![]), _ => Err(e) };
+        }
         let raw = self.ioctl(code, &[], ret as usize)?;
         let wide: Vec<u16> = raw.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
         Ok(wide.split(|&c| c == 0).filter(|s| !s.is_empty()).map(String::from_utf16_lossy).collect())
@@ -87,6 +94,7 @@ impl HidHide {
     }
     pub fn set_whitelist(&self, items: &[String]) -> io::Result<()> { self.set_list(SET_WHITELIST, items) }
     pub fn set_blacklist(&self, items: &[String]) -> io::Result<()> { self.set_list(SET_BLACKLIST, items) }
+    pub fn set_whitelist_inverse(&self, on: bool) -> io::Result<()> { self.ioctl(SET_WLINVERSE, &[on as u8], 0).map(|_| ()) }
     pub fn set_active(&self, on: bool) -> io::Result<()> { self.ioctl(SET_ACTIVE, &[on as u8], 0).map(|_| ()) }
 
     pub fn clear_session_blacklist(&self) -> io::Result<()> {

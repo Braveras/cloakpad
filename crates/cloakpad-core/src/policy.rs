@@ -24,7 +24,7 @@ pub struct Policy {
     manual: bool,
     /// El usuario apagó mientras un perfil lo mantenía activo: no se reactiva hasta que
     /// el perfil deje de coincidir.
-    suppressed: bool,
+    suppressed: Option<String>,
     matched: Option<Profile>,
     last_match_ms: Option<u64>,
 }
@@ -38,7 +38,7 @@ impl Policy {
     pub fn set_manual(&mut self, on: bool) {
         self.manual = on;
         // Apagar mientras un perfil está activo = "ahora no": se respeta hasta que el juego cierre.
-        self.suppressed = !on && self.matched.is_some();
+        self.suppressed = if on { None } else { self.matched.as_ref().map(|p| p.id.clone()) };
     }
 
     /// Avanza un instante. `running` = ejecutables en marcha (en minúsculas).
@@ -54,11 +54,11 @@ impl Policy {
                 if expired {
                     self.matched = None;
                     self.last_match_ms = None;
-                    self.suppressed = false;
+                    self.suppressed = None;
                 }
             }
         }
-        let auto = self.matched.is_some() && !self.suppressed;
+        let auto = self.matched.as_ref().is_some_and(|p| self.suppressed.as_deref() != Some(p.id.as_str()));
         let active = self.manual || auto;
         let prof = self.matched.as_ref().filter(|_| active);
         let output = prof.and_then(|p| p.output.clone()).unwrap_or_else(|| s.output.clone());
@@ -154,6 +154,20 @@ mod tests {
         assert!(!p.tick(0, &set(&["eldenring.exe"]), &s).active);
         let d = p.tick(10, &set(&["eldenring.exe", "otro.exe"]), &s);
         assert_eq!(d.profile.as_deref(), Some("Otro"));
+    }
+
+    #[test]
+    fn apagar_en_un_juego_no_bloquea_otro_perfil() {
+        let mut p = Policy::new(false);
+        let s = settings();
+        p.tick(0, &set(&["eldenring.exe"]), &s);
+        p.set_manual(false);
+        assert!(!p.tick(100, &set(&["eldenring.exe"]), &s).active);
+        let mut s2 = s.clone();
+        s2.profiles[0].enabled = false; // Elden deja de contar; abre otro perfil distinto
+        let d = p.tick(200, &set(&["eldenring.exe", "otro.exe"]), &s2);
+        assert_eq!(d.profile.as_deref(), Some("Otro"));
+        assert!(d.active, "otro perfil distinto debe activarse");
     }
 
     #[test]

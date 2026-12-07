@@ -129,7 +129,8 @@ impl Settings {
             Ok(s) => (s.sanitized(), None),
             Err(e) => {
                 // Se aparta el archivo malo para no perderlo ni volver a fallar con él.
-                let bad = path.with_extension("bad.json");
+                let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+                let bad = path.with_extension(format!("bad-{ts}.json"));
                 let _ = fs::rename(path, &bad);
                 (Self::default(), Some(format!("Los ajustes estaban dañados ({e}); se guardó una copia y se usan los valores por defecto.")))
             }
@@ -141,7 +142,12 @@ impl Settings {
     pub fn save_to(&self, path: &Path) -> io::Result<()> {
         if let Some(d) = path.parent() { fs::create_dir_all(d)?; }
         let tmp = path.with_extension("json.tmp");
-        fs::write(&tmp, serde_json::to_string_pretty(self).map_err(io::Error::other)?)?;
+        {
+            use std::io::Write;
+            let mut f = fs::File::create(&tmp)?;
+            f.write_all(serde_json::to_string_pretty(self).map_err(io::Error::other)?.as_bytes())?;
+            f.sync_all()?; // sin esto un corte de luz podría dejar un archivo vacío tras el rename
+        }
         fs::rename(&tmp, path)
     }
 }
@@ -201,7 +207,7 @@ mod tests {
         let (s, warn) = Settings::load_from(&p);
         assert_eq!(s, Settings::default());
         assert!(warn.is_some());
-        assert!(d.join("s.bad.json").exists());
+        assert!(fs::read_dir(&d).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().starts_with("s.bad-")));
         assert!(!p.exists());
     }
 

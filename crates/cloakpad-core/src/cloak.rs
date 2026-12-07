@@ -19,10 +19,14 @@ fn save_backup(hh: &HidHide) -> io::Result<()> {
         return Err(io::Error::other("hay una copia de seguridad sin restaurar de una sesión anterior"));
     }
     fs::create_dir_all(p.parent().unwrap())?;
-    let mut s = format!("active={}\n", hh.is_active()?);
+    let mut s = format!("active={}\ninverse={}\n", hh.is_active()?, hh.is_whitelist_inverse()?);
     for w in hh.whitelist()? { s.push_str(&format!("W {w}\n")); }
     for b in hh.blacklist()? { s.push_str(&format!("B {b}\n")); }
-    fs::write(p, s)
+    s.push_str("END\n");
+    // Atómico: un archivo a medias se confundiría con una copia válida y vaciaría las listas.
+    let tmp = p.with_extension("txt.tmp");
+    fs::write(&tmp, s)?;
+    fs::rename(tmp, p)
 }
 
 /// Restaura las listas desde la copia (abre HidHide por su cuenta). No hace nada si no hay copia.
@@ -34,14 +38,19 @@ pub fn restore() -> io::Result<()> {
 fn restore_with(hh: &HidHide) -> io::Result<()> {
     let p = backup_path();
     let text = match fs::read_to_string(&p) { Ok(t) => t, Err(_) => return Ok(()) };
-    let (mut w, mut b, mut active) = (vec![], vec![], true);
+    // Sin la marca final la copia está incompleta; como se escribe ANTES de tocar HidHide,
+    // en ese caso HidHide sigue intacto y basta con descartarla.
+    if !text.lines().any(|l| l == "END") { return fs::remove_file(p); }
+    let (mut w, mut b, mut active, mut inverse) = (vec![], vec![], true, false);
     for line in text.lines() {
         if let Some(v) = line.strip_prefix("active=") { active = v == "true"; }
+        else if let Some(v) = line.strip_prefix("inverse=") { inverse = v == "true"; }
         else if let Some(v) = line.strip_prefix("W ") { w.push(v.to_string()); }
         else if let Some(v) = line.strip_prefix("B ") { b.push(v.to_string()); }
     }
     hh.set_whitelist(&w)?;
     hh.set_blacklist(&b)?;
+    hh.set_whitelist_inverse(inverse)?;
     hh.set_active(active)?;
     fs::remove_file(p)
 }
@@ -63,6 +72,8 @@ impl HideGuard {
         if !wl.iter().any(|x| x.eq_ignore_ascii_case(&nt)) { wl.push(nt); }
         hh.set_blacklist(&bl)?;
         hh.set_whitelist(&wl)?;
+        // Con la lista blanca "inversa" el efecto sería el contrario (el mando quedaría visible).
+        hh.set_whitelist_inverse(false)?;
         hh.set_active(true)?;
         Ok(guard)
     }
@@ -71,7 +82,8 @@ impl HideGuard {
 impl Drop for HideGuard {
     fn drop(&mut self) {
         if let Err(e) = restore_with(&self.0) {
-            eprintln!("ERROR restaurando HidHide: {e}. Ejecuta: cloakpad-cli hh-restore");
+            // La copia de seguridad sigue en disco: el motor reintenta la restauración (engine.rs).
+            eprintln!("ERROR restaurando HidHide: {e}");
         }
     }
 }

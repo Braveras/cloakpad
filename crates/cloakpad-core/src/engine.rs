@@ -192,6 +192,8 @@ impl Drop for Emulation {
 }
 
 fn start_emulation(dev: &DeviceInfo, kind: OutputKind) -> Result<Emulation, String> {
+    // Antes de ocultar nada: si ViGEmBus no responde, ocultar el mando solo dejaría al usuario sin mando.
+    Client::connect().map_err(|e| format!("No se pudo conectar con ViGEmBus: {e}"))?;
     let guard = HideGuard::hide(&dev.id).map_err(|e| format!("No se pudo ocultar el mando con HidHide: {e}"))?;
     let mut vpad = VirtualPad::plug(kind)?;
     let slot = vpad.xinput_slot();
@@ -208,7 +210,12 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
     let say = |m: String| lock(&sh.snap).message = m;
     let mut api = match HidApi::new() {
         Ok(a) => a,
-        Err(e) => { say(format!("No se pudo iniciar HID: {e}")); return; }
+        Err(e) => {
+            let mut sn = lock(&sh.snap);
+            sn.crashed = true;
+            sn.message = format!("No se pudo iniciar el acceso a mandos (HID): {e}. Reinicia Cloakpad.");
+            return;
+        }
     };
     let t0 = Instant::now();
     let mut policy = Policy::new(settings.auto_enable_on_launch);
@@ -221,6 +228,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
     let mut last_scan: Option<Instant> = None; // None = escanear ya
     let (mut win_start, mut win_count) = (Instant::now(), 0u32);
     let mut failed_at: Option<Instant> = None;
+    let mut restore_at: Option<Instant> = None;
     let mut sel: Option<String> = None;
     let (mut want_prev, mut out_prev) = (false, decision.output.clone());
     let mut running_cache = std::collections::HashSet::new();
@@ -230,7 +238,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
         // 1. Órdenes de la interfaz.
         while let Ok(cmd) = rx.try_recv() {
             match cmd {
-                Cmd::Manual(on) => policy.set_manual(on),
+                Cmd::Manual(on) => { policy.set_manual(on); last_policy = None; } // reflejarlo ya, no en 500 ms
                 Cmd::Update(f) => {
                     let device_model = settings.device_model.clone();
                     f(&mut settings);
@@ -331,6 +339,16 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
             }
         } else if emu.is_some() {
             emu = None; // sin mando de entrada no hay nada que emular
+        }
+
+        // 4b. Si una restauración de HidHide falló al soltar la emulación, la copia sigue en disco:
+        // se reintenta hasta lograrlo (si no, el mando físico quedaría oculto para siempre).
+        if emu.is_none() && cloak::has_pending_backup() && restore_at.is_none_or(|t| t.elapsed() >= RETRY_AFTER_FAIL) {
+            restore_at = Some(Instant::now());
+            match cloak::restore() {
+                Ok(()) => say("Se restauró HidHide: el mando físico vuelve a estar visible.".into()),
+                Err(e) => say(format!("No se pudo restaurar HidHide (se reintentará): {e}")),
+            }
         }
 
         // 5. Leer una muestra, aplicar los ajustes de botones y reenviarla.

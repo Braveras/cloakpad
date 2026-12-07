@@ -278,7 +278,8 @@ fn main() {
     // Una sola copia: la segunda solo trae al frente la primera. Se comprueba ANTES de crear el
     // motor, que restaura/modifica HidHide.
     let Some(_lock) = InstanceLock::acquire() else {
-        lock::focus_primary();
+        // Un arranque automático (--minimized) no debe sacar la ventana de la instancia en bandeja.
+        if !minimized { lock::focus_primary(); }
         return;
     };
 
