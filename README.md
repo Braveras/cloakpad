@@ -104,9 +104,10 @@ kernel); macOS is **not supported**. Details in [docs/PLATAFORMAS.md](docs/PLATA
 * Quick swaps (A↔B, X↔Y, sticks, triggers↔bumpers) and **full button remapping**.
 * **Turbo** per button and **Shift layers** (a button that changes the map of the others).
 * **Switch Pro gyroscope** turned into right-stick aiming or a mouse, with calibration and a live view.
-  *Axes and scale still need to be confirmed by actually moving the controller.* A guided test is included: close
-  Cloakpad and run `probar-giroscopio.bat`. It leaves a report and a CSV in `logs\`, which you can re-analyse with
-  `cloakpad-cli gyro-analyze`.
+  *Verified with a real Switch Pro over USB/Bluetooth:* scale within 8% on hand-made 90° turns, and all three axes confirmed
+  (the accelerometer fixes the frame, the table-spin test confirms yaw). A guided test is included if you want to
+  check yours: close Cloakpad and run `probar-giroscopio.bat` (or `probar-giro-mesa.bat` for a one-minute version).
+  It leaves a report and a CSV in `logs\`, which you can re-analyse with `cloakpad-cli gyro-analyze`.
 * **Rumble sent back to the controller**: the vibration games send reaches your Switch Pro (Xbox 360 output).
 * **Battery** level on the main screen.
 * **Per-game profiles**: Cloak turns on by itself while the game is running, with its own output and settings.
