@@ -85,6 +85,23 @@ impl ProController {
     }
 }
 
+/// Batería del Pro Controller a partir del nibble alto del byte 2 del informe 0x30
+/// (`State.battery`). Fuente: dekuNukem/Nintendo_Switch_Reverse_Engineering,
+/// bluetooth_hid_notes.md, «Standard input report format»: bits 3..1 = nivel
+/// (8 lleno, 6 medio, 4 bajo, 2 crítico, 0 vacío) y bit 0 = cargando. El mando solo da
+/// 4 escalones, así que el porcentaje es una aproximación (el punto medio de cada tramo).
+pub fn battery_from_nibble(n: u8) -> Option<crate::pad::Battery> {
+    let percent = match n & 0x0E {
+        0x8 => 100,
+        0x6 => 75,
+        0x4 => 50,
+        0x2 => 25,
+        0x0 => 5,
+        _ => return None,
+    };
+    Some(crate::pad::Battery { percent, charging: n & 1 == 1 })
+}
+
 pub fn describe(s: &State) -> String {
     let mut names: Vec<&str> = BUTTON_NAMES
         .iter()
@@ -188,6 +205,7 @@ pub fn sane_center(cx: f32, cy: f32) -> bool {
 /// Pro Controller listo para usar: handshake hecho y centros de sticks calibrados en reposo.
 pub struct SwitchPad {
     pad: ProController,
+    battery: std::cell::Cell<Option<crate::pad::Battery>>,
     left: StickCal,
     right: StickCal,
 }
@@ -197,7 +215,7 @@ impl SwitchPad {
 
     pub fn open(api: &hidapi::HidApi, path: &std::ffi::CStr, auto_center: bool) -> HidResult<Self> {
         let pad = ProController::open_path(api, path)?;
-        let mut me = Self { pad, left: StickCal::centered(2048.0, 2048.0), right: StickCal::centered(2048.0, 2048.0) };
+        let mut me = Self { pad, battery: Default::default(), left: StickCal::centered(2048.0, 2048.0), right: StickCal::centered(2048.0, 2048.0) };
         if auto_center { me.recalibrate(); }
         Ok(me)
     }
@@ -236,8 +254,14 @@ impl SwitchPad {
     }
 
     pub fn poll(&self) -> HidResult<Option<PadState>> {
-        Ok(self.pad.poll()?.map(|s| switch_to_pad(&s, &self.left, &self.right)))
+        Ok(self.pad.poll()?.map(|s| {
+            if let Some(b) = battery_from_nibble(s.battery) { self.battery.set(Some(b)); }
+            switch_to_pad(&s, &self.left, &self.right)
+        }))
     }
+
+    /// Última batería leída (None hasta el primer informe válido).
+    pub fn battery(&self) -> Option<crate::pad::Battery> { self.battery.get() }
 }
 
 #[cfg(test)]
@@ -249,6 +273,21 @@ mod tests {
     }
     const CAL: StickCal = StickCal { cx: 2000.0, cy: 2000.0, range: 1500.0 };
     fn conv(buttons: u32) -> PadState { switch_to_pad(&st(buttons, (2000, 2000), (2000, 2000)), &CAL, &CAL) }
+
+    #[test]
+    fn bateria_del_pro_controller() {
+        use crate::pad::Battery;
+        assert_eq!(battery_from_nibble(0x8), Some(Battery { percent: 100, charging: false }));
+        assert_eq!(battery_from_nibble(0x9), Some(Battery { percent: 100, charging: true }));
+        assert_eq!(battery_from_nibble(0x6), Some(Battery { percent: 75, charging: false }));
+        assert_eq!(battery_from_nibble(0x5), Some(Battery { percent: 50, charging: true }));
+        assert_eq!(battery_from_nibble(0x2), Some(Battery { percent: 25, charging: false }));
+        assert_eq!(battery_from_nibble(0x0), Some(Battery { percent: 5, charging: false }));
+        assert_eq!(battery_from_nibble(0xE), None); // valor no documentado
+        // el nibble sale del byte 2 del informe, como lo extrae `poll`
+        let byte2 = 0x91u8; // lleno + cargando, conexión 1
+        assert_eq!(battery_from_nibble(byte2 >> 4), Some(Battery { percent: 100, charging: true }));
+    }
 
     #[test]
     fn centro_plausible() {

@@ -128,6 +128,11 @@ impl Input {
         if let Input::Switch(p) = self { if on { p.recalibrate(); } else { p.use_theoretical_center(); } }
     }
 
+    /// Batería del mando físico, si ya se ha leído y el modelo la informa.
+    pub fn battery(&self) -> Option<crate::pad::Battery> {
+        match self { Input::Switch(p) => p.battery(), Input::Hid(p) => p.battery(), Input::Generic(_) => None }
+    }
+
     pub fn poll(&self) -> HidResult<Option<PadState>> {
         match self { Input::Switch(p) => p.poll(), Input::Hid(p) => p.poll(), Input::Generic(p) => p.poll() }
     }

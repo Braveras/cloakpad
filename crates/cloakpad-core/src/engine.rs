@@ -9,7 +9,7 @@ use crate::{
     diag::{self, Check},
     hidhide::HidHide,
     output::{OutputKind, VirtualPad},
-    pad::PadState,
+    pad::{Battery, PadState},
     policy::Policy,
     procs,
     settings::Settings,
@@ -47,6 +47,15 @@ pub struct Calib {
     pub text: String,
 }
 
+/// Aviso persistente: la sesión anterior terminó sin restaurar HidHide (cierre inesperado).
+/// Se mantiene hasta que el usuario lo descarta.
+#[derive(Clone, Debug)]
+pub struct Recovery {
+    /// `true` = el mando ya se restauró; `false` = falló y se sigue reintentando.
+    pub ok: bool,
+    pub text: String,
+}
+
 #[derive(Clone, Debug)]
 pub struct Snapshot {
     pub hidhide_ok: bool,
@@ -67,6 +76,10 @@ pub struct Snapshot {
     /// Lo que entrega el mando físico (ya normalizado, sin ajustes del usuario).
     pub raw: Option<PadState>,
     pub calib: Option<Calib>,
+    /// Batería del mando físico (si el modelo la informa y ya se ha leído).
+    pub battery: Option<Battery>,
+    /// Restauración tras un cierre inesperado, pendiente de que el usuario la descarte.
+    pub recovery: Option<Recovery>,
     pub hz: f32,
     pub message: String,
     /// El hilo del motor murió por un error interno: hay que reiniciar la aplicación.
@@ -83,7 +96,7 @@ impl Default for Snapshot {
     fn default() -> Self {
         Self {
             hidhide_ok: false, vigem_ok: false, pad_connected: false, enabled: false, manual: false, auto: false,
-            profile: None, hidden: false, virtual_connected: false, xinput_slot: None, state: None, raw: None, calib: None, hz: 0.0,
+            profile: None, hidden: false, virtual_connected: false, xinput_slot: None, state: None, raw: None, calib: None, battery: None, recovery: None, hz: 0.0,
             message: String::new(), crashed: false, input: None, devices: vec![], output: OutputKind::Xbox360,
             settings: Settings::default(),
         }
@@ -99,6 +112,9 @@ enum Cmd {
     Recalibrate,
     Diagnose(mpsc::Sender<Vec<Check>>),
     Fix(String),
+    /// Desactiva Cloak y fuerza la restauración de HidHide desde la copia de seguridad.
+    RestoreNow(mpsc::Sender<Result<String, String>>),
+    DismissRecovery,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
@@ -121,16 +137,22 @@ impl Engine {
         let (mut settings, warn) = Settings::load();
         settings = settings.sanitized();
         let mut msg = warn.unwrap_or_default();
+        let mut recovery = None;
         // Si una sesión anterior murió sin restaurar HidHide, lo arreglamos antes de nada.
         if cloak::has_pending_backup() {
-            let r = match cloak::restore() {
-                Ok(()) => "Se restauró la configuración de HidHide de una sesión anterior.".to_string(),
-                Err(e) => format!("No se pudo restaurar HidHide de una sesión anterior: {e}"),
+            let (r, ok) = match cloak::restore() {
+                Ok(()) => ("Se restauró la configuración de HidHide de una sesión anterior.".to_string(), true),
+                Err(e) => (format!("No se pudo restaurar HidHide de una sesión anterior: {e}"), false),
             };
+            recovery = Some(Recovery {
+                ok,
+                text: if ok { "Cloakpad se cerró mal la última vez; tu mando se ha restaurado.".into() }
+                      else { "Cloakpad se cerró mal la última vez y no se pudo restaurar tu mando todavía; se reintentará solo.".into() },
+            });
             msg = if msg.is_empty() { r } else { format!("{msg} {r}") };
         }
         let shared = Arc::new(Shared {
-            snap: Mutex::new(Snapshot { message: msg, settings: settings.clone(), output: output_of(&settings.output), ..Default::default() }),
+            snap: Mutex::new(Snapshot { message: msg, recovery, settings: settings.clone(), output: output_of(&settings.output), ..Default::default() }),
             quit: Default::default(),
         });
         let (tx, rx) = mpsc::channel();
@@ -162,6 +184,16 @@ impl Engine {
     pub fn select_device(&self, id: Option<String>) { self.send(Cmd::Select(id)); }
     pub fn recalibrate(&self) { self.send(Cmd::Recalibrate); }
     pub fn fix(&self, what: &str) { self.send(Cmd::Fix(what.to_string())); }
+    /// El usuario descarta el aviso de «cierre inesperado».
+    pub fn dismiss_recovery(&self) { self.send(Cmd::DismissRecovery); }
+
+    /// «Restaurar mi mando»: apaga Cloak (suelta el mando virtual) y fuerza la restauración de las
+    /// listas de HidHide desde la copia. Se ejecuta en el hilo del motor (único dueño de HidHide).
+    pub fn restore_now(&self) -> Result<String, String> {
+        let (tx, rx) = mpsc::channel();
+        self.send(Cmd::RestoreNow(tx));
+        rx.recv_timeout(Duration::from_secs(15)).unwrap_or_else(|_| Err("El motor no respondió a tiempo.".into()))
+    }
 
     /// Ejecuta el diagnóstico en el hilo del motor. Bloquea hasta 15 s.
     pub fn diagnose(&self) -> Vec<Check> {
@@ -306,6 +338,27 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                     };
                     let _ = tx.send(diag::run(&facts));
                 }
+                Cmd::RestoreNow(tx) => {
+                    // Primero se apaga Cloak (también frente a un perfil que lo mantenga activo) y se
+                    // suelta la emulación, que ya restaura por su cuenta; después se fuerza lo que quede.
+                    policy.set_manual(false);
+                    decision = policy.tick(t0.elapsed().as_millis() as u64, &running_cache, &settings);
+                    last_policy = None;
+                    let had_emu = emu.take().is_some();
+                    let r = match cloak::restore_forced(3, Duration::from_millis(400)) {
+                        Ok(true) | Ok(false) if had_emu && !cloak::has_pending_backup() =>
+                            Ok("Listo: Cloak se desactivó, se restauró HidHide y tu mando físico vuelve a estar visible.".to_string()),
+                        Ok(true) => Ok("Listo: se restauró la configuración de HidHide y tu mando físico vuelve a estar visible.".to_string()),
+                        Ok(false) => Ok("Listo: Cloak está desactivado y no había nada pendiente en HidHide; tu mando físico está visible.".to_string()),
+                        Err(e) => Err(format!("No se pudo restaurar HidHide: {e}. Comprueba que HidHide esté instalado y reinicia el equipo si acabas de instalarlo.")),
+                    };
+                    if r.is_ok() {
+                        if let Some(rc) = lock(&sh.snap).recovery.as_mut() { rc.ok = true; }
+                    }
+                    say(match &r { Ok(m) | Err(m) => m.clone() });
+                    let _ = tx.send(r);
+                }
+                Cmd::DismissRecovery => lock(&sh.snap).recovery = None,
                 Cmd::Fix(what) => {
                     if what == "restore" && emu.is_none() {
                         say(match cloak::restore() {
@@ -377,7 +430,13 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
         if emu.is_none() && cloak::has_pending_backup() && restore_at.is_none_or(|t| t.elapsed() >= RETRY_AFTER_FAIL) {
             restore_at = Some(Instant::now());
             match cloak::restore() {
-                Ok(()) => say("Se restauró HidHide: el mando físico vuelve a estar visible.".into()),
+                Ok(()) => {
+                    if let Some(rc) = lock(&sh.snap).recovery.as_mut() {
+                        rc.ok = true;
+                        rc.text = "Cloakpad se cerró mal la última vez; tu mando se ha restaurado.".into();
+                    }
+                    say("Se restauró HidHide: el mando físico vuelve a estar visible.".into())
+                }
                 Err(e) => say(format!("No se pudo restaurar HidHide (se reintentará): {e}")),
             }
         }
@@ -420,6 +479,7 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
         s.profile = decision.profile.clone();
         s.output = out_kind;
         s.pad_connected = pad.is_some();
+        s.battery = pad.as_ref().and_then(|p| p.battery());
         s.hidden = emu.is_some();
         s.virtual_connected = emu.is_some();
         s.xinput_slot = emu.as_ref().and_then(|e| e.slot);

@@ -49,6 +49,13 @@ impl PadState {
     }
 }
 
+/// Batería del mando físico (no forma parte de `PadState`, que es `Copy` y va al mando virtual).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct Battery {
+    pub percent: u8,
+    pub charging: bool,
+}
+
 /// Familia de nombres de botones (para etiquetar en la interfaz).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Family {

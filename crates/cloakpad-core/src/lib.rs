@@ -7,6 +7,7 @@ pub mod dualshock;
 pub mod engine;
 pub mod generic;
 pub mod hidhide;
+pub mod launch;
 pub mod lock;
 pub mod settings;
 pub mod output;

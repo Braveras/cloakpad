@@ -96,6 +96,9 @@ pub struct Settings {
     /// Medir el centro de los sticks al abrir el mando (compensa el drift de reposo). Si se
     /// desactiva se usa el centro teórico y el drift se ve (y se corrige con la zona muerta).
     pub auto_center: bool,
+    /// Ya se mostró (o se cerró) el asistente de primer uso. Los ajustes guardados antes de que
+    /// existiera este campo cuentan como «ya vio el asistente» (ver `load_from`).
+    pub onboarded: bool,
     pub tuning: Tuning,
     pub profiles: Vec<Profile>,
 }
@@ -109,6 +112,7 @@ impl Default for Settings {
             auto_enable_on_launch: false,
             keep_in_tray_when_active: true,
             auto_center: true,
+            onboarded: false,
             tuning: Tuning::default(),
             profiles: vec![],
         }
@@ -164,18 +168,24 @@ impl Settings {
         let text = match fs::read_to_string(path) {
             Ok(t) => t,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return (Self::default(), None),
-            Err(e) => return (Self::default(), Some(format!("No se pudieron leer los ajustes: {e}"))),
+            // el archivo existe: es un usuario que ya usaba Cloakpad, no hace falta el asistente
+            Err(e) => return (Self { onboarded: true, ..Self::default() }, Some(format!("No se pudieron leer los ajustes: {e}"))),
         };
         // Editores de Windows (Bloc de notas, PowerShell 5) pueden añadir una marca BOM al inicio.
         let text = text.trim_start_matches('\u{feff}');
         match serde_json::from_str::<Settings>(text) {
-            Ok(s) => (s.sanitized(), None),
+            Ok(mut s) => {
+                // Archivo anterior a este campo → usuario existente: no se le enseña el asistente.
+                let has_field = serde_json::from_str::<serde_json::Value>(text).is_ok_and(|v| v.get("onboarded").is_some());
+                if !has_field { s.onboarded = true; }
+                (s.sanitized(), None)
+            }
             Err(e) => {
                 // Se aparta el archivo malo para no perderlo ni volver a fallar con él.
                 let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
                 let bad = path.with_extension(format!("bad-{ts}.json"));
                 let _ = fs::rename(path, &bad);
-                (Self::default(), Some(format!("Los ajustes estaban dañados ({e}); se guardó una copia y se usan los valores por defecto.")))
+                (Self { onboarded: true, ..Self::default() }, Some(format!("Los ajustes estaban dañados ({e}); se guardó una copia y se usan los valores por defecto.")))
             }
         }
     }
@@ -252,12 +262,32 @@ mod tests {
     }
 
     #[test]
+    fn asistente_solo_para_instalaciones_nuevas() {
+        let d = tmpdir("onb");
+        // sin archivo: instalación nueva → asistente
+        assert!(!Settings::load_from(&d.join("nada.json")).0.onboarded);
+        // archivo previo sin el campo: usuario existente → sin asistente
+        let p = d.join("viejo.json");
+        fs::write(&p, r#"{"output":"ds4"}"#).unwrap();
+        assert!(Settings::load_from(&p).0.onboarded);
+        // el campo explícito se respeta
+        let p2 = d.join("nuevo.json");
+        fs::write(&p2, r#"{"onboarded":false}"#).unwrap();
+        assert!(!Settings::load_from(&p2).0.onboarded);
+        // guardado y recargado: se conserva
+        let mut s = Settings::default();
+        s.onboarded = true;
+        s.save_to(&p2).unwrap();
+        assert!(Settings::load_from(&p2).0.onboarded);
+    }
+
+    #[test]
     fn archivo_corrupto_se_aparta() {
         let d = tmpdir("bad");
         let p = d.join("s.json");
         fs::write(&p, "{ esto no es json").unwrap();
         let (s, warn) = Settings::load_from(&p);
-        assert_eq!(s, Settings::default());
+        assert_eq!(s, Settings { onboarded: true, ..Settings::default() });
         assert!(warn.is_some());
         assert!(fs::read_dir(&d).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().starts_with("s.bad-")));
         assert!(!p.exists());

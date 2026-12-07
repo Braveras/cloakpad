@@ -35,23 +35,50 @@ pub fn restore() -> io::Result<()> {
     restore_with(&HidHide::open()?)
 }
 
+/// Restauración forzada y con reintentos (botón «Restaurar mi mando», bandeja). Devuelve
+/// `Ok(true)` si había una copia y se aplicó, `Ok(false)` si no había nada que restaurar
+/// (HidHide ya está como lo dejó el usuario). Reutiliza `restore`; solo añade los reintentos,
+/// porque HidHide puede estar ocupado un instante justo después de soltar la emulación.
+pub fn restore_forced(attempts: u32, pause: std::time::Duration) -> io::Result<bool> {
+    if !has_pending_backup() { return Ok(false); }
+    let mut last = io::Error::other("sin intentos");
+    for i in 0..attempts.max(1) {
+        if i > 0 { std::thread::sleep(pause); }
+        match restore() {
+            Ok(()) => return Ok(true),
+            Err(e) => last = e,
+        }
+    }
+    Err(last)
+}
+
+/// Contenido de una copia de seguridad completa.
+#[derive(Debug, PartialEq)]
+struct Backup { whitelist: Vec<String>, blacklist: Vec<String>, active: bool, inverse: bool }
+
+/// `None` = copia incompleta (sin la marca final).
+fn parse_backup(text: &str) -> Option<Backup> {
+    if !text.lines().any(|l| l == "END") { return None; }
+    let mut bk = Backup { whitelist: vec![], blacklist: vec![], active: true, inverse: false };
+    for line in text.lines() {
+        if let Some(v) = line.strip_prefix("active=") { bk.active = v == "true"; }
+        else if let Some(v) = line.strip_prefix("inverse=") { bk.inverse = v == "true"; }
+        else if let Some(v) = line.strip_prefix("W ") { bk.whitelist.push(v.to_string()); }
+        else if let Some(v) = line.strip_prefix("B ") { bk.blacklist.push(v.to_string()); }
+    }
+    Some(bk)
+}
+
 fn restore_with(hh: &HidHide) -> io::Result<()> {
     let p = backup_path();
     let text = match fs::read_to_string(&p) { Ok(t) => t, Err(_) => return Ok(()) };
     // Sin la marca final la copia está incompleta; como se escribe ANTES de tocar HidHide,
     // en ese caso HidHide sigue intacto y basta con descartarla.
-    if !text.lines().any(|l| l == "END") { return fs::remove_file(p); }
-    let (mut w, mut b, mut active, mut inverse) = (vec![], vec![], true, false);
-    for line in text.lines() {
-        if let Some(v) = line.strip_prefix("active=") { active = v == "true"; }
-        else if let Some(v) = line.strip_prefix("inverse=") { inverse = v == "true"; }
-        else if let Some(v) = line.strip_prefix("W ") { w.push(v.to_string()); }
-        else if let Some(v) = line.strip_prefix("B ") { b.push(v.to_string()); }
-    }
-    hh.set_whitelist(&w)?;
-    hh.set_blacklist(&b)?;
-    hh.set_whitelist_inverse(inverse)?;
-    hh.set_active(active)?;
+    let Some(bk) = parse_backup(&text) else { return fs::remove_file(p) };
+    hh.set_whitelist(&bk.whitelist)?;
+    hh.set_blacklist(&bk.blacklist)?;
+    hh.set_whitelist_inverse(bk.inverse)?;
+    hh.set_active(bk.active)?;
     fs::remove_file(p)
 }
 
@@ -85,5 +112,30 @@ impl Drop for HideGuard {
             // La copia de seguridad sigue en disco: el motor reintenta la restauración (engine.rs).
             eprintln!("ERROR restaurando HidHide: {e}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copia_completa_se_interpreta() {
+        let t = "active=false\ninverse=true\nW \\Device\\A\nW \\Device\\B\nB HID\\X\nEND\n";
+        let b = parse_backup(t).unwrap();
+        assert_eq!(b, Backup { whitelist: vec!["\\Device\\A".into(), "\\Device\\B".into()], blacklist: vec!["HID\\X".into()], active: false, inverse: true });
+    }
+
+    #[test]
+    fn copia_vacia_pero_completa_es_valida() {
+        // listas vacías son legítimas (el usuario no tenía nada): restaurar = dejarlas vacías
+        let b = parse_backup("active=true\ninverse=false\nEND\n").unwrap();
+        assert!(b.whitelist.is_empty() && b.blacklist.is_empty() && b.active && !b.inverse);
+    }
+
+    #[test]
+    fn copia_incompleta_se_detecta() {
+        assert!(parse_backup("active=true\ninverse=false\nW \\Device\\A\n").is_none());
+        assert!(parse_backup("").is_none());
     }
 }

@@ -5,6 +5,7 @@ use cloakpad_core::{
     diag::{self, Check},
     engine::{DeviceView, Engine},
     lock::{self, InstanceLock},
+    launch,
     output::OutputKind,
     procs,
     settings::{normalize_exe, Profile, Settings, Tuning},
@@ -45,6 +46,12 @@ struct CalibDto {
 }
 
 #[derive(Serialize)]
+struct RecoveryDto {
+    ok: bool,
+    text: String,
+}
+
+#[derive(Serialize)]
 struct Status {
     hidhide_ok: bool,
     vigem_ok: bool,
@@ -71,6 +78,10 @@ struct Status {
     raw_right: [f32; 2],
     raw_pressed: Vec<&'static str>,
     calib: Option<CalibDto>,
+    /// Batería del mando físico; ausente si el modelo no la informa.
+    battery: Option<cloakpad_core::pad::Battery>,
+    /// Aviso persistente de cierre inesperado (se descarta con `dismiss_recovery`).
+    recovery: Option<RecoveryDto>,
     input: Option<Device>,
     devices: Vec<Device>,
     output: Output,
@@ -117,6 +128,8 @@ fn get_status(engine: State<Engine>) -> Status {
         raw_right,
         raw_pressed,
         calib: s.calib.map(|c| CalibDto { id: c.id, state: c.state, text: c.text }),
+        battery: s.battery,
+        recovery: s.recovery.map(|r| RecoveryDto { ok: r.ok, text: r.text }),
         input: s.input.as_ref().map(Device::from),
         devices: s.devices.iter().map(Device::from).collect(),
         output: Output { id: s.output.id(), name: s.output.name(), family: s.output.family().id() },
@@ -257,6 +270,35 @@ fn fix(what: String, engine: State<Engine>) {
     engine.fix(&what);
 }
 
+/// «Restaurar mi mando»: apaga Cloak y fuerza la restauración de HidHide. Devuelve el motivo si falla.
+#[tauri::command]
+async fn restore_now(engine: State<'_, Engine>) -> Result<String, String> {
+    engine.restore_now()
+}
+
+#[tauri::command]
+fn dismiss_recovery(engine: State<Engine>) {
+    engine.dismiss_recovery();
+}
+
+/// Abre una página de descarga de la lista cerrada de `launch::ALLOWED_URLS`.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    launch::open_url(&url)
+}
+
+/// Abre «Dispositivos de juego» de Windows para ver el mando virtual sin abrir un juego.
+#[tauri::command]
+fn open_game_controllers() -> Result<(), String> {
+    launch::open_game_controllers()
+}
+
+/// El asistente de primer uso se terminó o se cerró.
+#[tauri::command]
+fn set_onboarded(engine: State<Engine>) {
+    engine.update(|s| s.onboarded = true);
+}
+
 #[tauri::command]
 fn get_autostart() -> bool {
     autostart::is_enabled()
@@ -294,11 +336,22 @@ fn toggle_cloak(app: &AppHandle) {
     engine.set_manual(!on);
 }
 
+/// Entrada «Restaurar mi mando» de la bandeja: en un hilo, porque espera al motor.
+/// El resultado queda en el mensaje de estado y se muestra la ventana para que se vea.
+fn restore_from_tray(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let _ = app.state::<Engine>().restore_now();
+        show_window(&app);
+    });
+}
+
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Abrir Cloakpad", true, None::<&str>)?;
     let toggle = MenuItem::with_id(app, "toggle", "Activar Cloak", true, None::<&str>)?;
+    let restore = MenuItem::with_id(app, "restore", "Restaurar mi mando", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &toggle, &PredefinedMenuItem::separator(app)?, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &toggle, &restore, &PredefinedMenuItem::separator(app)?, &quit])?;
     let mut b = TrayIconBuilder::with_id("main")
         .tooltip("Cloakpad")
         .menu(&menu)
@@ -306,6 +359,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, e| match e.id.as_ref() {
             "open" => show_window(app),
             "toggle" => toggle_cloak(app),
+            "restore" => restore_from_tray(app),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -358,7 +412,7 @@ fn main() {
             get_status, set_enabled, set_output, select_device, recalibrate, set_tuning, clear_profile_tuning, export_settings,
             import_settings, set_option,
             add_profile, remove_profile, set_profile_enabled, set_profile_output, list_apps, diagnose, fix,
-            get_autostart, set_autostart, close_window
+            get_autostart, set_autostart, close_window, restore_now, dismiss_recovery, open_url, open_game_controllers, set_onboarded
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {

@@ -266,6 +266,49 @@
   .mono { font: 500 12px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); line-height: 1.7; }
   textarea.tx { width: 100%; min-height: 110px; resize: vertical; background: rgba(0,0,0,.3); border: 1px solid var(--line); color: var(--ink); font: 11.5px ui-monospace, "Cascadia Mono", Consolas, monospace; border-radius: 10px; padding: 8px; outline: none; -webkit-user-select: text; user-select: text; }
   textarea.tx:focus { box-shadow: 0 0 0 2px var(--v); }
+  /* batería del mando (tarjeta «Tu mando») */
+  .bat { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
+  .bat[hidden] { display: none; }
+  .bat svg { width: 20px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+  .bat svg .lv { fill: currentColor; stroke: none; }
+  .bat.low { color: var(--warn); }
+  /* aviso persistente de cierre inesperado */
+  .banner { position: relative; z-index: 6; display: flex; align-items: center; gap: 12px; margin: 0 20px 4px; padding: 9px 14px; border-radius: 12px; flex: none; font-size: 12.5px;
+    background: rgba(77,225,200,.08); border: 1px solid rgba(77,225,200,.35); color: #cfeee9; }
+  .banner[hidden] { display: none; }
+  .banner.warn { background: rgba(255,198,92,.08); border-color: rgba(255,198,92,.45); color: var(--warn); }
+  .banner span { flex: 1; }
+  .banner:focus-within, .banner button:focus-visible { outline: none; }
+  .banner button:focus-visible { box-shadow: 0 0 0 2px var(--v); }
+  /* asistente de primer uso */
+  .modal { position: absolute; left: 0; right: 0; top: 46px; bottom: 0; z-index: 25; display: grid; place-items: center; padding: 20px; background: rgba(4,5,9,.72); backdrop-filter: blur(6px); }
+  .modal[hidden] { display: none; }
+  .wiz { width: min(540px, 100%); max-height: 100%; overflow-y: auto; padding: 22px 24px 20px; border-radius: 20px; background: rgba(15,17,27,.97); border: 1px solid var(--line); box-shadow: 0 24px 80px rgba(0,0,0,.6); animation: wizin .25s ease-out; }
+  @keyframes wizin { from { opacity: 0; transform: translateY(10px); } }
+  .wiz header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .wiz .step { font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--dim); }
+  .wiz h2 { margin: 4px 0 6px; font-size: 20px; font-weight: 700; outline: none; }
+  .wiz p { margin: 0 0 12px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .wiz .dots { display: flex; gap: 6px; margin: 14px 0 16px; }
+  .wiz .dots i { width: 22px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.12); transition: background .3s; }
+  .wiz .dots i.on { background: linear-gradient(90deg, #6a4cff, #14c9ad); }
+  .wiz .pane[hidden] { display: none; }
+  .wrow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 8px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line); font-size: 13px; }
+  .wrow .d { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+  .wrow.ok .d { background: var(--c); box-shadow: 0 0 8px var(--c); }
+  .wrow.wait .d { background: var(--dim); box-shadow: none; }
+  .wrow .tx { flex: 1; } .wrow .tx small { display: block; color: var(--dim); font-size: 11.5px; }
+  .wiz .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .wiz .choice button { text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass); color: var(--ink); font: 600 14px "Inter", "Segoe UI", sans-serif; cursor: pointer; }
+  .wiz .choice button small { display: block; margin-top: 3px; font-weight: 400; font-size: 11.5px; color: var(--dim); }
+  .wiz .choice button[aria-pressed="true"] { border-color: rgba(139,123,255,.7); background: rgba(139,123,255,.14); }
+  .wiz .choice button:focus-visible, .wiz .btn:focus-visible, .wiz .dclose:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--v); }
+  .wiz #wz-back { margin-right: auto; }
+  .wiz footer { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 0 0; font-size: inherit; color: inherit; }
+  .btn.primary { background: linear-gradient(120deg, #6a4cff, #14c9ad); border-color: transparent; color: #fff; }
+  .btn.primary:hover:not(:disabled) { filter: brightness(1.1); background: linear-gradient(120deg, #6a4cff, #14c9ad); }
+  .restmsg { font-size: 12px; color: var(--muted); min-height: 16px; margin-top: 8px; }
+  .restmsg.ok { color: #9fe8da; } .restmsg.error { color: var(--bad); }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 </style>
 </head>
@@ -288,10 +331,16 @@
   </div>
 </div>
 
+<div class="banner" id="recbanner" role="alert" hidden>
+  <span id="rectext"></span>
+  <button class="btn sm" id="recdismiss">Entendido</button>
+</div>
+
 <div class="stage">
   <div class="routing">
     <div class="rcard" id="rc-in">
-      <div class="rl">Tu mando <span class="badge" id="expbadge" hidden>experimental</span></div>
+      <div class="rl">Tu mando <span class="badge" id="expbadge" hidden>experimental</span>
+        <span class="bat" id="bat" role="img" hidden><svg viewBox="0 0 22 12" aria-hidden="true"><rect x=".6" y=".6" width="18" height="10.8" rx="2.4"/><path d="M20.4 4v4" stroke-linecap="round"/><rect class="lv" id="bat-lv" x="2.4" y="2.4" width="14.4" height="7.2" rx="1"/></svg><span id="bat-t"></span></span></div>
       <select id="devsel" title="Mando físico de entrada" aria-label="Mando físico de entrada"></select>
     </div>
     <div class="rarrow" id="rarrow"></div>
@@ -377,6 +426,45 @@
   <div class="note" id="note">&nbsp;</div>
 </div>
 
+<div class="modal" id="wizard" hidden>
+  <div class="wiz" role="dialog" aria-modal="true" aria-labelledby="wz-title">
+    <header>
+      <span class="step" id="wz-step" aria-live="polite">Paso 1 de 3</span>
+      <button class="dclose" id="wz-close" title="Cerrar (Esc)" aria-label="Cerrar el asistente">✕</button>
+    </header>
+    <div class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+
+    <div class="pane" data-wz="0">
+      <h2 tabindex="-1" id="wz-title">Componentes de Windows</h2>
+      <p>Cloakpad necesita dos componentes gratuitos: HidHide oculta tu mando real y ViGEmBus crea el mando virtual. Instálalos y reinicia Cloakpad.</p>
+      <div class="wrow" id="wz-hh"><i class="d"></i><span class="tx"><b>HidHide</b><small id="wz-hh-s"></small></span><button class="btn sm" id="wz-hh-get" hidden>Descargar</button></div>
+      <div class="wrow" id="wz-vg"><i class="d"></i><span class="tx"><b>ViGEmBus</b><small id="wz-vg-s"></small></span><button class="btn sm" id="wz-vg-get" hidden>Descargar</button></div>
+    </div>
+
+    <div class="pane" data-wz="1" hidden>
+      <h2 tabindex="-1">Conecta tu mando</h2>
+      <p>Enchúfalo con un cable USB que transmita datos (Bluetooth no sirve). Se detecta solo.</p>
+      <div class="wrow wait" id="wz-pad"><i class="d"></i><span class="tx"><b id="wz-pad-t">Esperando un mando…</b><small id="wz-pad-s">Switch Pro, DualShock 4, DualSense y otros.</small></span></div>
+    </div>
+
+    <div class="pane" data-wz="2" hidden>
+      <h2 tabindex="-1">Elige qué verán los juegos</h2>
+      <p>Los juegos verán un único mando virtual de este tipo; tú sigues usando el tuyo igual. Puedes cambiarlo cuando quieras.</p>
+      <div class="choice" role="group" aria-label="Mando virtual">
+        <button id="wz-o-xbox360" aria-pressed="false">Xbox 360<small>Lo entiende casi cualquier juego</small></button>
+        <button id="wz-o-ds4" aria-pressed="false">DualShock 4<small>Iconos y funciones de PlayStation</small></button>
+      </div>
+      <p>Para ver el mando virtual sin abrir un juego, usa «Comprobar en Windows» en Ajustes, pestaña Experto.</p>
+      <button class="btn sm" id="wz-joycpl">Comprobar en Windows</button>
+    </div>
+
+    <footer>
+      <button class="btn" id="wz-back">Atrás</button>
+      <button class="btn primary" id="wz-next">Siguiente</button>
+    </footer>
+  </div>
+</div>
+
 <div class="scrim" id="scrim"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <aside class="drawer" id="drawer" aria-label="Ajustes" aria-hidden="true">
@@ -402,6 +490,12 @@
         <label class="row"><span>Activar Cloak al abrir<small>Sin pulsar el botón</small></span><input type="checkbox" class="sw" id="s-auto_enable_on_launch"></label>
         <label class="row"><span>Seguir en la bandeja al cerrar<small>Solo mientras Cloak está activo</small></span><input type="checkbox" class="sw" id="s-keep_in_tray_when_active"></label>
         <div class="sysmsg" id="sysmsg"></div>
+      </section>
+      <section>
+        <h3>Restaurar</h3>
+        <p class="hint">Desoculta tu mando físico y limpia lo que Cloakpad cambió en HidHide.</p>
+        <button class="btn" id="restore">Restaurar mi mando ahora</button>
+        <div class="restmsg" id="restmsg" role="status"></div>
       </section>
       <section>
         <h3>Estado</h3>
@@ -481,6 +575,11 @@
         <p class="hint">Morado = pulsado en tu mando · borde verde = pulsado para los juegos (tras remapeo).</p>
         <div class="chips" id="chips"></div>
         <div class="mono" id="mon" style="margin-top:10px"></div>
+      </section>
+      <section>
+        <h3>Probar sin juego</h3>
+        <p class="hint">Abre «Dispositivos de juego» de Windows: con Cloak activo verás ahí el mando virtual y podrás comprobar sus botones y sticks sin abrir ningún juego.</p>
+        <button class="btn" id="joycpl">Comprobar en Windows</button>
       </section>
       <section>
         <h3>Diagnóstico</h3>
@@ -1014,6 +1113,10 @@
     mv($('lcap'), $('lnub'), geo.ls, s.left); mv($('rcap'), $('rnub'), geo.rs, s.right);
 
     renderDevices(s);
+    renderBattery(s.battery);
+    renderRecovery(s.recovery);
+    if (!wiz.open && !wiz.done && s.settings && s.settings.onboarded === false) wizOpen();
+    if (wiz.open) wizRender(s);
     const os = $('outsel'); if (document.activeElement !== os && os.value !== s.output.id) os.value = s.output.id;
     $('rc-in').classList.toggle('on', s.pad_connected); $('rc-out').classList.toggle('on', s.virtual_connected); $('rarrow').classList.toggle('on', s.virtual_connected);
     pill('p-hh', s.hidhide_ok); pill('p-vg', s.vigem_ok);
@@ -1049,6 +1152,95 @@
     if (note.textContent !== text) note.textContent = text;
     note.className = 'note' + (cls ? ' ' + cls : '');
   }
+
+  // ── batería del mando físico ──
+  let batKey = '';
+  function renderBattery(b) {
+    const el = $('bat');
+    const key = b ? b.percent + (b.charging ? 'c' : '') : '';
+    if (key === batKey) return;
+    batKey = key;
+    el.hidden = !b;
+    if (!b) return;
+    el.classList.toggle('low', b.percent < 20);
+    $('bat-t').textContent = (b.charging ? '⚡ ' : '') + b.percent + '%';
+    $('bat-lv').setAttribute('width', (14.4 * Math.max(0, Math.min(100, b.percent)) / 100).toFixed(1));
+    el.setAttribute('aria-label', 'Batería del mando: ' + b.percent + ' %' + (b.charging ? ', cargando' : ''));
+  }
+
+  // ── aviso de cierre inesperado ──
+  function renderRecovery(r) {
+    const bn = $('recbanner');
+    bn.hidden = !r;
+    if (!r) return;
+    if ($('rectext').textContent !== r.text) $('rectext').textContent = r.text;
+    bn.classList.toggle('warn', !r.ok);
+  }
+  $('recdismiss').onclick = () => { $('recbanner').hidden = true; call('dismiss_recovery'); };
+
+  // ── restaurar mi mando ──
+  $('restore').onclick = async () => {
+    const btn = $('restore'), m = $('restmsg');
+    btn.disabled = true; m.className = 'restmsg'; m.textContent = 'Restaurando…';
+    try {
+      const r = await invoke('restore_now');
+      m.className = 'restmsg ok'; m.textContent = r; toast(r, 'done');
+    } catch (e) {
+      m.className = 'restmsg error'; m.textContent = String(e); toast(String(e), 'error', 8000);
+    }
+    btn.disabled = false;
+  };
+
+  // ── probar sin juego ──
+  $('joycpl').onclick = $('wz-joycpl').onclick = () => call('open_game_controllers');
+
+  // ── asistente de primer uso ──
+  const URLS = { hidhide: 'https://github.com/nefarius/HidHide/releases/latest', vigem: 'https://github.com/nefarius/ViGEmBus/releases/latest' };
+  const wiz = { open: false, step: 0, done: false, from: null };
+  const INERT = ['.stage', '.actions', '#drawer', '#scrim', '#recbanner', '#gear'];
+  function wizSetInert(on) { for (const q of INERT) { const e = document.querySelector(q); if (e) e.inert = on; } }
+  function wizShow(step) {
+    wiz.step = step;
+    for (const p of document.querySelectorAll('#wizard .pane')) p.hidden = +p.dataset.wz !== step;
+    document.querySelectorAll('#wizard .dots i').forEach((d, i) => d.classList.toggle('on', i <= step));
+    $('wz-step').textContent = 'Paso ' + (step + 1) + ' de 3';
+    $('wz-back').hidden = step === 0;
+    $('wz-next').textContent = step === 2 ? 'Empezar' : 'Siguiente';
+    const title = document.querySelector('#wizard .pane:not([hidden]) h2');
+    if (title) title.focus();
+  }
+  function wizOpen() {
+    wiz.open = true; wiz.from = document.activeElement;
+    $('wizard').hidden = false; wizSetInert(true); wizShow(0);
+  }
+  function wizClose() {
+    if (!wiz.open) return;
+    wiz.open = false; wiz.done = true;
+    $('wizard').hidden = true; wizSetInert(false);
+    call('set_onboarded');
+    if (wiz.from && wiz.from.focus) wiz.from.focus();
+  }
+  function wizRender(s) {
+    const row = (id, ok, okText, noText) => {
+      $('wz-' + id).className = 'wrow' + (ok ? ' ok' : '');
+      $('wz-' + id + '-s').textContent = ok ? okText : noText;
+      $('wz-' + id + '-get').hidden = ok;
+    };
+    row('hh', s.hidhide_ok, 'Instalado y listo.', 'No se encuentra. Descárgalo e instálalo (puede pedir reiniciar el equipo).');
+    row('vg', s.vigem_ok, 'Instalado y listo.', 'No se encuentra. Descárgalo e instálalo (puede pedir reiniciar el equipo).');
+    const pad = $('wz-pad');
+    pad.className = 'wrow ' + (s.pad_connected ? 'ok' : 'wait');
+    $('wz-pad-t').textContent = s.pad_connected && s.input ? s.input.name : 'Esperando un mando…';
+    $('wz-pad-s').textContent = s.pad_connected ? 'Mando detectado.' + (s.battery ? ' Batería: ' + s.battery.percent + ' %.' : '') : 'Switch Pro, DualShock 4, DualSense y otros.';
+    for (const id of ['xbox360', 'ds4']) $('wz-o-' + id).setAttribute('aria-pressed', s.output.id === id ? 'true' : 'false');
+  }
+  $('wz-hh-get').onclick = () => call('open_url', { url: URLS.hidhide });
+  $('wz-vg-get').onclick = () => call('open_url', { url: URLS.vigem });
+  for (const id of ['xbox360', 'ds4']) $('wz-o-' + id).onclick = () => call('set_output', { id });
+  $('wz-back').onclick = () => wizShow(Math.max(0, wiz.step - 1));
+  $('wz-next').onclick = () => { if (wiz.step < 2) wizShow(wiz.step + 1); else wizClose(); };
+  $('wz-close').onclick = wizClose;
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && wiz.open) { e.preventDefault(); e.stopPropagation(); wizClose(); } }, true);
 
   go.onclick = () => call('set_enabled', { on: !(go.getAttribute('aria-pressed') === 'true') });
   $('outsel').onchange = (e) => { call('set_output', { id: e.target.value }); };
