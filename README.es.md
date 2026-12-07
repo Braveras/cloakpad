@@ -65,7 +65,7 @@ La herramienta de línea de comandos y el servidor MCP (`cloakpad-cli`) vienen e
 ## Lo principal
 
 - 🎮 Salida **Xbox 360 o DualShock 4 virtual**, con tu mando real oculto para el resto de programas.
-- 🧭 **Perfiles por juego** que se activan solos mientras el juego está abierto, más una **biblioteca de perfiles de la comunidad**.
+- 🧭 **Perfiles por juego** que se activan solos mientras el juego está abierto, más una **biblioteca de perfiles de la comunidad** a la que puedes aportar: **comparte** cualquier perfil (vista previa primero; luego copiar, guardar o abrir una incidencia de GitHub rellenada; Cloakpad no envía nada) e importa los que otros comparten.
 - 🎯 **Apuntado con giroscopio** (mandos con giroscopio; verificado en Switch Pro): sensibilidad real, ratchet, activar manteniendo un botón, flick stick, vista previa en vivo. Las opciones avanzadas (flick stick, ratchet, aceleración, unidades) se han probado solo con entrada sintética, aún no en juegos reales.
 - 🔧 Zonas muertas y curvas, **remapeo** completo, **turbo**, **capas Shift**, intercambios rápidos, detector de drift.
 - 📳 **Vibración de vuelta** al mando, nivel de batería, USB y Bluetooth.
