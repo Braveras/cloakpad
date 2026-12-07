@@ -411,6 +411,33 @@
           "type": "string"
         }
       ]
+    },
+    "UpdateSettings": {
+      "properties": {
+        "check_enabled": {
+          "default": false,
+          "type": "boolean"
+        },
+        "dismissed": {
+          "default": "",
+          "type": "string"
+        },
+        "last_check": {
+          "default": 0,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "latest": {
+          "default": "",
+          "type": "string"
+        },
+        "latest_prerelease": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
     }
   },
   "$id": "https://github.com/Braveras/cloakpad/schema/settings.json",
@@ -528,6 +555,16 @@
         "turbo_buttons": [],
         "turbo_hz": 10,
         "turbo_mode": "hold"
+      }
+    },
+    "updates": {
+      "$ref": "#/$defs/UpdateSettings",
+      "default": {
+        "check_enabled": false,
+        "dismissed": "",
+        "last_check": 0,
+        "latest": "",
+        "latest_prerelease": false
       }
     },
     "version": {

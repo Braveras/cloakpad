@@ -88,10 +88,15 @@ Tabla completa y diagnóstico: [docs/CONTROLLERS.md](docs/CONTROLLERS.md). **¿H
 
 ## Privacidad
 
-Sin telemetría, sin cuentas, sin actualizaciones automáticas, y Cloakpad nunca envía nada por sí mismo. La única conexión de
-red que puede hacer es el botón opcional **Instalar por mí** (instaladores oficiales de HidHide/ViGEmBus desde GitHub, con la
-firma comprobada). Los registros se quedan en tu PC; los informes de problemas son manuales, con vista previa y los pegas tú. Si falta WebView2, el instalador (no la
-aplicación) descarga el bootstrapper de WebView2 de Microsoft.
+Sin telemetría, sin cuentas, sin actualizaciones automáticas, y Cloakpad nunca envía nada sobre ti. Los únicos usos de
+red son: el botón opcional **Instalar por mí** (instaladores oficiales de HidHide/ViGEmBus desde GitHub, con la firma
+comprobada), el bootstrapper de WebView2 de Microsoft (lo descarga el instalador, no la aplicación, solo si falta WebView2)
+y un **aviso de actualización** opcional que viene **desactivado** (Ajustes > Experto): como máximo una vez al día pregunta a
+la API de GitHub cuál es la versión más reciente y, si hay una nueva, muestra un aviso. No envía ningún identificador y no
+descarga nada por sí solo: solo si pulsas **Actualizar** descarga el instalador, comprueba su SHA-256 con el `SHA256SUMS.txt`
+de la versión, cierra Cloakpad limpiamente y lo ejecuta (solo copias instaladas; las portables o de Scoop abren la página de la
+versión). `cloakpad-cli update-check` solo informa.
+Los registros se quedan en tu PC; los informes de problemas son manuales, con vista previa y los pegas tú.
 Detalles: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Ayuda y documentación

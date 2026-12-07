@@ -3,7 +3,7 @@
    The inst.ok.* / inst.err.* codes come from core/src/install.rs (InstallError::code and Outcome::status). */
 I18N.add('es', {
   'inst.btn': 'Instalar por mí',
-  'inst.note': '«Instalar por mí» descarga el instalador oficial desde GitHub (es la única conexión que hace Cloakpad y solo ocurre al pulsarlo), comprueba su firma digital y te pedirá permiso de administrador. No se ejecuta nada si la firma no es válida.',
+  'inst.note': '«Instalar por mí» descarga el instalador oficial desde GitHub (solo ocurre al pulsarlo; Cloakpad solo se conecta además para el aviso opcional de versiones nuevas, desactivado por defecto), comprueba su firma digital y te pedirá permiso de administrador. No se ejecuta nada si la firma no es válida.',
   'inst.stage.query': 'Buscando la última versión de {name}…',
   'inst.stage.download': 'Descargando {name}…',
   'inst.stage.verify': 'Comprobando la firma digital…',
@@ -28,7 +28,7 @@ I18N.add('es', {
 });
 I18N.add('en', {
   'inst.btn': 'Install for me',
-  'inst.note': '“Install for me” downloads the official installer from GitHub (the only connection Cloakpad ever makes, and only when you press it), checks its digital signature and asks for administrator permission. Nothing is run if the signature is not valid.',
+  'inst.note': '“Install for me” downloads the official installer from GitHub (only when you press it; Cloakpad otherwise connects only for the optional new-version notice, off by default), checks its digital signature and asks for administrator permission. Nothing is run if the signature is not valid.',
   'inst.stage.query': 'Looking up the latest {name} version…',
   'inst.stage.download': 'Downloading {name}…',
   'inst.stage.verify': 'Checking the digital signature…',
@@ -53,7 +53,7 @@ I18N.add('en', {
 });
 I18N.add('pt', {
   'inst.btn': 'Instalar para mim',
-  'inst.note': '“Instalar para mim” baixa o instalador oficial do GitHub (a única conexão que o Cloakpad faz, e só quando você clica), verifica a assinatura digital e pede permissão de administrador. Nada é executado se a assinatura não for válida.',
+  'inst.note': '“Instalar para mim” baixa o instalador oficial do GitHub (só quando você clica; o Cloakpad só se conecta além disso para o aviso opcional de versões novas, desativado por padrão), verifica a assinatura digital e pede permissão de administrador. Nada é executado se a assinatura não for válida.',
   'inst.stage.query': 'Procurando a versão mais recente do {name}…',
   'inst.stage.download': 'Baixando {name}…',
   'inst.stage.verify': 'Verificando a assinatura digital…',
@@ -78,7 +78,7 @@ I18N.add('pt', {
 });
 I18N.add('fr', {
   'inst.btn': 'Installer pour moi',
-  'inst.note': '« Installer pour moi » télécharge l’installateur officiel depuis GitHub (la seule connexion que fait Cloakpad, et uniquement quand vous cliquez), vérifie sa signature numérique et demande l’autorisation administrateur. Rien n’est exécuté si la signature n’est pas valide.',
+  'inst.note': '« Installer pour moi » télécharge l’installateur officiel depuis GitHub (uniquement quand vous cliquez ; Cloakpad ne se connecte sinon que pour l’avis facultatif de nouvelle version, désactivé par défaut), vérifie sa signature numérique et demande l’autorisation administrateur. Rien n’est exécuté si la signature n’est pas valide.',
   'inst.stage.query': 'Recherche de la dernière version de {name}…',
   'inst.stage.download': 'Téléchargement de {name}…',
   'inst.stage.verify': 'Vérification de la signature numérique…',
@@ -103,7 +103,7 @@ I18N.add('fr', {
 });
 I18N.add('de', {
   'inst.btn': 'Für mich installieren',
-  'inst.note': '„Für mich installieren“ lädt das offizielle Installationsprogramm von GitHub herunter (die einzige Verbindung, die Cloakpad herstellt, und nur auf Knopfdruck), prüft die digitale Signatur und bittet um Administratorrechte. Ist die Signatur ungültig, wird nichts ausgeführt.',
+  'inst.note': '„Für mich installieren“ lädt das offizielle Installationsprogramm von GitHub herunter (nur auf Knopfdruck; ansonsten verbindet sich Cloakpad nur für den optionalen Hinweis auf neue Versionen, standardmäßig aus), prüft die digitale Signatur und bittet um Administratorrechte. Ist die Signatur ungültig, wird nichts ausgeführt.',
   'inst.stage.query': 'Suche die neueste Version von {name}…',
   'inst.stage.download': '{name} wird heruntergeladen…',
   'inst.stage.verify': 'Digitale Signatur wird geprüft…',
@@ -128,7 +128,7 @@ I18N.add('de', {
 });
 I18N.add('it', {
   'inst.btn': 'Installa per me',
-  'inst.note': '«Installa per me» scarica il programma di installazione ufficiale da GitHub (l’unica connessione che Cloakpad effettua, e solo quando premi il pulsante), controlla la firma digitale e chiede i permessi di amministratore. Se la firma non è valida non viene eseguito nulla.',
+  'inst.note': '«Installa per me» scarica il programma di installazione ufficiale da GitHub (solo quando premi il pulsante; Cloakpad si connette altrimenti solo per l’avviso facoltativo di nuove versioni, disattivato per impostazione predefinita), controlla la firma digitale e chiede i permessi di amministratore. Se la firma non è valida non viene eseguito nulla.',
   'inst.stage.query': 'Ricerca dell’ultima versione di {name}…',
   'inst.stage.download': 'Download di {name}…',
   'inst.stage.verify': 'Controllo della firma digitale…',
@@ -153,7 +153,7 @@ I18N.add('it', {
 });
 I18N.add('ja', {
   'inst.btn': '自動でインストール',
-  'inst.note': '「自動でインストール」は、公式インストーラーを GitHub からダウンロードし（Cloakpad が行う唯一の通信で、ボタンを押したときだけです）、デジタル署名を確認して、管理者権限を求めます。署名が有効でない場合は何も実行されません。',
+  'inst.note': '「自動でインストール」は、公式インストーラーを GitHub からダウンロードし（ボタンを押したときだけです。このほかに Cloakpad が通信するのは、任意の新バージョン通知(初期設定はオフ)だけです）、デジタル署名を確認して、管理者権限を求めます。署名が有効でない場合は何も実行されません。',
   'inst.stage.query': '{name} の最新バージョンを確認しています…',
   'inst.stage.download': '{name} をダウンロードしています…',
   'inst.stage.verify': 'デジタル署名を確認しています…',
@@ -178,7 +178,7 @@ I18N.add('ja', {
 });
 I18N.add('zh-Hans', {
   'inst.btn': '帮我安装',
-  'inst.note': '“帮我安装”会从 GitHub 下载官方安装程序（这是 Cloakpad 唯一的联网操作，且仅在你点击时发生），检查其数字签名，并请求管理员权限。签名无效时不会运行任何内容。',
+  'inst.note': '“帮我安装”会从 GitHub 下载官方安装程序（仅在你点击时发生;除此之外 Cloakpad 只会为可选的新版本提示联网,默认关闭），检查其数字签名，并请求管理员权限。签名无效时不会运行任何内容。',
   'inst.stage.query': '正在查找 {name} 的最新版本…',
   'inst.stage.download': '正在下载 {name}…',
   'inst.stage.verify': '正在检查数字签名…',

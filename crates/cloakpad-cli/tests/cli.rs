@@ -329,3 +329,40 @@ fn profiles_import_refuses_hostile_input_and_changes_nothing() {
     let after: Value = serde_json::from_str(&std::fs::read_to_string(&settings_path).unwrap()).unwrap();
     assert!(after.get("control").is_none_or(|c| c["enabled"] != true));
 }
+
+/// Serves `body` once on a loopback port and returns the URL.
+#[cfg(windows)]
+fn serve_once(status: &'static str, body: &'static str) -> String {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://127.0.0.1:{}/releases", l.local_addr().unwrap().port());
+    std::thread::spawn(move || {
+        if let Ok((mut s, _)) = l.accept() {
+            let mut buf = [0u8; 2048];
+            let _ = std::io::Read::read(&mut s, &mut buf);
+            let _ = write!(s, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+        }
+    });
+    url
+}
+
+#[cfg(windows)]
+#[test]
+fn update_check_reports_through_a_local_fake_server() {
+    // the test override exists in debug builds only (loopback http); nothing real is contacted
+    let e = Env::new();
+    let run = |url: &str| { let o = e.cmd(&["--json", "update-check"]).env("CLOAKPAD_UPDATE_URL", url).output().unwrap(); (o.status.code().unwrap(), serde_json::from_str::<Value>(String::from_utf8_lossy(&o.stdout).lines().last().unwrap_or("")).unwrap_or(Value::Null)) };
+    let (code, v) = run(&serve_once("200 OK", r#"[{"tag_name":"v99.0.0","prerelease":false},{"tag_name":"v0.0.1","draft":true},{"tag_name":"junk"}]"#));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["data"]["update_available"], true);
+    assert_eq!(v["data"]["latest"], "99.0.0");
+    assert_eq!(v["data"]["url"], "https://github.com/Braveras/cloakpad/releases/tag/v99.0.0");
+    assert_eq!(v["data"]["current"], env!("CARGO_PKG_VERSION"));
+    let (code, v) = run(&serve_once("200 OK", r#"[{"tag_name":"v0.0.1"}]"#));
+    assert_eq!((code, &v["data"]["update_available"], &v["data"]["url"]), (0, &json!(false), &Value::Null));
+    let (code, v) = run(&serve_once("200 OK", "<html>not json</html>"));
+    assert_eq!((code, &v["error"]["code"]), (1, &json!("parse")));
+    let (code, v) = run(&serve_once("500 Oops", "{}"));
+    assert_eq!((code, &v["error"]["code"]), (1, &json!("network")));
+    // it changed nothing on disk
+    assert!(!e.appdata.join("cloakpad").join("settings.json").exists());
+}

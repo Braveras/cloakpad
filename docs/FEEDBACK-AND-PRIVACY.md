@@ -1,6 +1,7 @@
 # Feedback, logs and privacy
 
-**Cloakpad has no telemetry and makes no network requests except the opt-in "Install for me" download** (see
+**Cloakpad has no telemetry and makes no network requests except the opt-in "Install for me" download, the WebView2
+bootstrapper (installer only, if missing) and the optional update check (off by default; its *Update* button downloads and runs the installer only after you click it, verified against the release's SHA256SUMS.txt)** (see
 [PRIVACY.md](PRIVACY.md)). Everything in this document happens on your computer; the only thing that can leave it is what
 you decide to copy and paste into a GitHub issue, after seeing all of it.
 
@@ -64,9 +65,11 @@ language the interface uses.)
 
 ## Why this is not telemetry
 
-* Cloakpad includes no network library. The only network code is `install.rs`, which runs Windows' own `curl.exe` against a
-  closed list of addresses, and only when you press "Install for me" in the setup wizard. The interface can only open a closed list of addresses in the browser
-  (`launch::ALLOWED_URLS` and `issue::is_allowed`): the two download pages for HidHide and ViGEmBus, and
+* Cloakpad includes no network library. The only network code is `install.rs` (only when you press "Install for me" in
+  the setup wizard), `update.rs` (the optional update check, off by default) and `selfupdate.rs` (its *Update* button, only on click); all run Windows' own
+  `curl.exe` against a closed list of addresses. The interface can only open a closed list of addresses in the browser
+  (`launch::ALLOWED_URLS`, `issue::is_allowed` and `update::is_release_page`): the two download pages for HidHide and
+  ViGEmBus, a Cloakpad release page with a strict `vX.Y.Z` tag, and
   `github.com/Braveras/cloakpad/issues/new?template=…` with a template and fields from a fixed list, encoded values and
   bounded length. Any other address is rejected (there are tests).
 * The connection to GitHub is made by the browser, at your request, showing you the page before anything is sent.

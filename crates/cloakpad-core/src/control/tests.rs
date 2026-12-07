@@ -267,4 +267,9 @@ mod windows_pipe {
         drop(r);
         server.stop();
     }
+    #[test]
+    fn whitelist_has_no_update_or_install_command() {
+        // the app's "Update" button (download + run an installer) must never become reachable from the control channel
+        for c in COMMANDS { assert!(!c.contains("update") && !c.contains("install") && !c.contains("download"), "{c}"); }
+    }
 }

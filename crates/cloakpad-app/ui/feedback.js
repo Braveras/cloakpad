@@ -8,7 +8,7 @@
    page with a short summary (the closed list of `open_url` only allows that path). */
 I18N.add('es', {
   'fb.title': 'Ayuda y comentarios',
-  'fb.hint': 'Cloakpad no tiene telemetría y no envía nada por sí mismo. Aquí preparas un informe, lo ves completo y decides si lo copias o abres una incidencia en GitHub (en tu navegador).',
+  'fb.hint': 'Cloakpad no tiene telemetría. Solo se conecta si tú lo pides: «Instalar por mí» y, si lo activas (viene desactivado), el aviso de versiones nuevas y su botón Actualizar. Aquí preparas un informe, lo ves completo y decides si lo copias o abres una incidencia en GitHub (en tu navegador).',
   'fb.bug': 'Informar de un problema',
   'fb.compat': 'Informar de compatibilidad de mi mando',
   'fb.logs': 'Abrir carpeta de registros',
@@ -36,7 +36,7 @@ I18N.add('es', {
 });
 I18N.add('en', {
   'fb.title': 'Help and feedback',
-  'fb.hint': 'Cloakpad has no telemetry and sends nothing by itself. Here you prepare a report, see all of it, and decide whether to copy it or open an issue on GitHub (in your browser).',
+  'fb.hint': 'Cloakpad has no telemetry. It only connects when you ask: “Install for me” and, if you turn it on (off by default), the new-version notice and its Update button. Here you prepare a report, see all of it, and decide whether to copy it or open an issue on GitHub (in your browser).',
   'fb.bug': 'Report a problem',
   'fb.compat': 'Report my controller\'s compatibility',
   'fb.logs': 'Open logs folder',
@@ -64,7 +64,7 @@ I18N.add('en', {
 });
 I18N.add('pt', {
   'fb.title': 'Ajuda e comentários',
-  'fb.hint': 'O Cloakpad não tem telemetria e não envia nada por conta própria. Aqui você prepara um relatório, vê tudo e decide se o copia ou abre uma issue no GitHub (no seu navegador).',
+  'fb.hint': 'O Cloakpad não tem telemetria. Só se conecta quando você pede: “Instalar para mim” e, se você ativar (vem desativado), o aviso de versões novas e o botão Atualizar. Aqui você prepara um relatório, vê tudo e decide se o copia ou abre uma issue no GitHub (no seu navegador).',
   'fb.bug': 'Relatar um problema',
   'fb.compat': 'Relatar a compatibilidade do meu controle',
   'fb.logs': 'Abrir a pasta de registros',
@@ -92,7 +92,7 @@ I18N.add('pt', {
 });
 I18N.add('fr', {
   'fb.title': 'Aide et commentaires',
-  'fb.hint': 'Cloakpad n\'a aucune télémétrie et n\'envoie rien de lui-même. Ici vous préparez un rapport, vous le voyez en entier et vous décidez de le copier ou d\'ouvrir un ticket sur GitHub (dans votre navigateur).',
+  'fb.hint': 'Cloakpad n\'a aucune télémétrie. Il ne se connecte que si vous le demandez : « Installer pour moi » et, si vous l\'activez (désactivé par défaut), l\'avis de nouvelle version et son bouton Mettre à jour. Ici vous préparez un rapport, vous le voyez en entier et vous décidez de le copier ou d\'ouvrir un ticket sur GitHub (dans votre navigateur).',
   'fb.bug': 'Signaler un problème',
   'fb.compat': 'Signaler la compatibilité de ma manette',
   'fb.logs': 'Ouvrir le dossier des journaux',
@@ -120,7 +120,7 @@ I18N.add('fr', {
 });
 I18N.add('de', {
   'fb.title': 'Hilfe und Feedback',
-  'fb.hint': 'Cloakpad hat keine Telemetrie und sendet von sich aus nichts. Hier bereitest du einen Bericht vor, siehst ihn vollständig und entscheidest, ob du ihn kopierst oder ein Issue auf GitHub öffnest (in deinem Browser).',
+  'fb.hint': 'Cloakpad hat keine Telemetrie. Es verbindet sich nur, wenn du es willst: „Für mich installieren“ und, falls du ihn einschaltest (standardmäßig aus), der Hinweis auf neue Versionen mit der Schaltfläche Aktualisieren. Hier bereitest du einen Bericht vor, siehst ihn vollständig und entscheidest, ob du ihn kopierst oder ein Issue auf GitHub öffnest (in deinem Browser).',
   'fb.bug': 'Problem melden',
   'fb.compat': 'Kompatibilität meines Controllers melden',
   'fb.logs': 'Protokollordner öffnen',
@@ -148,7 +148,7 @@ I18N.add('de', {
 });
 I18N.add('it', {
   'fb.title': 'Aiuto e feedback',
-  'fb.hint': 'Cloakpad non ha telemetria e non invia nulla da solo. Qui prepari un rapporto, lo vedi per intero e decidi se copiarlo o aprire una issue su GitHub (nel tuo browser).',
+  'fb.hint': 'Cloakpad non ha telemetria. Si connette solo se lo chiedi: «Installa per me» e, se lo attivi (disattivato per impostazione predefinita), l’avviso di nuove versioni e il suo pulsante Aggiorna. Qui prepari un rapporto, lo vedi per intero e decidi se copiarlo o aprire una issue su GitHub (nel tuo browser).',
   'fb.bug': 'Segnala un problema',
   'fb.compat': 'Segnala la compatibilità del mio controller',
   'fb.logs': 'Apri la cartella dei log',
@@ -176,7 +176,7 @@ I18N.add('it', {
 });
 I18N.add('ja', {
   'fb.title': 'ヘルプとフィードバック',
-  'fb.hint': 'Cloakpad にはテレメトリがなく、自分から何も送信しません。ここでレポートを作成し、全文を確認したうえで、コピーするか GitHub で issue を開く(ブラウザーで)かを決められます。',
+  'fb.hint': 'Cloakpad にはテレメトリがありません。通信するのは、あなたが操作したとき(「自動でインストール」と、オンにした場合のみ新バージョン通知とその「アップデート」ボタン。初期設定はオフ)だけです。ここでレポートを作成し、全文を確認したうえで、コピーするか GitHub で issue を開く(ブラウザーで)かを決められます。',
   'fb.bug': '問題を報告',
   'fb.compat': 'お使いのコントローラーの互換性を報告',
   'fb.logs': 'ログフォルダーを開く',
@@ -204,7 +204,7 @@ I18N.add('ja', {
 });
 I18N.add('zh-Hans', {
   'fb.title': '帮助与反馈',
-  'fb.hint': 'Cloakpad 没有遥测,也不会自行发送任何内容。你可以在这里生成报告,查看全文,再决定是复制,还是在 GitHub 上提交 issue(在你的浏览器中)。',
+  'fb.hint': 'Cloakpad 没有遥测。只有在你主动操作时才会联网:“帮我安装”,以及你开启后的新版本提示及其“更新”按钮(默认关闭)。你可以在这里生成报告,查看全文,再决定是复制,还是在 GitHub 上提交 issue(在你的浏览器中)。',
   'fb.bug': '报告问题',
   'fb.compat': '报告我的手柄兼容性',
   'fb.logs': '打开日志文件夹',

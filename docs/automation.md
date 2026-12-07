@@ -7,8 +7,9 @@ Cloakpad can be driven by scripts and AI agents without the UI, with three layer
    `cloakpad-cli daemon` (headless).
 3. **MCP server** (`cloakpad-cli mcp`): the same operations as Model Context Protocol tools for Claude and other agents.
 
-Everything is local. There is no network listener anywhere; the only network access Cloakpad ever makes remains the
-opt-in "Install for me" button (see [CONTRIBUTING](../CONTRIBUTING.md)).
+Everything is local. There is no network listener anywhere; the only network uses Cloakpad makes are the
+opt-in "Install for me" button, the WebView2 bootstrapper (installer only, if missing) and the optional update check, off by
+default (see [PRIVACY](PRIVACY.md) and [CONTRIBUTING](../CONTRIBUTING.md)). The "Update" button of the update notice (download + hash-verified silent install) exists only in the app UI: it is not a control command, not in the CLI and not in the MCP server, and the whitelist must not gain it.
 
 ## 1. CLI (`--json`)
 
@@ -37,6 +38,7 @@ human text and errors go to stderr. Keys are sorted alphabetically (stable outpu
 | `library list` / `library search <text> [--verified]` / `library show <id>` | Built-in profile library | no |
 | `schema <settings\|profile\|library-entry\|control>` | Prints the bare JSON Schema (compact with `--json`) | no |
 | `hh-status` / `install-check <hidhide\|vigem>` | HidHide report; dry-run installer check (downloads, verifies, never installs) | no |
+| `update-check` | Explicit network command: asks GitHub for the newest release and compares it with this build. Read-only (the app's Update button is not available here), stores nothing, works whatever the app's setting says. `--json` data: `current`, `latest` (`null` if no release), `update_available`, `prerelease`, `url` (release page, `null` unless newer); errors: `network`, `timeout`, `too_big`, `parse`, `unsupported` (exit 1) | no |
 | `hh-restore` | Restore the HidHide lists from Cloakpad's backup | needs the instance lock |
 | `ctl <command> [json-object \| key=value ...]` | Any whitelisted control command against a running instance | yes |
 | `daemon [--simulate] [--seconds N]` | Headless engine + control pipe | (is the instance) |

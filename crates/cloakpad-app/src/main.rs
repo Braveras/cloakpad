@@ -14,6 +14,7 @@ use cloakpad_core::{
     settings::{normalize_exe, Profile, Settings, Tuning},
 };
 mod library;
+mod update;
 
 use serde::Serialize;
 use tauri::{
@@ -264,12 +265,33 @@ fn import_settings(json: String, engine: State<Engine>) -> Result<usize, String>
     let n = sh.profiles.as_ref().map_or(0, |p| {
         cloakpad_core::settings::Settings { profiles: p.clone(), ..Default::default() }.sanitized().profiles.len()
     });
-    engine.update(move |s| {
-        if let Some(o) = sh.output { if !o.is_empty() { s.output = o; } }
-        if let Some(t) = sh.tuning { s.tuning = t; }
-        if let Some(p) = sh.profiles { s.profiles = p; } // `sanitized` fixes ids, executables and outputs
-    });
+    engine.update(move |s| apply_import(s, sh));
     Ok(n)
+}
+
+/// Applies an import. It only touches output, tuning and profiles: `control` and `updates` (network and local
+/// control switches) can never be changed by pasted text.
+fn apply_import(s: &mut cloakpad_core::settings::Settings, sh: Shareable) {
+    if let Some(o) = sh.output { if !o.is_empty() { s.output = o; } }
+    if let Some(t) = sh.tuning { s.tuning = t; }
+    if let Some(p) = sh.profiles { s.profiles = p; } // `sanitized` fixes ids, executables and outputs
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cloakpad_core::settings::Settings;
+
+    #[test]
+    fn import_cannot_turn_on_network_or_control() {
+        let mut s = Settings::default();
+        let json = r#"{"output":"ds4","updates":{"check_enabled":true},"control":{"enabled":true},"check_enabled":true}"#;
+        let sh: Shareable = serde_json::from_str(json).unwrap();
+        apply_import(&mut s, sh);
+        assert_eq!(s.output, "ds4");
+        assert!(!s.updates.check_enabled && !s.control.enabled);
+        assert_eq!(s.updates, Default::default());
+    }
 }
 
 /// Simple yes/no options.
@@ -584,7 +606,8 @@ fn main() {
             get_autostart, set_autostart, close_window, restore_now, dismiss_recovery, open_url, install_component, open_game_controllers, set_onboarded,
             set_language, feedback::feedback_state, feedback::feedback_prepare, feedback::open_logs_folder,
             library::library_list, library::library_import, library::library_suggest, library::library_pref, library::share_profile, library::share_preview, library::share_import,
-            control::control_info, control::set_control_enabled
+            control::control_info, control::set_control_enabled,
+            update::update_info, update::set_update_check, update::update_check_now, update::dismiss_update, update::update_install
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
@@ -607,6 +630,8 @@ fn main() {
             if !(minimized && has_tray) { show_window(app.handle()); }
             // Local control (CLI/MCP) only if the user switched it on in an earlier session.
             control::start_if_enabled(app.handle());
+            // Optional update check (off by default; at most once per 24 h).
+            update::startup(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())

@@ -375,6 +375,13 @@
   <button data-i18n="rec.ok" class="btn sm" id="crashdismiss">Got it</button>
 </div>
 
+<div class="banner" id="updbanner" role="status" hidden>
+  <span><b id="updtext"></b><small id="updnote" style="display:block;opacity:.8;margin-top:2px"></small></span>
+  <button data-i18n="upd.go" class="btn sm primary" id="updgo">Update</button>
+  <button data-i18n="upd.open" class="btn sm" id="updopen">What’s new</button>
+  <button data-i18n="upd.later" class="btn sm" id="upddismiss">Not now</button>
+</div>
+
 <div class="stage">
   <div class="routing">
     <div class="rcard" id="rc-in">
@@ -744,6 +751,13 @@
         <label class="row"><span><span data-i18n="ctl.on">Allow local control (CLI/MCP)</span><small data-i18n="ctl.on.s">While on, any program running as your user can control Cloakpad</small></span><input type="checkbox" class="sw" id="s-control_enabled"></label>
         <div class="sysmsg" id="ctlmsg" style="color:var(--muted)"></div>
       </section>
+      <section id="upd-section">
+        <h3 data-i18n="upd.title">Update notice</h3>
+        <p data-i18n="upd.hint" class="hint">Off by default. When on, Cloakpad asks GitHub (api.github.com) at startup, at most once every 24 hours, which release is the newest, and shows a notice if it is newer than this version. It sends nothing about you (no identifier, no version, no cookies), never downloads or installs anything, and the button only opens the release page in your browser. You can also check by hand below.</p>
+        <label class="row"><span><span data-i18n="upd.on">Check for new versions</span><small data-i18n="upd.on.s">Contacts GitHub once a day at startup; nothing else is sent or installed</small></span><input type="checkbox" class="sw" id="s-update_check"></label>
+        <div class="inline"><button data-i18n="upd.now" class="btn sm" id="upd-now">Check now</button></div>
+        <div class="sysmsg" id="updmsg" style="color:var(--muted)"></div>
+      </section>
       <section id="fb-section">
         <h3 data-i18n="fb.title">Help and feedback</h3>
         <p data-i18n="fb.hint" class="hint">Cloakpad has no telemetry and sends nothing by itself. Here you prepare a report, see all of it, and decide whether to copy it or open an issue on GitHub (in your browser).</p>
@@ -789,6 +803,7 @@
 <script src="i18n/zh-Hans.js"></script>
 <script src="i18n/install.js"></script>
 <script src="i18n/control.js"></script><!-- local control (CLI/MCP): ctl.* texts in 8 languages -->
+<script src="i18n/update.js"></script><!-- optional update notice: upd.* texts in 8 languages -->
 <script src="i18n/gyro2.js"></script><!-- advanced gyro: gy2.* texts in 8 languages -->
 <script src="i18n/share.js"></script><!-- share / import a profile: shr.* texts in 8 languages -->
 <script src="feedback.js"></script>
@@ -1016,6 +1031,48 @@
     };
     morphRaf = requestAnimationFrame(step);
   }
+
+  // ── optional "new version available" notice (off by default; logic in app/src/update.rs) ──
+  let upd = { enabled: false, version: null }, updStage = null, updErr = null;
+  const showUpd = (i) => {
+    upd = i || upd;
+    $('s-update_check').checked = !!upd.enabled;
+    const bn = $('updbanner');
+    bn.hidden = !(upd.enabled && (upd.version || upd.failed));
+    msg($('updtext'), () => updStage ? t('upd.p.' + updStage) : updErr ? t('upd.err.' + updErr) : upd.failed ? t('upd.err.installer', { code: upd.failed })
+      : upd.version ? t(upd.prerelease ? 'upd.banner.pre' : 'upd.banner', { v: upd.version }) : '');
+    msg($('updnote'), () => updStage ? '' : upd.can_self_update ? (upd.require_signature ? '' : t('upd.note.unsigned')) : t('upd.note.manual'));
+    $('updgo').hidden = !upd.version; // after an error it stays as "try again"
+    $('updgo').disabled = $('updopen').disabled = $('upddismiss').disabled = !!updStage;
+    $('updopen').hidden = !upd.url || (!upd.can_self_update && !updErr && !upd.failed);
+    if (!$('updmsg')._busy) msg($('updmsg'), () => t(upd.enabled ? 'upd.idle' : 'upd.off'));
+  };
+  const refreshUpd = () => invoke('update_info').then(showUpd).catch(() => {});
+  $('s-update_check').onchange = async (e) => { try { showUpd(await invoke('set_update_check', { on: e.target.checked })); } catch (_) { refreshUpd(); } };
+  $('upd-now').onclick = async () => {
+    const m = $('updmsg'); m._busy = true; msg(m, () => t('upd.checking'));
+    let r = null;
+    try { r = await invoke('update_check_now'); } catch (_) {}
+    m._busy = false;
+    if (r) showUpd(r.info);
+    msg(m, () => !r || r.code === 'off' ? t(upd.enabled ? 'upd.idle' : 'upd.off') : !r.ok ? t('upd.res.err')
+      : r.latest == null ? t('upd.res.none') : r.update_available ? t('upd.res.new', { v: r.latest, cur: upd.current }) : t('upd.res.latest', { cur: upd.current }));
+  };
+  $('updgo').onclick = async () => {
+    if (!upd.can_self_update) { if (upd.url) invoke('open_url', { url: upd.url }).catch(() => {}); return; }
+    updErr = null; updStage = 'download'; showUpd();
+    let r = null;
+    try { r = await invoke('update_install'); } catch (_) {}
+    // on success the app quits by itself; reaching this point means the update did not start
+    updStage = null; updErr = r && r.code && r.code !== 'restart' ? r.code : 'failed'; showUpd();
+  };
+  $('updopen').onclick = () => { if (upd.url) invoke('open_url', { url: upd.url }).catch(() => {}); };
+  $('upddismiss').onclick = async () => { updErr = null; try { showUpd(await invoke('dismiss_update')); } catch (_) {} };
+  if (T.event && T.event.listen) T.event.listen('update-progress', (ev) => { if (updStage) { updStage = ev.payload; showUpd(); } });
+  if (T.event && T.event.listen) T.event.listen('update-changed', (ev) => (ev && ev.payload ? showUpd(ev.payload) : refreshUpd()));
+  refreshUpd();
+  // the startup check runs on its own thread and may finish before or after the page loads (the event can be missed)
+  for (const ms of [3000, 12000]) setTimeout(refreshUpd, ms);
 
   // ── controller labels, animated when the family changes ──
   function applyFamily(fam, animate) {

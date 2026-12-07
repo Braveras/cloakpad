@@ -28,3 +28,5 @@ pub mod rumble;
 pub mod policy;
 pub mod switch;
 pub mod tuning;
+pub mod selfupdate;
+pub mod update;
