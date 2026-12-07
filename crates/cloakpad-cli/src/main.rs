@@ -11,6 +11,7 @@ use cloakpad_core::pad::btn;
 #[cfg(windows)]
 use cloakpad_core::{dualshock, output::{self, VirtualPad}, platform::VirtualGamepad, switch};
 use hidapi::HidApi;
+mod gyro_wizard;
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
 use std::time::{Duration, Instant};
 
@@ -38,6 +39,7 @@ fn main() {
         } }
         Some("list") => list(),
         Some("imu") => imu(num.unwrap_or(5)),
+        Some("gyro-test") => { let _lock = exclusive(); std::process::exit(gyro_wizard::run(&args[1..])) }
         Some("run") => run(num, kind),
         Some("selftest") => {
             let ok = selftest();
@@ -46,7 +48,7 @@ fn main() {
         }
         Some("read") | None => read_pad(num.unwrap_or(15)),
         Some(other) => {
-            eprintln!("Comando desconocido: {other}\nUso: cloakpad-cli [list | read [s] | imu [s] | run [s] [xbox360|ds4] | selftest | hh-status | hh-restore]");
+            eprintln!("Comando desconocido: {other}\nUso: cloakpad-cli [list | read [s] | imu [s] | gyro-test [--auto] | run [s] [xbox360|ds4] | selftest | hh-status | hh-restore]");
             std::process::exit(2)
         }
     }

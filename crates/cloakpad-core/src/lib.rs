@@ -8,6 +8,7 @@ pub mod dualshock;
 pub mod engine;
 pub mod generic;
 pub mod gyro;
+pub mod gyrotest;
 pub mod launch;
 pub mod lock;
 pub mod settings;

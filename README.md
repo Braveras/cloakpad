@@ -92,7 +92,7 @@ kernel real); macOS **no está soportado**. Detalles en [docs/PLATAFORMAS.md](do
 * Intercambio rápido A↔B, X↔Y, sticks, gatillos↔hombros, y **remapeo completo** de botones.
 * **Turbo** por botón y **capas Shift** (un botón que cambia el mapa de los demás).
 * **Giroscopio del Switch Pro** convertido en apuntado con el stick derecho o en ratón, con calibración y visor en vivo.
-  *Los ejes y la escala están pendientes de comprobar moviendo el mando* (hay un asistente guiado para hacerlo).
+  *Los ejes y la escala están pendientes de comprobar moviendo el mando* (hay un asistente guiado: cierra Cloakpad y ejecuta `probar-giroscopio.bat`).
 * **Vibración de vuelta al mando**: la vibración que mandan los juegos llega a tu Switch Pro (salida Xbox 360).
 * **Batería** del mando en la pantalla principal.
 * **Perfiles por juego**: Cloak se activa solo mientras el juego está abierto, con su salida y ajustes propios.

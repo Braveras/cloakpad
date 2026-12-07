@@ -190,7 +190,8 @@ const IMU_REPLY_TIMEOUT: Duration = Duration::from_millis(400);
 const IMU_DEAD_REPORTS: u32 = 30;
 
 const ACC_FULL_G: f32 = 4.0;
-const GYRO_FULL_DPS: f32 = 936.0;
+/// Fondo de escala del giroscopio (°/s) que corresponde a `coef - origen` de la calibración (lo usa también `gyrotest`).
+pub const GYRO_FULL_DPS: f32 = 936.0;
 
 /// Calibración del IMU en el marco de ejes del propio sensor.
 #[derive(Clone, Copy, Debug, PartialEq)]
