@@ -10,14 +10,14 @@ fn c(level: Level, title: &str, detail: impl Into<String>) -> Check {
 pub fn backend_checks(f: &Facts) -> Vec<Check> {
     let mut out = Vec::new();
     match f.hider_ok {
-        Some(true) => out.push(c(Level::Ok, "HidHide", "Instalado y accesible.")),
-        Some(false) => out.push(c(Level::Error, "HidHide", "No se puede acceder. Instálalo o reinicia el equipo si acabas de instalarlo.")),
-        None => out.push(c(Level::Ok, "HidHide", "En uso por Cloakpad ahora mismo.")),
+        Some(true) => out.push(c(Level::Ok, "HidHide", "Installed and accessible.")),
+        Some(false) => out.push(c(Level::Error, "HidHide", "Can’t be accessed. Install it, or restart your PC if you just installed it.")),
+        None => out.push(c(Level::Ok, "HidHide", "Currently in use by Cloakpad.")),
     }
     if f.virtual_ok {
-        out.push(c(Level::Ok, "ViGEmBus", "Instalado y accesible."));
+        out.push(c(Level::Ok, "ViGEmBus", "Installed and accessible."));
     } else {
-        out.push(c(Level::Error, "ViGEmBus", "No se puede conectar con el bus de mandos virtuales. Instala ViGEmBus."));
+        out.push(c(Level::Error, "ViGEmBus", "Can’t connect to the virtual controller bus. Install ViGEmBus."));
     }
     out
 }
@@ -25,14 +25,14 @@ pub fn backend_checks(f: &Facts) -> Vec<Check> {
 /// Result of the "does a foreign program see the physical controller?" test, already translated into checks.
 pub fn visibility_checks(vid: u16, pid: u16) -> Vec<Check> {
     vec![match probe_visible(vid, pid) {
-        Ok(false) => c(Level::Ok, "Mando oculto", "Un programa cualquiera no ve el mando físico; solo el virtual."),
+        Ok(false) => c(Level::Ok, "Controller hidden", "An ordinary program can’t see the physical controller; only the virtual one."),
         Ok(true) => c(
             Level::Error,
-            "El mando físico sigue visible",
-            "Un programa ajeno a Cloakpad sigue viendo el mando físico, así que los juegos lo verán doble. \
-             Comprueba que otro programa (antivirus, Steam, otro HidHide) no haya cambiado la lista de HidHide.",
+            "The physical controller is still visible",
+            "A program outside Cloakpad can still see the physical controller, so games will see it twice. \
+             Check that no other program (antivirus, Steam, another HidHide) has changed the HidHide list.",
         ),
-        Err(e) => c(Level::Warn, "Prueba de visibilidad", format!("No se pudo comprobar: {e}")),
+        Err(e) => c(Level::Warn, "Visibility test", format!("Couldn’t check: {e}")),
     }]
 }
 
@@ -45,14 +45,14 @@ pub fn probe_visible(vid: u16, pid: u16) -> Result<bool, String> {
     let dir = std::env::temp_dir().join("cloakpad-probe");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let copy = dir.join(format!("probe-{}.exe", std::process::id()));
-    std::fs::copy(&me, &copy).map_err(|e| format!("no se pudo copiar el ejecutable: {e}"))?;
+    std::fs::copy(&me, &copy).map_err(|e| format!("couldn’t copy the executable: {e}"))?;
     let result = (|| {
         let mut child = std::process::Command::new(&copy)
             .arg("--probe-visible")
             .arg(format!("{vid:04x}:{pid:04x}"))
             .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
             .spawn()
-            .map_err(|e| format!("no se pudo lanzar la prueba: {e}"))?;
+            .map_err(|e| format!("couldn’t launch the test: {e}"))?;
         let t0 = Instant::now();
         loop {
             match child.try_wait() {
@@ -60,12 +60,12 @@ pub fn probe_visible(vid: u16, pid: u16) -> Result<bool, String> {
                     return match st.code() {
                         Some(EXIT_VISIBLE) => Ok(true),
                         Some(EXIT_HIDDEN) => Ok(false),
-                        other => Err(format!("la prueba terminó con un código inesperado ({other:?})")),
+                        other => Err(format!("the test ended with an unexpected code ({other:?})")),
                     }
                 }
                 Ok(None) if t0.elapsed() > Duration::from_secs(8) => {
                     let _ = child.kill();
-                    return Err("la prueba tardó demasiado".into());
+                    return Err("the test took too long".into());
                 }
                 Ok(None) => std::thread::sleep(Duration::from_millis(50)),
                 Err(e) => return Err(e.to_string()),

@@ -1,11 +1,11 @@
-/* «Ayuda y comentarios»: informe de problema, compatibilidad de mando y carpeta de registros.
-   Dos partes en un solo archivo (para tocar index.html lo mínimo):
-   1) Diccionarios de las cadenas `fb.*` en los 8 idiomas (se registran con I18N.add; ver I18N.md).
-   2) La lógica de la interfaz, que se engancha cuando el documento está listo (la HTML está en index.html).
+/* "Help and feedback": problem report, controller compatibility and logs folder.
+   Two parts in a single file (to touch index.html as little as possible):
+   1) Dictionaries of the `fb.*` strings in the 8 languages (registered with I18N.add; see I18N.md).
+   2) The interface logic, which hooks in when the document is ready (the HTML is in index.html).
 
-   PRIVACIDAD: nada se envía desde aquí. `feedback_prepare` (Rust) genera un texto que se muestra ENTERO en un diálogo;
-   «Copiar» lo pone en el portapapeles y «Abrir incidencia en GitHub» abre en el navegador una página de
-   github.com/Braveras/cloakpad con un resumen corto (la lista cerrada de `open_url` solo admite esa ruta). */
+   PRIVACY: nothing is sent from here. `feedback_prepare` (Rust) produces a text that is shown IN FULL in a dialog;
+   "Copy" puts it on the clipboard and "Open issue on GitHub" opens in the browser a github.com/Braveras/cloakpad
+   page with a short summary (the closed list of `open_url` only allows that path). */
 I18N.add('es', {
   'fb.title': 'Ayuda y comentarios',
   'fb.hint': 'Cloakpad no tiene telemetría y no envía nada por sí mismo. Aquí preparas un informe, lo ves completo y decides si lo copias o abres una incidencia en GitHub (en tu navegador).',
@@ -233,13 +233,13 @@ I18N.add('zh-Hans', {
 
 document.addEventListener('DOMContentLoaded', () => {
   const T = window.__TAURI__;
-  if (!T || !T.core) return; // sin Tauri (p. ej. abierto en un navegador suelto) no hay nada que hacer
+  if (!T || !T.core) return; // without Tauri (e.g. opened in a plain browser) there is nothing to do
   const inv = T.core.invoke;
   const $ = (id) => document.getElementById(id);
-  const setMsg = (id, fn) => { const el = $(id); el._fn = fn || null; el.textContent = fn ? fn() : ''; }; // _fn: se repinta al cambiar de idioma
+  const setMsg = (id, fn) => { const el = $(id); el._fn = fn || null; el.textContent = fn ? fn() : ''; }; // _fn: repainted when the language changes
   const errText = (e) => tm(String((e && e.message) || e));
 
-  // ── diálogo con la vista previa completa ──
+  // ── dialog with the full preview ──
   const dlg = { open: false, kind: '', prepared: null, from: null };
   const INERT = ['.stage', '.actions', '#drawer', '#scrim', '#recbanner', '#crashbanner', '#gear'];
   const setInert = (on) => { for (const q of INERT) { const e = document.querySelector(q); if (e) e.inert = on; } };
@@ -297,7 +297,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('fb-close').onclick = $('fb-dclose').onclick = closeDlg;
   $('fb-open').onclick = async () => {
     if (!dlg.prepared) return;
-    const copied = await copyPreview(); // el informe completo viaja por portapapeles: las URL tienen límite de longitud
+    const copied = await copyPreview(); // the full report travels through the clipboard: URLs have a length limit
     try {
       await inv('open_url', { url: dlg.prepared.url });
       if (copied || dlg.kind === 'compat') setMsg('fb-msg', () => t(dlg.kind === 'compat' ? 'fb.opened.compat' : 'fb.opened.bug'));
@@ -312,7 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('fb-steps').textContent = t(dlg.kind === 'compat' ? 'fb.d.steps.compat' : 'fb.d.steps.bug');
   });
 
-  // ── aviso de cierre inesperado detectado al arrancar ──
+  // ── notice of an unexpected close detected at startup ──
   let crash = false, crashDismissed = false;
   const syncBanner = () => { $('crashbanner').hidden = !crash || crashDismissed || !$('recbanner').hidden; };
   new MutationObserver(syncBanner).observe($('recbanner'), { attributes: true, attributeFilter: ['hidden'] });

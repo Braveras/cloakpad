@@ -1,18 +1,36 @@
 //! `cloakpad-cli gyro-analyze <data.csv> [--scale <dps_per_unit>] [--fixed-dt <ms>]`: re-reads the CSV left by
 //! `gyro-test` and recomputes the angles of each test and the diagnosis, without having to repeat the
 //! movements. Uses the pure functions of `cloakpad_core::gyrotest`.
-//! The Spanish flag names (`--escala`, `--dt-fijo`, `--ayuda`) are still accepted as hidden aliases.
-//! The CSV format itself (column and metadata names) is unchanged so that old files keep working.
+//! CSV files written by older versions (Spanish column header, metadata keys and test ids) are still readable:
+//! `legacy_key` / `legacy_id` translate them on read.
 use cloakpad_core::gyrotest::*;
 use cloakpad_core::switch::{mean_std, GYRO_FULL_DPS};
 
 pub const USAGE: &str = "Usage: cloakpad-cli gyro-analyze <data.csv> [--scale <dps_per_unit>] [--fixed-dt <ms>]
   --scale S     recomputes the angles with another gyro scale (deg/s per raw unit; the one used in the test is in the
-                CSV header, dps_por_unidad)
+                CSV header, dps_per_unit)
   --fixed-dt MS nominal interval between reports for the \"no clock\" computation (15 ms by default: 3 samples of 5 ms)";
 
-fn n(x: f32, dec: usize) -> String { format!("{x:.dec$}").replace('.', ",") }
-fn ns(x: f32, dec: usize) -> String { format!("{x:+.dec$}").replace('.', ",") }
+fn n(x: f32, dec: usize) -> String { format!("{x:.dec$}") }
+fn ns(x: f32, dec: usize) -> String { format!("{x:+.dec$}") }
+
+/// Metadata key used by old (Spanish) CSV files -> current key.
+fn legacy_key(k: &str) -> &str {
+    match k {
+        "calibracion" => "calibration", "conexion" => "connection", "dps_por_unidad" => "dps_per_unit", "fecha" => "date",
+        "formato" => "format", "gyro_origen" => "gyro_origin", "mando" => "controller", "parametros" => "params",
+        "reposo_s" => "rest_s", "ruta" => "path", "sesgo_dps" => "bias_dps",
+        other => other,
+    }
+}
+
+/// Test id used by old (Spanish) CSV files -> current id.
+fn legacy_id(id: &str) -> &str {
+    match id {
+        "izq" => "left", "der" => "right", "sube" => "up", "baja" => "down", "plano" => "flat", "canto" => "edge", "morro" => "nose", "reposo" => "rest",
+        other => other,
+    }
+}
 
 #[derive(Default)]
 struct Test { step: u8, id: String, attempt: u32, t: Vec<f32>, gyro: Vec<[f32; 3]>, accel: Vec<[f32; 3]> }
@@ -29,16 +47,16 @@ fn parse_csv(text: &str) -> Result<Data, String> {
     let mut d = Data::default();
     for (ln, line) in text.lines().enumerate() {
         let line = line.trim();
-        if line.is_empty() || line.starts_with("tipo,") { continue; }
+        if line.is_empty() || line.starts_with("tipo,") || line.starts_with("type,") { continue; }
         if let Some(rest) = line.strip_prefix("# ") {
-            if let Some((k, v)) = rest.split_once('=') { if !k.starts_with("PRUEBA") { d.meta.push((k.trim().to_string(), v.to_string())); } }
+            if let Some((k, v)) = rest.split_once('=') { if !k.starts_with("PRUEBA") && !k.starts_with("TEST") { d.meta.push((legacy_key(k.trim()).to_string(), v.to_string())); } }
             continue;
         }
         let f: Vec<&str> = line.split(',').collect();
         if f.first() != Some(&"M") { continue; }
         if f.len() < 15 { return Err(format!("line {}: missing columns ({} of 20)", ln + 1, f.len())); }
         let num = |i: usize| f[i].parse::<f32>().map_err(|_| format!("line {}: \"{}\" is not a number", ln + 1, f[i]));
-        let (step, id, attempt) = (f[1].parse::<u8>().map_err(|_| format!("line {}: invalid step", ln + 1))?, f[2], f[3].parse::<u32>().unwrap_or(1));
+        let (step, id, attempt) = (f[1].parse::<u8>().map_err(|_| format!("line {}: invalid step", ln + 1))?, legacy_id(f[2]), f[3].parse::<u32>().unwrap_or(1));
         if !d.tests.last().is_some_and(|t| t.step == step && t.id == id && t.attempt == attempt) {
             d.tests.push(Test { step, id: id.to_string(), attempt, ..Default::default() });
         }
@@ -82,9 +100,9 @@ pub fn run(args: &[String]) -> i32 {
     };
     while let Some(a) = it.next() {
         let r = match a.as_str() {
-            "--scale" | "--escala" => parse(it.next(), "--scale").map(|v| scale = Some(v)),
-            "--fixed-dt" | "--dt-fijo" => parse(it.next(), "--fixed-dt").map(|v| fixed_dt = v),
-            "-h" | "--help" | "--ayuda" => { println!("{USAGE}"); return 0; }
+            "--scale" => parse(it.next(), "--scale").map(|v| scale = Some(v)),
+            "--fixed-dt" => parse(it.next(), "--fixed-dt").map(|v| fixed_dt = v),
+            "-h" | "--help" => { println!("{USAGE}"); return 0; }
             x if !x.starts_with("--") && path.is_none() => { path = Some(x.to_string()); Ok(()) }
             x => Err(format!("unknown option: {x}")),
         };
@@ -95,17 +113,17 @@ pub fn run(args: &[String]) -> i32 {
     let data = match parse_csv(&text) { Ok(d) => d, Err(e) => { eprintln!("Invalid CSV: {e}"); return 2 } };
 
     println!("Analysis of {path}");
-    for k in ["fecha", "version", "mando", "vid_pid", "conexion", "ruta", "calibracion", "gyro_coef", "gyro_full_dps", "parametros"] {
+    for k in ["date", "version", "controller", "vid_pid", "connection", "path", "calibration", "gyro_coef", "gyro_full_dps", "params"] {
         if let Some(v) = data.meta_s(k) { println!("   {k:<14} {v}"); }
     }
-    let e0 = data.meta_f("dps_por_unidad").unwrap_or(GYRO_FULL_DPS / 15335.0);
+    let e0 = data.meta_f("dps_per_unit").unwrap_or(GYRO_FULL_DPS / 15335.0);
     let factor = scale.map_or(1.0, |e| e / e0);
     match scale {
         Some(e) => println!("   Scale: recomputed with {} deg/s per unit (in the test: {}) = x{}", n(e, 5), n(e0, 5), n(factor, 3)),
         None => println!("   Scale used in the test: {} deg/s per unit (GYRO_FULL_DPS = {})", n(e0, 5), n(data.meta_f("gyro_full_dps").unwrap_or(GYRO_FULL_DPS), 0)),
     }
     println!("   Nominal rate for the no-clock computation: {} ms per report", n(fixed_dt, 1));
-    let cfg = SegmenterCfg { rest_s: data.meta_f("reposo_s").unwrap_or(0.6), max_s: data.meta_f("max_s").unwrap_or(15.0), ..Default::default() };
+    let cfg = SegmenterCfg { rest_s: data.meta_f("rest_s").unwrap_or(0.6), max_s: data.meta_f("max_s").unwrap_or(15.0), ..Default::default() };
     println!("   {} tests, {} samples in total.", data.tests.len(), data.tests.iter().map(|t| t.t.len()).sum::<usize>());
 
     let mut last_by_id: Vec<(usize, [f32; 3])> = Vec::new();
@@ -170,13 +188,29 @@ mod tests {
 
     #[test]
     fn reads_csv_and_groups_tests() {
-        let csv = "# dps_por_unidad=0.061\n# reposo_s=0.6\ntipo,paso,prueba,intento,t_ms,gyro_x\n\
-M,2,izq,1,0.00,0.1,0.2,0.3,1,2,3,0.0,0.0,1.0,0.00,,,,,\nM,2,izq,1,15.00,0.1,0.2,0.3,1,2,3,0.0,0.0,1.0,15.00,,,,,\n\
-R,2,izq,1,,,,,,,,,,,,1.0,2.0,3.0,1.0,5.0\nM,2,izq,2,0.00,0.1,0.2,0.3,1,2,3,0.0,0.0,1.0,0.00,,,,,\n";
+        let csv = "# dps_per_unit=0.061\n# rest_s=0.6\ntype,step,test,attempt,t_ms,gyro_x\n\
+M,2,left,1,0.00,0.1,0.2,0.3,1,2,3,0.0,0.0,1.0,0.00,,,,,\nM,2,left,1,15.00,0.1,0.2,0.3,1,2,3,0.0,0.0,1.0,15.00,,,,,\n\
+R,2,left,1,,,,,,,,,,,,1.0,2.0,3.0,1.0,5.0\nM,2,left,2,0.00,0.1,0.2,0.3,1,2,3,0.0,0.0,1.0,0.00,,,,,\n";
         let d = parse_csv(csv).unwrap();
         assert_eq!(d.tests.len(), 2);
         assert_eq!((d.tests[0].t.len(), d.tests[1].attempt), (2, 2));
-        assert_eq!(d.meta_f("dps_por_unidad"), Some(0.061));
+        assert_eq!(d.meta_f("dps_per_unit"), Some(0.061));
         assert!((d.tests[0].t[1] - 0.015).abs() < 1e-6);
+    }
+
+    #[test]
+    fn reads_legacy_spanish_csv() {
+        let csv = "# dps_por_unidad=0.061
+# reposo_s=0.6
+# PRUEBA paso=2 id=izq intento=1 nombre=x
+tipo,paso,prueba,intento,t_ms,gyro_x
+M,2,izq,1,0.00,0.1,0.2,0.3,1,2,3,0.0,0.0,1.0,0.00,,,,,
+M,2,izq,1,15.00,0.1,0.2,0.3,1,2,3,0.0,0.0,1.0,15.00,,,,,
+";
+        let d = parse_csv(csv).unwrap();
+        assert_eq!(d.tests.len(), 1);
+        assert_eq!(d.tests[0].id, "left");
+        assert_eq!(d.meta_f("dps_per_unit"), Some(0.061));
+        assert_eq!(d.meta_f("rest_s"), Some(0.6));
     }
 }

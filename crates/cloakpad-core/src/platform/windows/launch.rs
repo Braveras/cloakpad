@@ -12,7 +12,7 @@ pub fn open_url_unchecked(url: &str) -> Result<(), String> {
     no_window(Command::new("rundll32.exe").arg("url.dll,FileProtocolHandler").arg(url))
         .spawn()
         .map(|_| ())
-        .map_err(|e| format!("No se pudo abrir el navegador: {e}"))
+        .map_err(|e| format!("Couldn’t open the browser: {e}"))
 }
 
 /// Opens Windows "Set up USB game controllers" (joy.cpl), where the virtual controller can be seen.
@@ -20,5 +20,5 @@ pub fn open_game_controllers() -> Result<(), String> {
     no_window(Command::new("control.exe").arg("joy.cpl"))
         .spawn()
         .map(|_| ())
-        .map_err(|e| format!("No se pudo abrir joy.cpl: {e}"))
+        .map_err(|e| format!("Couldn’t open joy.cpl: {e}"))
 }

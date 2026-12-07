@@ -79,5 +79,5 @@ language the interface uses.)
 * To log something: `applog::info/warn/error(...)`. **Do not log user input or window titles.** A process or profile
   name goes through `applog::proc_tag(name)`.
 * The URL field names must match the `id`s in `.github/ISSUE_TEMPLATE/*.yml`: a test checks it
-  (`issue::tests::los_campos_coinciden_con_las_plantillas_de_github`). If you change a template, update `issue::TEMPLATES`.
+  (`issue::tests::fields_match_the_github_templates`). If you change a template, update `issue::TEMPLATES`.
 * End-to-end test of the panic hook: `cargo test -p cloakpad-core panic_hook_e2e -- --ignored`.

@@ -33,7 +33,7 @@ or real controllers: those are tested by hand. In the UI, `I18N.selfTest()` in t
 
 ## Adding a language
 
-Follow [`ui/I18N.md`](crates/cloakpad-app/ui/I18N.md): copy `es.js` to `ui/i18n/<code>.js` with **exactly the same
+Follow [`ui/I18N.md`](crates/cloakpad-app/ui/I18N.md): copy `en.js` to `ui/i18n/<code>.js` with **exactly the same
 keys**, register the script in `index.html`, add the tray labels in `tray_labels()` (`src/main.rs`) and
 check `I18N.selfTest()` (in CI: `node tools/check-i18n.js`). The "Install for me" strings are in `ui/i18n/install.js`.
 

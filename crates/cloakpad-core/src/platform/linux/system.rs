@@ -131,7 +131,7 @@ fn c(level: Level, title: &str, detail: impl Into<String>) -> Check {
 pub fn backend_checks(f: &Facts) -> Vec<Check> {
     let mut out = Vec::new();
     match f.hider_ok {
-        None => out.push(c(Level::Ok, "evdev access", "En uso por Cloakpad ahora mismo.")),
+        None => out.push(c(Level::Ok, "evdev access", "Currently in use by Cloakpad.")),
         Some(true) => out.push(c(Level::Ok, "evdev access", "Cloakpad can grab controllers in /dev/input (EVIOCGRAB).")),
         Some(false) => {
             let (_, _, err) = hide::evdev_access();
@@ -177,7 +177,7 @@ pub fn visibility_checks(vid: u16, pid: u16) -> Vec<Check> {
     match hide::grab_state(vid, pid) {
         Some(true) => out.push(c(
             Level::Ok,
-            "Mando agarrado (evdev)",
+            "Controller grabbed (evdev)",
             "Cloakpad holds the controller exclusively: programs that read it through /dev/input do not receive its events; they only see the virtual one.",
         )),
         Some(false) => out.push(c(
@@ -185,7 +185,7 @@ pub fn visibility_checks(vid: u16, pid: u16) -> Vec<Check> {
             "The physical controller is NOT grabbed",
             "The test could grab the controller, so Cloakpad did not hold it exclusively. Turn Cloak off and on again.",
         )),
-        None => out.push(c(Level::Warn, "Prueba de visibilidad", "Could not check the controller grab (/dev/input permissions?).")),
+        None => out.push(c(Level::Warn, "Visibility test", "Could not check the controller grab (/dev/input permissions?).")),
     }
     out.push(c(
         Level::Info,

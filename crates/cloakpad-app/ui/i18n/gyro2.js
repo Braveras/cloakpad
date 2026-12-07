@@ -1,6 +1,6 @@
-/* Cadenas del giroscopio avanzado (pestaña «Giroscopio»: unidades reales, ratchet, activación, suavizado, aceleración,
-   flick stick y vista previa). Fichero aparte para no mezclarse con es.js & co.
-   Mismas reglas que el resto (ver ui/I18N.md): es es la fuente, todas las claves en los 8 idiomas, mismos {marcadores}. */
+/* Strings of the advanced gyroscope (the "Gyroscope" tab: real units, ratchet, activation, smoothing, acceleration,
+   flick stick and preview). Separate file so it does not mix with en.js & co.
+   Same rules as the rest (see ui/I18N.md): en is the source, every key in the 8 languages, same {placeholders}. */
 I18N.add('es', {
   'gy2.h.sens': 'Sensibilidad',
   'gy2.units': 'Unidades de sensibilidad',

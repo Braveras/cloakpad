@@ -42,7 +42,7 @@ I18N.add('fr', {
 
   'adv.title': 'Avancé',
   'tab.general': 'Général', 'tab.sticks': 'Sticks', 'tab.buttons': 'Boutons', 'tab.profiles': 'Profils', 'tab.expert': 'Expert',
-  // ── giroscopio ──
+  // ── gyroscope ──
   'tab.gyro': 'Gyroscope',
   'gy.title': 'Gyroscope',
   'gy.hint': 'Utilisez le mouvement de la manette pour viser. Choisissez ce qu\'il fait et réglez-le ; il s\'applique tant que Cloak est actif.',
@@ -240,11 +240,12 @@ I18N.add('fr', {
   'm.urlDenied': 'Adresse non autorisée.',
   'm.browserFail': 'Impossible d’ouvrir le navigateur : {1}',
   'm.joyFail': 'Impossible d’ouvrir joy.cpl : {1}',
+  'm.logsCreateFail': 'Impossible de créer le dossier des journaux : {1}',
+  'm.logsOpenFail': 'Impossible d’ouvrir le dossier des journaux : {1}',
   'm.jsonBad': 'JSON non valide : {1}',
   'm.notCloakpad': 'Ce texte ne ressemble pas à une configuration Cloakpad (output, tuning et profiles sont absents).',
   'm.regOpen': 'impossible d’ouvrir le registre (erreur {1})',
   'm.regErr': 'erreur de registre {1}',
-  'm.onlyWindows': 'Windows uniquement',
   'm.genericPad': 'Manette générique', 'm.genericPadId': 'Manette générique ({1})',
   'm.probeCopy': 'impossible de copier l’exécutable : {1}', 'm.probeLaunch': 'impossible de lancer le test : {1}',
   'm.probeSlow': 'le test a pris trop de temps', 'm.probeCode': 'le test s’est terminé avec un code inattendu ({1})',

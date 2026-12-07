@@ -193,7 +193,7 @@ mod tests {
         s2.profiles[0].enabled = false; // Elden stops counting; opens a different profile
         let d = p.tick(200, &set(&["eldenring.exe", "otro.exe"]), &s2);
         assert_eq!(d.profile.as_deref(), Some("Otro"));
-        assert!(d.active, "otro perfil distinto debe activarse");
+        assert!(d.active, "a different profile must activate");
     }
 
     #[test]

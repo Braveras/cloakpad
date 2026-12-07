@@ -1,5 +1,5 @@
-/* Strings of "Local control (CLI/MCP)" (Settings > Expert). Separate file so it does not mix with es.js & co.
-   Same rules as the rest (see ui/I18N.md): es is the source, every key in the 8 languages, same {placeholders}. */
+/* Strings of "Local control (CLI/MCP)" (Settings > Expert). Separate file so it does not mix with en.js & co.
+   Same rules as the rest (see ui/I18N.md): en is the source, every key in the 8 languages, same {placeholders}. */
 I18N.add('es', {
   'ctl.title': 'Control local (CLI y asistentes de IA)',
   'ctl.hint': 'Permite que otros programas de tu cuenta de Windows (la CLI de Cloakpad o un asistente de IA mediante MCP) consulten el estado, activen o desactiven Cloak, cambien la salida, añadan perfiles de la biblioteca y ejecuten el diagnóstico. Solo usa una tubería local de Windows (nada de red) a la que únicamente accede tu usuario; no puede ejecutar programas ni leer archivos, y cada orden queda en el registro. Viene desactivado.',

@@ -24,7 +24,7 @@ pub fn autostart_set_enabled(on: bool) -> Result<(), String> {
     unsafe {
         let mut h: HKEY = std::ptr::null_mut();
         let r = RegOpenKeyExW(HKEY_CURRENT_USER, wide(KEY).as_ptr(), 0, KEY_SET_VALUE, &mut h);
-        if r != 0 { return Err(format!("no se pudo abrir el registro (error {r})")); }
+        if r != 0 { return Err(format!("couldn’t open the registry (error {r})")); }
         let r = if on {
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
             let v = wide(&crate::autostart::command_line(&exe.to_string_lossy()));
@@ -33,6 +33,6 @@ pub fn autostart_set_enabled(on: bool) -> Result<(), String> {
             match RegDeleteValueW(h, wide(NAME).as_ptr()) { ERROR_FILE_NOT_FOUND => 0, r => r }
         };
         RegCloseKey(h);
-        if r == 0 { Ok(()) } else { Err(format!("error de registro {r}")) }
+        if r == 0 { Ok(()) } else { Err(format!("registry error {r}")) }
     }
 }

@@ -195,7 +195,7 @@ mod tests {
     }
 
     #[test]
-    fn ds4_y_inverted_triggers_and_specials() {
+    fn ds4_inverted_y_triggers_and_specials() {
         let r = to_ds4(&PadState { left: (0, 32767), lt: 255, buttons: btn::GUIDE | btn::MISC, ..Default::default() });
         assert_eq!(r.thumb_ly, 0); // up = 0 on PlayStation
         assert_eq!(r.trigger_l, 255);

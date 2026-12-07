@@ -136,7 +136,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn numeros_de_ioctl_son_los_del_kernel() {
+    fn ioctl_numbers_match_the_kernel() {
         assert_eq!(EVIOCGRAB, 0x4004_4590);
         assert_eq!(UI_DEV_CREATE, 0x5501);
         assert_eq!(UI_DEV_DESTROY, 0x5502);
@@ -146,14 +146,14 @@ mod tests {
     }
 
     #[test]
-    fn tamano_de_uinput_user_dev() {
+    fn uinput_user_dev_size() {
         // 80 (name) + 8 (input_id) + 4 (ff_effects_max) + 4 × 64 × 4 (axes) = 1116
         assert_eq!(std::mem::size_of::<UinputUserDev>(), 1116);
         assert_eq!(UinputUserDev::zeroed().as_bytes().len(), 1116);
     }
 
     #[test]
-    fn nombre_se_recorta_y_termina_en_nul() {
+    fn name_is_truncated_and_nul_terminated() {
         let mut n = [0xFFu8; 80];
         fill_name(&mut n, "Microsoft X-Box 360 pad");
         assert_eq!(&n[..23], b"Microsoft X-Box 360 pad");
@@ -165,7 +165,7 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn tamano_de_input_event_en_linux() {
+    fn input_event_size_on_linux() {
         // 64 bits: 8 + 8 + 2 + 2 + 4 = 24; 32 bits: 4 + 4 + 8 = 16
         assert_eq!(std::mem::size_of::<InputEvent>(), 2 * std::mem::size_of::<c_long>() + 8);
         let e = InputEvent::new(EV_KEY, BTN_SOUTH, 1);

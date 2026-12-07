@@ -17,18 +17,18 @@ Cloakpad is built on HidHide (hides the real controller) and ViGEmBus (creates t
 
 - [README.md](README.md): what it does, install, usage (English).
 - [README.es.md](README.es.md): the same in Spanish.
-- [CONTRIBUTING.md](CONTRIBUTING.md): build, tests, adding a language, a controller or a library profile (Spanish; English welcome).
+- [CONTRIBUTING.md](CONTRIBUTING.md): build, tests, adding a language, a controller or a library profile.
 - [profiles/README.md](profiles/README.md): format and honesty rules of the profile library (English).
 - [SECURITY.md](SECURITY.md): reporting vulnerabilities.
 
 ## Technical notes
 
-- [docs/FUNCIONES.md](docs/FUNCIONES.md): rumble, turbo, Shift layers, gyro internals (Spanish).
-- [docs/PLATAFORMAS.md](docs/PLATAFORMAS.md): Windows and Linux backends.
-- [docs/FEEDBACK-Y-PRIVACIDAD.md](docs/FEEDBACK-Y-PRIVACIDAD.md): what is logged, what is never sent.
+- [docs/FEATURES.md](docs/FEATURES.md): rumble, turbo, Shift layers, gyro internals.
+- [docs/PLATFORMS.md](docs/PLATFORMS.md): Windows and Linux backends.
+- [docs/FEEDBACK-AND-PRIVACY.md](docs/FEEDBACK-AND-PRIVACY.md): what is logged, what is never sent.
 - [docs/RELEASE.md](docs/RELEASE.md): release process.
 
 ## Optional
 
 - [crates/cloakpad-app/ui/I18N.md](crates/cloakpad-app/ui/I18N.md): UI localization (8 languages).
-- [docs/LICENCIA-OPCIONES.md](docs/LICENCIA-OPCIONES.md): license options (the project is MIT OR Apache-2.0).
+- [LICENSE-MIT](LICENSE-MIT) / [LICENSE-APACHE](LICENSE-APACHE): the project is MIT OR Apache-2.0.

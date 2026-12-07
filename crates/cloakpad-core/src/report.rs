@@ -242,12 +242,12 @@ mod tests {
         let s = settings_with_profile();
         let log = vec![format!("2026-12-07 10:00:00.000Z INFO  Profile {} active", applog::proc_tag("secret.exe"))];
         let red = Redactor::default();
-        let sin = build(&input(&s, &[dev()], &[], &log, false), &red);
-        assert!(!sin.contains("secret") && !sin.contains("My game"), "{sin}");
-        assert!(sin.contains("<process omitted>") && sin.contains("omitted"));
-        let con = build(&input(&s, &[dev()], &[], &log, true), &red);
-        assert!(con.contains("secret.exe") && con.contains("My secret game"));
-        assert!(!con.contains("[[proc:"));
+        let without_procs = build(&input(&s, &[dev()], &[], &log, false), &red);
+        assert!(!without_procs.contains("secret") && !without_procs.contains("My game"), "{without_procs}");
+        assert!(without_procs.contains("<process omitted>") && without_procs.contains("omitted"));
+        let with_procs = build(&input(&s, &[dev()], &[], &log, true), &red);
+        assert!(with_procs.contains("secret.exe") && with_procs.contains("My secret game"));
+        assert!(!with_procs.contains("[[proc:"));
     }
 
     #[test]

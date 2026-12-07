@@ -1,3 +1,7 @@
+/* English: the SOURCE language and source of truth. Every other language must have EXACTLY these keys and the same
+   {placeholders} (I18N.selfTest() / tools/check-i18n.js check it). Plurals: "x.one"/"x.other" keys, chosen from {n}.
+   The 'm.*' and 'd.*' keys are the exact sentences emitted by Rust (see ui/I18N.md): do not reword them without
+   changing the Rust source. */
 I18N.add('en', {
   'win.min': 'Minimize', 'win.max': 'Maximize', 'win.close': 'Close',
   'ui.settings': 'Settings',
@@ -42,7 +46,7 @@ I18N.add('en', {
 
   'adv.title': 'Advanced',
   'tab.general': 'General', 'tab.sticks': 'Sticks', 'tab.buttons': 'Buttons', 'tab.profiles': 'Profiles', 'tab.expert': 'Expert',
-  // ── giroscopio ──
+  // ── gyroscope ──
   'tab.gyro': 'Gyro',
   'gy.title': 'Gyroscope',
   'gy.hint': 'Use the controller\'s motion to aim. Choose what it does and tune it; it applies while Cloak is active.',
@@ -240,11 +244,12 @@ I18N.add('en', {
   'm.urlDenied': 'Address not allowed.',
   'm.browserFail': 'Couldn’t open the browser: {1}',
   'm.joyFail': 'Couldn’t open joy.cpl: {1}',
+  'm.logsCreateFail': 'Couldn’t create the logs folder: {1}',
+  'm.logsOpenFail': 'Couldn’t open the logs folder: {1}',
   'm.jsonBad': 'Invalid JSON: {1}',
   'm.notCloakpad': 'The text doesn’t look like a Cloakpad configuration (output, tuning and profiles are missing).',
   'm.regOpen': 'couldn’t open the registry (error {1})',
   'm.regErr': 'registry error {1}',
-  'm.onlyWindows': 'Windows only',
   'm.genericPad': 'Generic controller', 'm.genericPadId': 'Generic controller ({1})',
   'm.probeCopy': 'couldn’t copy the executable: {1}', 'm.probeLaunch': 'couldn’t launch the test: {1}',
   'm.probeSlow': 'the test took too long', 'm.probeCode': 'the test ended with an unexpected code ({1})',

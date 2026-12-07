@@ -176,7 +176,7 @@ mod tests {
     const UHID: &str = "/sys/devices/virtual/misc/uhid/0003:054C:09CC.0009";
 
     #[test]
-    fn id_y_nombre() {
+    fn id_and_name() {
         assert_eq!(id_from_sysfs_path(USB).unwrap(), "1-2:1.0/0003:054C:09CC.0005");
         assert_eq!(hid_name("1-2:1.0/0003:054C:09CC.0005"), "0003:054C:09CC.0005");
         assert_eq!(id_from_sysfs_path(BT).unwrap(), "hci0:11/0005:057E:2009.0007");
@@ -187,7 +187,7 @@ mod tests {
     }
 
     #[test]
-    fn la_clave_agrupa_interfaces_usb_pero_no_mandos_bluetooth() {
+    fn key_groups_usb_interfaces_but_not_bluetooth_pads() {
         let a = "1-2:1.0/0003:054C:09CC.0005";
         let b = "1-2:1.1/0003:054C:09CC.0006";
         let c = "1-3:1.0/0003:054C:09CC.0007";
@@ -200,14 +200,14 @@ mod tests {
     }
 
     #[test]
-    fn dispositivos_virtuales() {
+    fn virtual_devices() {
         assert!(path_is_virtual(UHID));
         assert!(!path_is_virtual(USB));
         assert!(!path_is_virtual(BT));
     }
 
     #[test]
-    fn nombre_de_hidraw() {
+    fn hidraw_name_parsing() {
         assert_eq!(hidraw_name("/dev/hidraw3"), Some("hidraw3"));
         assert_eq!(hidraw_name("/dev/hidraw"), None);
         assert_eq!(hidraw_name("/dev/input/event3"), None);
@@ -215,7 +215,7 @@ mod tests {
     }
 
     #[test]
-    fn bitmap_de_capacidades() {
+    fn capability_bitmap() {
         // BTN_SOUTH = 0x130 = 304 → with 64-bit words: 5th from the end, bit 48
         assert!(bitmap_has("1000000000000 0 0 0 0", 304, 64)); // 0x1000000000000 = 1 << 48
         assert!(!bitmap_has("10000 0 0 0 0", 304, 64)); // only bit 16

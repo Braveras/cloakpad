@@ -43,7 +43,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn la_regla_cubre_uinput_evdev_y_hidraw_con_uaccess() {
+    fn rule_covers_uinput_evdev_and_hidraw_with_uaccess() {
         for needle in ["KERNEL==\"uinput\"", "SUBSYSTEM==\"input\", KERNEL==\"event*\"", "KERNEL==\"hidraw*\"", "TAG+=\"uaccess\"", "057e", "054c"] {
             assert!(UDEV_RULES.contains(needle), "missing {needle}");
         }
@@ -54,7 +54,7 @@ mod tests {
     }
 
     #[test]
-    fn mensajes_accionables_en_espanol() {
+    fn actionable_messages() {
         assert!(uinput_advice(ErrorKind::NotFound).contains("modprobe uinput"));
         let p = uinput_advice(ErrorKind::PermissionDenied);
         assert!(p.contains("99-cloakpad.rules") && p.contains("udevadm"));

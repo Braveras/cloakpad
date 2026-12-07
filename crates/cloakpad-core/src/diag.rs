@@ -64,7 +64,7 @@ pub fn run(f: &Facts) -> Vec<Check> {
     out.extend(crate::platform::backend_checks(f));
 
     if f.pending_backup && f.emulating.is_none() {
-        let mut ch = c(Level::Warn, "Configuración de HidHide pendiente", "Quedó sin restaurar de una sesión anterior (cierre brusco).");
+        let mut ch = c(Level::Warn, "Pending HidHide configuration", "It was left unrestored from a previous session (abrupt exit).");
         ch.fix = Some("restore");
         out.push(ch);
     }
@@ -73,24 +73,24 @@ pub fn run(f: &Facts) -> Vec<Check> {
     if !found.is_empty() {
         out.push(c(
             Level::Warn,
-            "Otro programa de mandos en marcha",
-            format!("{} puede crear entradas duplicadas. Ciérralo mientras usas Cloakpad.", found.join(", ")),
+            "Another controller program is running",
+            format!("{} may create duplicate inputs. Close it while using Cloakpad.", found.join(", ")),
         ));
     }
     if f.running.contains("steam.exe") {
         out.push(c(
             Level::Info,
-            "Steam abierto",
-            "Steam Input puede reasignar mandos por su cuenta. Si ves el mando doble solo en Steam, desactiva Steam Input para ese juego.",
+            "Steam is open",
+            "Steam Input can remap controllers on its own. If you only see a doubled controller in Steam, turn off Steam Input for that game.",
         ));
     }
 
     if !f.pad_connected {
-        out.push(c(Level::Info, "Mando", "No hay ningún mando físico conectado."));
+        out.push(c(Level::Info, "Controller", "No physical controller is connected."));
     } else if let Some((vid, pid)) = f.emulating {
         out.extend(crate::platform::visibility_checks(vid, pid));
     } else {
-        out.push(c(Level::Info, "Prueba de mando oculto", "Activa Cloak para comprobar que el mando físico queda oculto."));
+        out.push(c(Level::Info, "Hidden controller test", "Turn on Cloak to check that the physical controller gets hidden."));
     }
     out
 }

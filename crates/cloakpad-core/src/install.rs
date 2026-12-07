@@ -218,7 +218,7 @@ pub fn check_signature(sig: &SignatureInfo, expected_publisher: &str) -> Result<
     }
     match subject_cn(&sig.subject) {
         Some(cn) if cn == expected_publisher => Ok(()),
-        Some(cn) => Err(InstallError::BadSignature(format!("editor inesperado: {cn}"))),
+        Some(cn) => Err(InstallError::BadSignature(format!("unexpected publisher: {cn}"))),
         None => Err(InstallError::BadSignature("the signature names no publisher".into())),
     }
 }
@@ -387,7 +387,7 @@ impl Backend for System {
                 h => { let _ = std::fs::remove_file(dest); return Err(InstallError::Network(format!("HTTP {h}"))); }
             }
         }
-        Err(InstallError::Network("demasiadas redirecciones".into()))
+        Err(InstallError::Network("too many redirects".into()))
     }
 
     fn verify(&self, file: &Path) -> Result<SignatureInfo, InstallError> {
@@ -403,7 +403,7 @@ impl Backend for System {
         if code != 0 { return Err(InstallError::BadSignature(format!("the check failed ({code}): {}", err.lines().next().unwrap_or("")))); }
         #[derive(Deserialize)]
         struct R { status: String, subject: String, sha256: String }
-        let r: R = serde_json::from_str(out.trim()).map_err(|e| InstallError::BadSignature(format!("respuesta ilegible: {e}")))?;
+        let r: R = serde_json::from_str(out.trim()).map_err(|e| InstallError::BadSignature(format!("unreadable response: {e}")))?;
         Ok(SignatureInfo { status: r.status, subject: r.subject, sha256: r.sha256 })
     }
 
@@ -693,7 +693,7 @@ mod tests {
         let cmd = sys32("cmd.exe"); // signed by Microsoft (system catalog): "Valid" but not Nefarius
         let sig = System.verify(&cmd).unwrap();
         assert_eq!(sig.status, "Valid", "{sig:?}");
-        assert!(matches!(check_signature(&sig, PUBLISHER), Err(InstallError::BadSignature(m)) if m.contains("editor inesperado")));
+        assert!(matches!(check_signature(&sig, PUBLISHER), Err(InstallError::BadSignature(m)) if m.contains("unexpected publisher")));
     }
 
     #[cfg(windows)]

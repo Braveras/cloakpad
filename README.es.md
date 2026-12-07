@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/morfeo.webp" width="62%" alt="El dibujo del mando se transforma de Switch Pro a Xbox y a PlayStation y vuelve: carcasa, sticks, cruceta, botones, hombros y gatillos se mueven a su sitio">
+  <img src="docs/img/morph.webp" width="62%" alt="El dibujo del mando se transforma de Switch Pro a Xbox y a PlayStation y vuelve: carcasa, sticks, cruceta, botones, hombros y gatillos se mueven a su sitio">
 </p>
 <p align="center"><sub>Grabación real de la app: al activar Cloak, tu mando se transforma en el que verán los juegos.</sub></p>
 
@@ -34,16 +34,16 @@ DualShock 4 virtual** con tus ajustes aplicados. Usa un Switch Pro en juegos que
 ## Capturas
 
 <p align="center">
-  <img src="docs/img/principal-nintendo.png" width="32%" alt="Pantalla principal con mando de tipo Nintendo">
-  <img src="docs/img/principal-xbox.png" width="32%" alt="Pantalla principal con mando de tipo Xbox">
-  <img src="docs/img/principal-playstation.png" width="32%" alt="Pantalla principal con mando de tipo PlayStation">
+  <img src="docs/img/main-nintendo.png" width="32%" alt="Pantalla principal con mando de tipo Nintendo">
+  <img src="docs/img/main-xbox.png" width="32%" alt="Pantalla principal con mando de tipo Xbox">
+  <img src="docs/img/main-playstation.png" width="32%" alt="Pantalla principal con mando de tipo PlayStation">
 </p>
 <details>
 <summary>Más capturas</summary>
 <p align="center">
-  <img src="docs/img/ajustes.png" width="32%" alt="Panel de ajustes">
-  <img src="docs/img/giroscopio.png" width="32%" alt="Pestaña de giroscopio con el visor en vivo">
-  <img src="docs/img/asistente.png" width="32%" alt="Asistente de primer uso">
+  <img src="docs/img/settings.png" width="32%" alt="Panel de ajustes">
+  <img src="docs/img/gyroscope.png" width="32%" alt="Pestaña de giroscopio con el visor en vivo">
+  <img src="docs/img/wizard.png" width="32%" alt="Asistente de primer uso">
 </p>
 <sub>Las capturas están en inglés; la aplicación sigue el idioma de tu sistema (8 disponibles).</sub>
 </details>

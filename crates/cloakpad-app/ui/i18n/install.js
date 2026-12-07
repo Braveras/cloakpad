@@ -1,6 +1,6 @@
-/* Cadenas de «Instalar por mí» (asistente de primer uso). Fichero aparte para no mezclarse con es.js & co.
-   Mismas reglas que el resto (ver ui/I18N.md): es es la fuente, todas las claves en los 8 idiomas, mismos {marcadores}.
-   Los códigos inst.ok.* / inst.err.* salen de core/src/install.rs (InstallError::code y Outcome::status). */
+/* Strings of "Install for me" (first-run wizard). Separate file so it does not mix with en.js & co.
+   Same rules as the rest (see ui/I18N.md): en is the source, every key in the 8 languages, same {placeholders}.
+   The inst.ok.* / inst.err.* codes come from core/src/install.rs (InstallError::code and Outcome::status). */
 I18N.add('es', {
   'inst.btn': 'Instalar por mí',
   'inst.note': '«Instalar por mí» descarga el instalador oficial desde GitHub (es la única conexión que hace Cloakpad y solo ocurre al pulsarlo), comprueba su firma digital y te pedirá permiso de administrador. No se ejecuta nada si la firma no es válida.',

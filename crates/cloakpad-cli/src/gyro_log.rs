@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 /// Columns of the CSV data file (`M` lines are samples and `R` lines the summary of each test).
-pub const CSV_HEADER: &str = "tipo,paso,prueba,intento,t_ms,gyro_x,gyro_y,gyro_z,raw_gx,raw_gy,raw_gz,acc_x,acc_y,acc_z,dt_ms,ang_x,ang_y,ang_z,duracion_s,pico_dps";
+pub const CSV_HEADER: &str = "type,step,test,attempt,t_ms,gyro_x,gyro_y,gyro_z,raw_gx,raw_gy,raw_gz,acc_x,acc_y,acc_z,dt_ms,ang_x,ang_y,ang_z,duration_s,peak_dps";
 
 struct Session {
     log: Option<File>,
@@ -90,7 +90,7 @@ pub fn init() -> Result<(PathBuf, PathBuf), String> {
     let dir = PathBuf::from("logs");
     std::fs::create_dir_all(&dir).map_err(|e| format!("could not create the logs folder: {e}"))?;
     let dir = absolute(&dir);
-    let (log_path, csv_path) = (dir.join(format!("gyro-test-resultado-{stamp}.txt")), dir.join(format!("gyro-test-datos-{stamp}.csv")));
+    let (log_path, csv_path) = (dir.join(format!("gyro-test-result-{stamp}.txt")), dir.join(format!("gyro-test-data-{stamp}.csv")));
     let log = File::create(&log_path).map_err(|e| format!("could not create {}: {e}", log_path.display()))?;
     let mut csv = File::create(&csv_path).map_err(|e| format!("could not create {}: {e}", csv_path.display()))?;
     let _ = writeln!(csv, "{CSV_HEADER}");
@@ -135,7 +135,7 @@ pub fn csv_begin(step: u8, id: &str, name: &str) {
         s.last_t = None;
         *n
     }).unwrap_or(1);
-    csv_line(&format!("# PRUEBA paso={step} id={id} intento={attempt} nombre={}", name.replace(',', ";")));
+    csv_line(&format!("# TEST step={step} id={id} attempt={attempt} name={}", name.replace(',', ";")));
 }
 
 /// One sample (one controller report): `t_ms` since the start of the test, calibrated gyro (deg/s, bias removed),

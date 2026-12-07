@@ -1,8 +1,8 @@
-/* Español (idioma base y fuente de verdad). Las demás lenguas deben tener EXACTAMENTE estas claves
-   (I18N.selfTest() lo comprueba). Marcadores: {nombre} se sustituye; claves "x.one"/"x.other" son plurales
-   (se elige según {n}). */
+/* Spanish translation. The source of truth is en.js: every language must have EXACTLY the same keys as en.js
+   (I18N.selfTest() checks it). Placeholders: {name} is substituted; "x.one"/"x.other" keys are plurals
+   (chosen from {n}). */
 I18N.add('es', {
-  // ── ventana y pantalla principal ──
+  // ── window and main screen ──
   'win.min': 'Minimizar', 'win.max': 'Maximizar', 'win.close': 'Cerrar',
   'ui.settings': 'Ajustes',
   'rec.ok': 'Entendido',
@@ -16,7 +16,7 @@ I18N.add('es', {
   'bat.aria': 'Batería del mando: {n} %', 'bat.charging': ', cargando',
   'err.prefix': 'Error: {e}',
 
-  // ── notas de la pantalla principal ──
+  // ── main-screen notes ──
   'note.crashed': 'Error interno: reinicia Cloakpad. Tu mando físico vuelve a estar visible.',
   'note.missing': 'Falta un componente de Windows ({list}). Instálalo y reinicia Cloakpad; tu mando sigue funcionando mientras tanto.',
   'note.waitEnabled': 'Se activará en cuanto conectes el mando.',
@@ -27,7 +27,7 @@ I18N.add('es', {
   'note.activating': 'Activando…',
   'note.ready': 'Listo. Al activar, tu mando se oculta y los juegos verán un mando {out}. Tú lo sigues usando igual.',
 
-  // ── asistente de primer uso ──
+  // ── first-run wizard ──
   'wz.step': 'Paso {n} de 3', 'wz.closetip': 'Cerrar (Esc)', 'wz.closearia': 'Cerrar el asistente',
   'wz.p0.title': 'Componentes de Windows',
   'wz.p0.text': 'Cloakpad necesita dos componentes gratuitos: HidHide oculta tu mando real y ViGEmBus crea el mando virtual. Instálalos y reinicia Cloakpad.',
@@ -46,10 +46,10 @@ I18N.add('es', {
   'joy.btn': 'Comprobar en Windows',
   'wz.back': 'Atrás', 'wz.next': 'Siguiente', 'wz.start': 'Empezar',
 
-  // ── panel de ajustes ──
+  // ── settings panel ──
   'adv.title': 'Avanzado',
   'tab.general': 'General', 'tab.sticks': 'Sticks', 'tab.buttons': 'Botones', 'tab.profiles': 'Perfiles', 'tab.expert': 'Experto',
-  // ── giroscopio ──
+  // ── gyroscope ──
   'tab.gyro': 'Giroscopio',
   'gy.title': 'Giroscopio',
   'gy.hint': 'Usa el movimiento del mando para apuntar. Elige qué hace y ajústalo; se aplica mientras Cloak está activo.',
@@ -129,7 +129,7 @@ I18N.add('es', {
   'cal.auto': 'Calibrar el centro automáticamente', 'cal.auto.s': 'Al conectar el mando (solo Switch Pro)',
   'cal.go': 'Recalibrar sticks ahora',
 
-  // Botones
+  // Buttons
   'bt.swaps': 'Atajos de intercambio',
   'bt.swapab': 'Intercambiar A ↔ B', 'bt.swapab.s': 'Los botones inferior y derecho de la cruz',
   'bt.swapxy': 'Intercambiar X ↔ Y', 'bt.swapxy.s': 'Los botones izquierdo y superior',
@@ -147,7 +147,7 @@ I18N.add('es', {
   'btn.l3': 'Clic stick izq.', 'btn.r3': 'Clic stick der.',
   'btn.up': 'Cruceta ↑', 'btn.down': 'Cruceta ↓', 'btn.left': 'Cruceta ←', 'btn.right': 'Cruceta →',
 
-  // Perfiles
+  // Profiles
   'pf.title': 'Perfiles por juego',
   'pf.hint': 'Con un perfil, Cloak se activa solo mientras el juego está abierto (y se apaga al cerrarlo). Cada juego puede usar otra salida y sus propios ajustes de sticks y botones (elígelos arriba en «Ajustes de»).',
   'pf.empty': 'Aún no hay perfiles.',
@@ -163,7 +163,7 @@ I18N.add('es', {
   'pf.exe.ph': 'o escribe el .exe (p. ej. eldenring.exe)', 'pf.exe.add': 'Añadir',
   'pf.searching': 'Buscando…', 'pf.noapps': 'No hay más programas con ventana abierta.', 'pf.listfail': 'No se pudo listar: {e}',
 
-  // Experto
+  // Expert
   'ex.monitor': 'Monitor en vivo',
   'ex.monitor.hint': 'Morado = pulsado en tu mando · borde verde = pulsado para los juegos (tras remapeo).',
   'mon.l': 'Stick izq.', 'mon.r': 'Stick der.',
@@ -211,7 +211,7 @@ I18N.add('es', {
   'ex.importconfirm': 'Esto reemplaza tus ajustes de botones y tus perfiles por los del texto. ¿Continuar?',
   'ex.imported.one': 'Importado ({n} perfil).', 'ex.imported.other': 'Importado ({n} perfiles).',
 
-  // ── mensajes del motor (Rust) ──
+  // ── engine messages (Rust): translations of the English sentences in en.js ──
   'm.restorePrevFail': 'No se pudo restaurar HidHide de una sesión anterior: {1}',
   'm.restorePrevOk': 'Se restauró la configuración de HidHide de una sesión anterior.',
   'm.badExitOk': 'Cloakpad se cerró mal la última vez; tu mando se ha restaurado.',
@@ -253,15 +253,16 @@ I18N.add('es', {
   'm.urlDenied': 'Dirección no permitida.',
   'm.browserFail': 'No se pudo abrir el navegador: {1}',
   'm.joyFail': 'No se pudo abrir joy.cpl: {1}',
+  'm.logsCreateFail': 'No se pudo crear la carpeta de registros: {1}',
+  'm.logsOpenFail': 'No se pudo abrir la carpeta de registros: {1}',
   'm.jsonBad': 'JSON no válido: {1}',
   'm.notCloakpad': 'El texto no parece una configuración de Cloakpad (faltan output, tuning y profiles).',
   'm.regOpen': 'no se pudo abrir el registro (error {1})',
   'm.regErr': 'error de registro {1}',
-  'm.onlyWindows': 'solo Windows',
   'm.genericPad': 'Mando genérico', 'm.genericPadId': 'Mando genérico ({1})',
   'm.probeCopy': 'no se pudo copiar el ejecutable: {1}', 'm.probeLaunch': 'no se pudo lanzar la prueba: {1}',
   'm.probeSlow': 'la prueba tardó demasiado', 'm.probeCode': 'la prueba terminó con un código inesperado ({1})',
-  // diagnóstico: títulos y detalles
+  // diagnostics: titles and details
   'd.diag': 'Diagnóstico',
   'd.hhOk': 'Instalado y accesible.',
   'd.hhNo': 'No se puede acceder. Instálalo o reinicia el equipo si acabas de instalarlo.',

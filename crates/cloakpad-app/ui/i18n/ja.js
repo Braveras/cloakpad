@@ -42,7 +42,7 @@ I18N.add('ja', {
 
   'adv.title': '詳細設定',
   'tab.general': '一般', 'tab.sticks': 'スティック', 'tab.buttons': 'ボタン', 'tab.profiles': 'プロファイル', 'tab.expert': '上級者',
-  // ── giroscopio ──
+  // ── gyroscope ──
   'tab.gyro': 'ジャイロ',
   'gy.title': 'ジャイロスコープ',
   'gy.hint': 'コントローラーの動きでエイムします。動作を選んで調整してください。Cloak が有効な間だけ適用されます。',
@@ -240,11 +240,12 @@ I18N.add('ja', {
   'm.urlDenied': '許可されていないアドレスです。',
   'm.browserFail': 'ブラウザーを開けませんでした：{1}',
   'm.joyFail': 'joy.cpl を開けませんでした：{1}',
+  'm.logsCreateFail': 'ログフォルダーを作成できませんでした：{1}',
+  'm.logsOpenFail': 'ログフォルダーを開けませんでした：{1}',
   'm.jsonBad': 'JSON が正しくありません：{1}',
   'm.notCloakpad': 'Cloakpad の設定ではないようです（output、tuning、profiles がありません）。',
   'm.regOpen': 'レジストリを開けませんでした（エラー {1}）',
   'm.regErr': 'レジストリエラー {1}',
-  'm.onlyWindows': 'Windows のみ対応',
   'm.genericPad': '汎用コントローラー', 'm.genericPadId': '汎用コントローラー ({1})',
   'm.probeCopy': '実行ファイルをコピーできませんでした：{1}', 'm.probeLaunch': 'テストを起動できませんでした：{1}',
   'm.probeSlow': 'テストに時間がかかりすぎました', 'm.probeCode': 'テストが予期しないコードで終了しました（{1}）',

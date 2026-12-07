@@ -27,14 +27,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn windows_usa_appdata() {
+    fn windows_uses_appdata() {
         assert_eq!(config_dir_appdata(Some("C:/Users/a/AppData/Roaming")), PathBuf::from("C:/Users/a/AppData/Roaming").join("cloakpad"));
         assert_eq!(config_dir_appdata(None), PathBuf::from(".").join("cloakpad"));
         assert_eq!(config_dir_appdata(Some("")), PathBuf::from(".").join("cloakpad"));
     }
 
     #[test]
-    fn linux_prefiere_xdg_y_cae_a_home() {
+    fn linux_prefers_xdg_and_falls_back_to_home() {
         assert_eq!(config_dir_xdg(Some("/x/cfg"), Some("/home/a")), PathBuf::from("/x/cfg").join("cloakpad"));
         assert_eq!(config_dir_xdg(None, Some("/home/a")), PathBuf::from("/home/a").join(".config").join("cloakpad"));
         // relative or empty XDG: ignored

@@ -124,21 +124,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn copia_completa_se_interpreta() {
+    fn complete_backup_is_parsed() {
         let t = "active=false\ninverse=true\nW \\Device\\A\nW \\Device\\B\nB HID\\X\nEND\n";
         let b = parse_backup(t).unwrap();
         assert_eq!(b, Backup { whitelist: vec!["\\Device\\A".into(), "\\Device\\B".into()], blacklist: vec!["HID\\X".into()], active: false, inverse: true });
     }
 
     #[test]
-    fn copia_vacia_pero_completa_es_valida() {
+    fn empty_but_complete_backup_is_valid() {
         // empty lists are legitimate (the user had nothing): restoring = leaving them empty
         let b = parse_backup("active=true\ninverse=false\nEND\n").unwrap();
         assert!(b.whitelist.is_empty() && b.blacklist.is_empty() && b.active && !b.inverse);
     }
 
     #[test]
-    fn copia_incompleta_se_detecta() {
+    fn incomplete_backup_is_detected() {
         assert!(parse_backup("active=true\ninverse=false\nW \\Device\\A\n").is_none());
         assert!(parse_backup("").is_none());
     }

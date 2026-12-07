@@ -73,7 +73,7 @@ pub fn list(api: &HidApi) -> Vec<DeviceInfo> {
         let model = model_for(vid, pid).unwrap_or(PadModel::Generic);
         let name = match (model, d.product_string().map(str::trim)) {
             (PadModel::Generic, Some(s)) if !s.is_empty() => s.to_string(),
-            (PadModel::Generic, _) => format!("Mando genérico ({vid:04X}:{pid:04X})"),
+            (PadModel::Generic, _) => format!("Generic controller ({vid:04X}:{pid:04X})"),
             (m, _) => m.name().to_string(),
         };
         let bus = bus_of(d, &id);

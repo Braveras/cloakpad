@@ -77,7 +77,7 @@ correct object is to configure a profile in the app and use **Share** on it (see
 
 ## Validation
 
-`cargo test --workspace` runs `library::tests::todos_los_perfiles_de_la_biblioteca_son_validos`, which loads **every**
+`cargo test --workspace` runs `library::tests::all_library_profiles_are_valid`, which loads **every**
 `profiles/*.json`, and fails with the file name and the reason if one does not parse, has unknown fields or
 out-of-range values, has an invalid or duplicated process name or id, or has a file name different from `<id>.json`.
 

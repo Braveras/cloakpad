@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permisos de la ventana principal (barra de título propia)",
+  "description": "Permissions of the main window (custom title bar)",
   "windows": ["main"],
   "permissions": [
     "core:default",

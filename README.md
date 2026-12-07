@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/morfeo.webp" width="62%" alt="The controller drawing morphs from Switch Pro to Xbox to PlayStation and back: shape, sticks, d-pad, buttons, bumpers and triggers move into place">
+  <img src="docs/img/morph.webp" width="62%" alt="The controller drawing morphs from Switch Pro to Xbox to PlayStation and back: shape, sticks, d-pad, buttons, bumpers and triggers move into place">
 </p>
 <p align="center"><sub>Real recording of the app: when Cloak turns on, your controller morphs into what games will see.</sub></p>
 
@@ -34,16 +34,16 @@ twice" problem, and get per-game profiles, gyro aiming, remapping and rumble, al
 ## Screenshots
 
 <p align="center">
-  <img src="docs/img/principal-nintendo.png" width="32%" alt="Main screen, Nintendo-style controller">
-  <img src="docs/img/principal-xbox.png" width="32%" alt="Main screen, Xbox-style controller">
-  <img src="docs/img/principal-playstation.png" width="32%" alt="Main screen, PlayStation-style controller">
+  <img src="docs/img/main-nintendo.png" width="32%" alt="Main screen, Nintendo-style controller">
+  <img src="docs/img/main-xbox.png" width="32%" alt="Main screen, Xbox-style controller">
+  <img src="docs/img/main-playstation.png" width="32%" alt="Main screen, PlayStation-style controller">
 </p>
 <details>
 <summary>More screenshots</summary>
 <p align="center">
-  <img src="docs/img/ajustes.png" width="32%" alt="Settings panel">
-  <img src="docs/img/giroscopio.png" width="32%" alt="Gyro tab with the live view">
-  <img src="docs/img/asistente.png" width="32%" alt="First-run wizard">
+  <img src="docs/img/settings.png" width="32%" alt="Settings panel">
+  <img src="docs/img/gyroscope.png" width="32%" alt="Gyro tab with the live view">
+  <img src="docs/img/wizard.png" width="32%" alt="First-run wizard">
 </p>
 <sub>Screenshots are in English; the app follows your system language (8 available).</sub>
 </details>

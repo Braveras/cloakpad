@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you. If you can open a pull request, it is faster: see [`profiles/README.md`](../blob/main/profiles/README.md).
+        Thank you. If you can open a pull request, it is faster: see [`profiles/README.md`](../blob/master/profiles/README.md).
         Here you can propose a profile even if you cannot make the PR.
         **Be honest about what you tested:** if you have not really tested it, say so; it will be added as an "untested template".
   - type: input

@@ -133,7 +133,7 @@ impl PadModel {
         match self { PadModel::SwitchPro => "switchpro", PadModel::DualShock4 => "ds4", PadModel::DualSense => "dualsense", PadModel::Generic => "generic" }
     }
     pub fn name(self) -> &'static str {
-        match self { PadModel::SwitchPro => "Switch Pro Controller", PadModel::DualShock4 => "DualShock 4", PadModel::DualSense => "DualSense", PadModel::Generic => "Mando genérico" }
+        match self { PadModel::SwitchPro => "Switch Pro Controller", PadModel::DualShock4 => "DualShock 4", PadModel::DualSense => "DualSense", PadModel::Generic => "Generic controller" }
     }
     pub fn family(self) -> Family {
         match self { PadModel::SwitchPro => Family::Nintendo, PadModel::Generic => Family::Xbox, _ => Family::PlayStation }

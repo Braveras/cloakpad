@@ -176,7 +176,7 @@ pub fn load_files(files: &[(&str, &str)]) -> (Vec<Entry>, Vec<String>) {
     (ok, errs)
 }
 
-/// Archivos incrustados `(nombre, contenido)`.
+/// Embedded files `(name, content)`.
 pub fn embedded_files() -> &'static [(&'static str, &'static str)] { embedded::FILES }
 
 /// The embedded library (valid entries only; the CI test guarantees they are all of them).

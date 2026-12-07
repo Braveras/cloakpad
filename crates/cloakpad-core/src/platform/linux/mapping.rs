@@ -141,7 +141,7 @@ pub fn frame(kind: OutputKind, p: &PadState) -> Frame {
             keys: vec![
                 (BTN_SOUTH, pressed(p, btn::SOUTH)),
                 (BTN_EAST, pressed(p, btn::EAST)),
-                (BTN_NORTH, pressed(p, btn::WEST)), // Xbox X (izquierda) = BTN_X = 0x133
+                (BTN_NORTH, pressed(p, btn::WEST)), // Xbox X (left) = BTN_X = 0x133
                 (BTN_WEST, pressed(p, btn::NORTH)), // Xbox Y (up)        = BTN_Y = 0x134
                 (BTN_TL, pressed(p, btn::LB)),
                 (BTN_TR, pressed(p, btn::RB)),
@@ -219,7 +219,7 @@ mod tests {
     fn axis(f: &Frame, code: u16) -> i32 { f.abs.iter().find(|k| k.0 == code).unwrap().1 }
 
     #[test]
-    fn identidad_exacta_xbox360() {
+    fn exact_xbox360_identity() {
         let s = spec(OutputKind::Xbox360);
         assert_eq!((s.vendor, s.product, s.name), (0x045e, 0x028e, "Microsoft X-Box 360 pad"));
         assert_eq!(s.keys.len(), 11);
@@ -236,14 +236,14 @@ mod tests {
     }
 
     #[test]
-    fn identidad_dualshock4() {
+    fn dualshock4_identity() {
         let s = spec(OutputKind::DualShock4);
         assert_eq!((s.vendor, s.product), (0x054c, 0x09cc));
         assert!(s.abs.iter().all(|a| a.code >= ABS_HAT0X || (a.min, a.max) == (0, 255)));
     }
 
     #[test]
-    fn el_frame_tiene_una_entrada_por_capacidad_y_en_orden() {
+    fn frame_has_one_entry_per_capability_in_order() {
         for kind in [OutputKind::Xbox360, OutputKind::DualShock4] {
             let (s, f) = (spec(kind), frame(kind, &PadState::default()));
             assert_eq!(f.keys.iter().map(|k| k.0).collect::<Vec<_>>(), s.keys);
@@ -252,7 +252,7 @@ mod tests {
     }
 
     #[test]
-    fn todos_los_valores_caen_dentro_de_su_rango() {
+    fn all_values_fall_within_their_range() {
         let extremos = [
             PadState { buttons: u32::MAX, lt: 255, rt: 255, left: (-32768, -32768), right: (32767, 32767) },
             PadState { buttons: 0, lt: 0, rt: 0, left: (32767, 32767), right: (-32768, -32768) },
@@ -271,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn xbox_botones_de_cara_por_posicion() {
+    fn xbox_face_buttons_by_position() {
         let f = frame(OutputKind::Xbox360, &pad(btn::SOUTH));
         assert_eq!((key(&f, 0x130), key(&f, 0x131), key(&f, 0x133), key(&f, 0x134)), (1, 0, 0, 0)); // A
         // Xbox X (west) is code 0x133 (BTN_X) and Y (north) is 0x134 (BTN_Y)
@@ -280,13 +280,13 @@ mod tests {
     }
 
     #[test]
-    fn xbox_menu_hombros_y_sticks_pulsados() {
+    fn xbox_menu_shoulders_and_pressed_sticks() {
         let f = frame(OutputKind::Xbox360, &pad(btn::BACK | btn::START | btn::GUIDE | btn::LB | btn::RSTICK));
         assert_eq!((key(&f, BTN_SELECT), key(&f, BTN_START), key(&f, BTN_MODE), key(&f, BTN_TL), key(&f, BTN_THUMBR), key(&f, BTN_TR)), (1, 1, 1, 1, 1, 0));
     }
 
     #[test]
-    fn xbox_y_invertida_y_extremos_sin_desbordar() {
+    fn xbox_y_inverted_and_extremes_without_overflow() {
         let f = frame(OutputKind::Xbox360, &PadState { left: (1000, 32767), right: (-5, -32768), ..Default::default() });
         assert_eq!(axis(&f, ABS_X), 1000);
         assert_eq!(axis(&f, ABS_Y), -32767); // up = negative in evdev
@@ -295,7 +295,7 @@ mod tests {
     }
 
     #[test]
-    fn xbox_gatillos_digital_y_analogico() {
+    fn xbox_triggers_digital_and_analog() {
         let f = frame(OutputKind::Xbox360, &pad(btn::LT));
         assert_eq!((axis(&f, ABS_Z), axis(&f, ABS_RZ)), (255, 0));
         let f = frame(OutputKind::Xbox360, &PadState { rt: 90, ..Default::default() });
@@ -303,7 +303,7 @@ mod tests {
     }
 
     #[test]
-    fn cruceta_a_hat() {
+    fn dpad_to_hat_mapping() {
         let h = |b| { let f = frame(OutputKind::Xbox360, &pad(b)); (axis(&f, ABS_HAT0X), axis(&f, ABS_HAT0Y)) };
         assert_eq!(h(0), (0, 0));
         assert_eq!(h(btn::UP), (0, -1));
@@ -313,14 +313,14 @@ mod tests {
     }
 
     #[test]
-    fn ds4_reposo_centro_128_y_sin_botones() {
+    fn ds4_rest_center_128_and_no_buttons() {
         let f = frame(OutputKind::DualShock4, &PadState::default());
         assert_eq!((axis(&f, ABS_X), axis(&f, ABS_Y), axis(&f, ABS_Z), axis(&f, ABS_RZ)), (127, 128, 127, 128)); // ±1 from rounding
         assert!(f.keys.iter().all(|k| k.1 == 0));
     }
 
     #[test]
-    fn ds4_caras_gatillos_y_especiales() {
+    fn ds4_faces_triggers_and_specials() {
         assert_eq!(key(&frame(OutputKind::DualShock4, &pad(btn::WEST)), BTN_WEST), 1); // □
         assert_eq!(key(&frame(OutputKind::DualShock4, &pad(btn::NORTH)), BTN_NORTH), 1); // △
         let f = frame(OutputKind::DualShock4, &PadState { left: (0, 32767), lt: 255, buttons: btn::GUIDE | btn::MISC, ..Default::default() });
@@ -330,7 +330,7 @@ mod tests {
     }
 
     #[test]
-    fn ds4_derecho_y_gatillos_en_los_ejes_de_hid_sony() {
+    fn ds4_right_stick_and_triggers_on_sony_hid_axes() {
         let f = frame(OutputKind::DualShock4, &PadState { right: (32767, -32768), rt: 40, ..Default::default() });
         assert_eq!(axis(&f, ABS_Z), 255); // stick derecho X
         assert_eq!(axis(&f, ABS_RZ), 255); // right stick Y: down (-32768) → 255
@@ -338,7 +338,7 @@ mod tests {
     }
 
     #[test]
-    fn diff_emite_todo_la_primera_vez_y_luego_solo_cambios() {
+    fn diff_emits_everything_the_first_time_then_only_changes() {
         let a = frame(OutputKind::Xbox360, &PadState::default());
         let first = diff(None, &a);
         assert_eq!(first.len(), a.keys.len() + a.abs.len() + 1);

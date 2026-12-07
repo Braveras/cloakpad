@@ -42,7 +42,7 @@ I18N.add('zh-Hans', {
 
   'adv.title': '高级',
   'tab.general': '常规', 'tab.sticks': '摇杆', 'tab.buttons': '按键', 'tab.profiles': '配置文件', 'tab.expert': '专家',
-  // ── giroscopio ──
+  // ── gyroscope ──
   'tab.gyro': '陀螺仪',
   'gy.title': '陀螺仪',
   'gy.hint': '用手柄的动作来瞄准。选择它的作用并调整；仅在 Cloak 启用时生效。',
@@ -240,11 +240,12 @@ I18N.add('zh-Hans', {
   'm.urlDenied': '不允许访问该地址。',
   'm.browserFail': '无法打开浏览器：{1}',
   'm.joyFail': '无法打开 joy.cpl：{1}',
+  'm.logsCreateFail': '无法创建日志文件夹：{1}',
+  'm.logsOpenFail': '无法打开日志文件夹：{1}',
   'm.jsonBad': 'JSON 无效：{1}',
   'm.notCloakpad': '该文本看起来不是 Cloakpad 配置（缺少 output、tuning 和 profiles）。',
   'm.regOpen': '无法打开注册表（错误 {1}）',
   'm.regErr': '注册表错误 {1}',
-  'm.onlyWindows': '仅限 Windows',
   'm.genericPad': '通用手柄', 'm.genericPadId': '通用手柄 ({1})',
   'm.probeCopy': '无法复制可执行文件：{1}', 'm.probeLaunch': '无法启动测试：{1}',
   'm.probeSlow': '测试耗时过长', 'm.probeCode': '测试以意外的代码结束（{1}）',

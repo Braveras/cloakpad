@@ -1,7 +1,7 @@
-/* Biblioteca de perfiles: textos de la interfaz en los 8 idiomas + la propia interfaz (panel «Biblioteca», botón
-   «Compartir» y aviso de sugerencia). Va en un archivo aparte, cargado al FINAL de index.html (después del script
-   principal, del que usa h, call, toast, invoke…), para no mezclarse con el resto de la interfaz. Los textos de las
-   ENTRADAS (nombre, descripción, notas, etiquetas) vienen de profiles/*.json y están en inglés: son datos.
+/* Profile library: interface texts in the 8 languages + the interface itself ("Library" panel, "Share" button
+   and suggestion notice). It lives in a separate file, loaded LAST in index.html (after the main script, from
+   which it uses h, call, toast, invoke…), so it does not mix with the rest of the interface. The texts of the
+   ENTRIES (name, description, notes, tags) come from profiles/*.json and are in English: they are data.
    Claves nuevas: prefijo «lib.» (ver ui/I18N.md). */
 I18N.add('es', {
   'lib.btn': 'Biblioteca',
@@ -422,7 +422,7 @@ I18N.add('zh-Hans', {
   document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
 
   const state = { entries: [], q: '', tag: '', asking: null, conflict: null, scroll: 0, sharing: null, shareTab: 'text', share: null, loaded: false };
-  const later = new Set(); // «Ahora no»: solo hasta cerrar la aplicación
+  const later = new Set(); // "Not now": only until the application is closed
   const E = (id) => document.getElementById(id);
 
   // ── panel «Biblioteca» ──
@@ -535,7 +535,7 @@ I18N.add('zh-Hans', {
   }
   libBtn.onclick = () => { panel.hidden = !panel.hidden; if (!panel.hidden) refresh(); };
 
-  // ── «Compartir» por perfil ──
+  // ── per-profile "Share" ──
   function renderShare() {
     if (!state.sharing) { shareBox.hidden = true; return; }
     const { profile, data } = state.sharing;
@@ -579,7 +579,7 @@ I18N.add('zh-Hans', {
     try { state.sharing = { profile: p, data: await invoke('share_profile', { id: p.id }) }; state.shareTab = 'text'; renderShare(); shareBox.scrollIntoView({ block: 'nearest' }); }
     catch (e) { say(e); }
   }
-  // lo llama renderProfiles() (index.html) por cada fila de perfil
+  // called by renderProfiles() (index.html) for each profile row
   function decorate(row, p) {
     const b = h('button', { class: 'btn sm', title: t('lib.share.tip') }, t('lib.share'));
     b.onclick = () => openShare(p);
@@ -587,7 +587,7 @@ I18N.add('zh-Hans', {
     row.insertBefore(b, row.lastElementChild);
   }
 
-  // ── aviso discreto de sugerencia (solo con la ventana visible) ──
+  // ── discreet suggestion notice (only while the window is visible) ──
   const bar = h('div', { id: 'libsuggest', role: 'status', hidden: '' });
   document.body.append(bar);
   let shown = null;
@@ -610,7 +610,7 @@ I18N.add('zh-Hans', {
     try {
       const s = await invoke('library_suggest');
       if (s && !later.has(s.id)) showSuggest(s); else if (shown) hideSuggest();
-    } catch (e) { /* sin aviso: no es crítico */ }
+    } catch (e) { /* no notice: not critical */ }
   }
   setInterval(poll, 3000);
 

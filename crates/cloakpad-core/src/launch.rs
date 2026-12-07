@@ -14,7 +14,7 @@ pub fn url_allowed(url: &str) -> bool { ALLOWED_URLS.contains(&url) || crate::is
 
 /// Opens a URL from the closed list in the browser. Each platform uses its opener without going through a shell.
 pub fn open_url(url: &str) -> Result<(), String> {
-    if !url_allowed(url) { return Err("Dirección no permitida.".into()); }
+    if !url_allowed(url) { return Err("Address not allowed.".into()); }
     crate::platform::open_url_unchecked(url)
 }
 
@@ -27,12 +27,12 @@ pub fn open_game_controllers() -> Result<(), String> {
 /// Opens the logs folder in the file explorer. Only that folder: the interface passes no path.
 pub fn open_logs_folder() -> Result<(), String> {
     let dir = crate::applog::logs_dir();
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Could not create the logs folder: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn’t create the logs folder: {e}"))?;
     #[cfg(windows)]
     let r = std::process::Command::new("explorer.exe").arg(&dir).spawn();
     #[cfg(not(windows))]
     let r = std::process::Command::new("xdg-open").arg(&dir).spawn();
-    r.map(|_| ()).map_err(|e| format!("Could not open the logs folder: {e}"))
+    r.map(|_| ()).map_err(|e| format!("Couldn’t open the logs folder: {e}"))
 }
 
 #[cfg(test)]

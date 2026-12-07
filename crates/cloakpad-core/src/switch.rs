@@ -490,12 +490,12 @@ pub struct CalibReport {
 impl CalibReport {
     pub fn describe(&self) -> String {
         if self.samples < 3 {
-            return "No llegaron lecturas del mando: se usa el centro teórico.".into();
+            return "No controller readings arrived: using the theoretical center.".into();
         }
         let f = |name: &str, c: (f32, f32), ok: bool| {
-            if ok { format!("{name} ({:.0}, {:.0})", c.0, c.1) } else { format!("{name} ({:.0}, {:.0}) fuera de rango → centro teórico", c.0, c.1) }
+            if ok { format!("{name} ({:.0}, {:.0})", c.0, c.1) } else { format!("{name} ({:.0}, {:.0}) out of range → theoretical center", c.0, c.1) }
         };
-        format!("Centros medidos: {} · {}. Suelta los sticks al recalibrar.", f("izq", self.left, self.left_ok), f("der", self.right, self.right_ok))
+        format!("Measured centers: {} · {}. Release the sticks when recalibrating.", f("L", self.left, self.left_ok), f("R", self.right, self.right_ok))
     }
 }
 
@@ -741,12 +741,12 @@ mod tests {
     /// x (right) when on its edge with the right side up.
     #[test]
     fn canonical_axes_with_the_measured_postures() {
-        let plano = imu_axes([-0.17, 0.0, 1.0]);
-        assert!(plano[2] > 0.99 && plano[0].abs() < 0.01 && plano[1].abs() < 0.2, "{plano:?}");
+        let flat = imu_axes([-0.17, 0.0, 1.0]);
+        assert!(flat[2] > 0.99 && flat[0].abs() < 0.01 && flat[1].abs() < 0.2, "{flat:?}");
         let de_pie = imu_axes([0.99, -0.01, 0.12]);
         assert!(de_pie[1] > 0.98, "{de_pie:?}");
-        let canto = imu_axes([-0.21, -0.98, 0.0]);
-        assert!(canto[0] > 0.97, "{canto:?}");
+        let edge = imu_axes([-0.21, -0.98, 0.0]);
+        assert!(edge[0] > 0.97, "{edge:?}");
         // proper: not a reflection (determinant +1) → the gyro does not change direction
         let (x, y, z) = (imu_axes([1.0, 0.0, 0.0]), imu_axes([0.0, 1.0, 0.0]), imu_axes([0.0, 0.0, 1.0]));
         let det = x[0] * (y[1] * z[2] - y[2] * z[1]) - x[1] * (y[0] * z[2] - y[2] * z[0]) + x[2] * (y[0] * z[1] - y[1] * z[0]);

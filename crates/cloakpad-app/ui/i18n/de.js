@@ -42,7 +42,7 @@ I18N.add('de', {
 
   'adv.title': 'Erweitert',
   'tab.general': 'Allgemein', 'tab.sticks': 'Sticks', 'tab.buttons': 'Tasten', 'tab.profiles': 'Profile', 'tab.expert': 'Experte',
-  // ── giroscopio ──
+  // ── gyroscope ──
   'tab.gyro': 'Gyroskop',
   'gy.title': 'Gyroskop',
   'gy.hint': 'Nutze die Bewegung des Controllers zum Zielen. Wähle, was sie bewirkt, und stelle sie ein; sie gilt, solange Cloak aktiv ist.',
@@ -240,11 +240,12 @@ I18N.add('de', {
   'm.urlDenied': 'Adresse nicht erlaubt.',
   'm.browserFail': 'Der Browser konnte nicht geöffnet werden: {1}',
   'm.joyFail': 'joy.cpl konnte nicht geöffnet werden: {1}',
+  'm.logsCreateFail': 'Der Protokollordner konnte nicht erstellt werden: {1}',
+  'm.logsOpenFail': 'Der Protokollordner konnte nicht geöffnet werden: {1}',
   'm.jsonBad': 'Ungültiges JSON: {1}',
   'm.notCloakpad': 'Der Text sieht nicht nach einer Cloakpad-Konfiguration aus (output, tuning und profiles fehlen).',
   'm.regOpen': 'Registry konnte nicht geöffnet werden (Fehler {1})',
   'm.regErr': 'Registry-Fehler {1}',
-  'm.onlyWindows': 'nur unter Windows',
   'm.genericPad': 'Generischer Controller', 'm.genericPadId': 'Generischer Controller ({1})',
   'm.probeCopy': 'Die ausführbare Datei konnte nicht kopiert werden: {1}', 'm.probeLaunch': 'Der Test konnte nicht gestartet werden: {1}',
   'm.probeSlow': 'Der Test hat zu lange gedauert', 'm.probeCode': 'Der Test endete mit einem unerwarteten Code ({1})',

@@ -3,7 +3,7 @@ name = "cloakpad-app"
 version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
-description = "Cloakpad: oculta tu mando físico y emula un mando Xbox 360 para cualquier juego"
+description = "Cloakpad: hides your physical controller and emulates an Xbox 360 controller for any game"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

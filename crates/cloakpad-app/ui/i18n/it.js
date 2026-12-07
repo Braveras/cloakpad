@@ -42,7 +42,7 @@ I18N.add('it', {
 
   'adv.title': 'Avanzate',
   'tab.general': 'Generali', 'tab.sticks': 'Stick', 'tab.buttons': 'Pulsanti', 'tab.profiles': 'Profili', 'tab.expert': 'Esperto',
-  // ── giroscopio ──
+  // ── gyroscope ──
   'tab.gyro': 'Giroscopio',
   'gy.title': 'Giroscopio',
   'gy.hint': 'Usa il movimento del controller per mirare. Scegli cosa fa e regolalo; vale finché Cloak è attivo.',
@@ -240,11 +240,12 @@ I18N.add('it', {
   'm.urlDenied': 'Indirizzo non consentito.',
   'm.browserFail': 'Impossibile aprire il browser: {1}',
   'm.joyFail': 'Impossibile aprire joy.cpl: {1}',
+  'm.logsCreateFail': 'Impossibile creare la cartella dei log: {1}',
+  'm.logsOpenFail': 'Impossibile aprire la cartella dei log: {1}',
   'm.jsonBad': 'JSON non valido: {1}',
   'm.notCloakpad': 'Il testo non sembra una configurazione di Cloakpad (mancano output, tuning e profiles).',
   'm.regOpen': 'impossibile aprire il registro (errore {1})',
   'm.regErr': 'errore del registro {1}',
-  'm.onlyWindows': 'solo Windows',
   'm.genericPad': 'Controller generico', 'm.genericPadId': 'Controller generico ({1})',
   'm.probeCopy': 'impossibile copiare l’eseguibile: {1}', 'm.probeLaunch': 'impossibile avviare la prova: {1}',
   'm.probeSlow': 'la prova ha impiegato troppo tempo', 'm.probeCode': 'la prova è terminata con un codice imprevisto ({1})',

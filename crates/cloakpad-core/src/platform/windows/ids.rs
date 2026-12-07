@@ -43,7 +43,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn clave_agrupa_colecciones() {
+    fn key_groups_collections() {
         let a = "HID\\VID_2DC8&PID_9021&MI_00\\7&1A2B&0&0000";
         let b = "HID\\VID_2DC8&PID_9021&MI_00\\7&1A2B&0&0001";
         let c = "HID\\VID_2DC8&PID_9021&MI_00\\7&FFFF&0&0000";
@@ -52,7 +52,7 @@ mod tests {
     }
 
     #[test]
-    fn id_desde_ruta_hid() {
+    fn id_from_hid_path() {
         let p = "\\\\?\\hid#vid_057e&pid_2009#8&35c399e5&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}";
         assert_eq!(instance_id_from_hid_path(p).unwrap(), "HID\\VID_057E&PID_2009\\8&35C399E5&0&0000");
         assert!(instance_id_from_hid_path("/dev/hidraw0").is_none());

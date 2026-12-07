@@ -53,7 +53,9 @@ UPDATE_SCHEMAS=1 cargo test -p cloakpad-cli --test schemas   # regenerate docs/s
 ## Conventions
 
 * **Language**: code, comments, commit messages, logs and docs you add are in **English**. UI strings go through i18n in
-  the 8 languages (es is the source of truth); existing Spanish comments/messages may stay, do not mass-translate.
+  the 8 languages (`en.js` is the source of truth; Spanish lives only in `es.js` and `README.es.md`). Messages emitted by
+  Rust are English sentences; the UI translates them by matching the `m.*`/`d.*` templates of `en.js`
+  (`node tools/check-i18n.js` fails if a Rust message has no translation).
 * **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`), small and focused.
   Describe how you tested. Do not push unless asked.
 * **Minimal impact**: do not reformat files you are not changing. `crates/cloakpad-app/gen/schemas/*.json` is rewritten by
@@ -94,7 +96,7 @@ Only read-only control commands against an instance with a real engine; state-ch
   app can not run at the same time (exit code 5). Offline `diag` takes the lock briefly and opens HidHide read-only.
 * `Settings::load` moves a corrupt `settings.json` aside; read-only code should use `Settings::read_only`.
 * `windows_subsystem = "windows"` hides the app's console in release builds; use the CLI for anything that prints.
-* The engine's `Snapshot.message` is user-facing Spanish text; do not parse it (use the structured fields).
+* The engine's `Snapshot.message` is user-facing English text (translated by the UI); do not parse it (use the structured fields).
 * Git on Windows prints LF/CRLF warnings; they are harmless. Schema tests normalise line endings.
 * Adding a field to `Settings`/`Tuning`/`Profile`/library `Entry`: it needs `#[serde(default)]`-compatible defaults, the schema
   files regenerated (see above) and, if the UI exposes it, i18n strings.

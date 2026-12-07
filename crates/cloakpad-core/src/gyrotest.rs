@@ -7,8 +7,8 @@
 //! * raising the nose = +x
 //! * tilting right (dropping the right side) = +y
 //!
-//! The movement and posture ids (`izq`, `der`, `plano`...) are kept as they are: they are data written to the
-//! CSV files that `gyro-analyze` reads back.
+//! The movement and posture ids (`left`, `right`, `flat`...) are data written to the CSV files that `gyro-analyze`
+//! reads back (`gyro-analyze` maps the old Spanish ids).
 use crate::pad::{Motion, PadState};
 use crate::settings::{GyroAxes, GyroMode, GyroTuning, Tuning};
 use crate::switch::{GyroCalOutcome, GYRO_FULL_DPS};
@@ -39,10 +39,10 @@ pub struct Movement {
 }
 
 pub const MOVEMENTS: [Movement; 6] = [
-    Movement { id: "izq", name: "turn 90° left: the nose (ZL/ZR) goes towards YOUR left, without lifting the controller off the table", axis: 2, sign: 1.0, degrees: 90.0 },
-    Movement { id: "der", name: "turn 90° right: the nose (ZL/ZR) goes towards YOUR right, without lifting the controller off the table", axis: 2, sign: -1.0, degrees: 90.0 },
-    Movement { id: "sube", name: "raise the nose 90°", axis: 0, sign: 1.0, degrees: 90.0 },
-    Movement { id: "baja", name: "lower the nose 90°", axis: 0, sign: -1.0, degrees: 90.0 },
+    Movement { id: "left", name: "turn 90° left: the nose (ZL/ZR) goes towards YOUR left, without lifting the controller off the table", axis: 2, sign: 1.0, degrees: 90.0 },
+    Movement { id: "right", name: "turn 90° right: the nose (ZL/ZR) goes towards YOUR right, without lifting the controller off the table", axis: 2, sign: -1.0, degrees: 90.0 },
+    Movement { id: "up", name: "raise the nose 90°", axis: 0, sign: 1.0, degrees: 90.0 },
+    Movement { id: "down", name: "lower the nose 90°", axis: 0, sign: -1.0, degrees: 90.0 },
     Movement { id: "incd", name: "tilt right 90°: the RIGHT side goes down towards the table (the controller ends up on edge on its right side)", axis: 1, sign: 1.0, degrees: 90.0 },
     Movement { id: "incz", name: "tilt left 90°: the LEFT side goes down towards the table (the controller ends up on edge on its left side)", axis: 1, sign: -1.0, degrees: 90.0 },
 ];
@@ -385,9 +385,9 @@ pub fn judge_rest(cal: &GyroCalOutcome, gyro: &[[f32; 3]], accel: &[[f32; 3]]) -
 pub struct Posture { pub id: &'static str, pub name: &'static str, pub axis: usize, pub sign: f32 }
 
 pub const POSTURES: [Posture; 3] = [
-    Posture { id: "plano", name: "flat on the table, face up", axis: 2, sign: 1.0 },
-    Posture { id: "canto", name: "on edge on its left side (the right side faces the ceiling)", axis: 0, sign: 1.0 },
-    Posture { id: "morro", name: "standing on its bottom side, with the nose towards the ceiling", axis: 1, sign: 1.0 },
+    Posture { id: "flat", name: "flat on the table, face up", axis: 2, sign: 1.0 },
+    Posture { id: "edge", name: "on edge on its left side (the right side faces the ceiling)", axis: 0, sign: 1.0 },
+    Posture { id: "nose", name: "standing on its bottom side, with the nose towards the ceiling", axis: 1, sign: 1.0 },
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -496,7 +496,7 @@ mod tests {
     }
 
     #[test]
-    fn giro_limpio_da_90_grados() {
+    fn clean_turn_gives_90_degrees() {
         let seg = run(&synth(2, 90.0, 1.2, 1.0, [0.0; 3], 0.0, 1)).expect("segmento");
         assert!((seg.angles[2] - 90.0).abs() < 3.0, "{:?}", seg.angles);
         assert!(seg.angles[0].abs() < 0.5 && seg.angles[1].abs() < 0.5);
@@ -523,7 +523,7 @@ mod tests {
         let mut s = Segmenter::new(SegmenterCfg { max_s: 2.0, ..Default::default() });
         let mut out = None;
         for i in 0..400 { if let SegState::Done(seg) = s.push(i as f32 * 0.015, [0.0, 0.0, 50.0]) { out = Some(seg); break; } }
-        let seg = out.expect("debe cortar");
+        let seg = out.expect("must cut");
         assert!(seg.timed_out && seg.duration_s < 2.5, "{}", seg.duration_s);
     }
 
@@ -647,10 +647,10 @@ mod tests {
                 assert_eq!(check_stick(out, exp), Verdict::Pass, "{axes:?} {}: {out:?} esperado {exp:?}", m.id);
             }
         }
-        let izq = simulate_stick(&run(&synth(2, 90.0, 1.0, 1.0, [0.0; 3], 0.0, 2)).unwrap().samples, GyroAxes::Turn);
-        assert!(izq.0 < -STICK_MIN as i16 && izq.1 == 0, "{izq:?}");
-        let arriba = simulate_stick(&run(&synth(0, 90.0, 1.0, 1.0, [0.0; 3], 0.0, 2)).unwrap().samples, GyroAxes::Turn);
-        assert!(arriba.1 > STICK_MIN as i16 && arriba.0 == 0, "{arriba:?}");
+        let left = simulate_stick(&run(&synth(2, 90.0, 1.0, 1.0, [0.0; 3], 0.0, 2)).unwrap().samples, GyroAxes::Turn);
+        assert!(left.0 < -STICK_MIN as i16 && left.1 == 0, "{left:?}");
+        let up = simulate_stick(&run(&synth(0, 90.0, 1.0, 1.0, [0.0; 3], 0.0, 2)).unwrap().samples, GyroAxes::Turn);
+        assert!(up.1 > STICK_MIN as i16 && up.0 == 0, "{up:?}");
     }
 
     /// Angles of the 6 gestures with the synthetic signal distorted by `f` (what a sensor error would do).

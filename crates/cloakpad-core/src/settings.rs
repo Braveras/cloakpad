@@ -224,9 +224,9 @@ pub const TURBO_HZ_MAX: u8 = 30;
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Tuning {
-    /// Intercambia Sur↔Este (A↔B).
+    /// Swaps South↔East (A↔B).
     pub swap_ab: bool,
-    /// Intercambia Oeste↔Norte (X↔Y).
+    /// Swaps West↔North (X↔Y).
     pub swap_xy: bool,
     /// Swaps left and right sticks (and their clicks).
     pub swap_sticks: bool,
@@ -327,7 +327,7 @@ impl Default for Profile {
 #[serde(default)]
 pub struct Settings {
     pub version: u32,
-    /// Salida global: "xbox360" | "ds4".
+    /// Global output: "xbox360" | "ds4".
     pub output: String,
     /// Model of the last chosen controller (preferred on reconnect even if the USB port changes).
     pub device_model: Option<String>,
@@ -452,7 +452,7 @@ impl Settings {
             Ok(t) => t,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return (Self::default(), None),
             // the file exists: this is a user who already used Cloakpad, so the wizard is not needed
-            Err(e) => return (Self { onboarded: true, ..Self::default() }, Some(format!("No se pudieron leer los ajustes: {e}"))),
+            Err(e) => return (Self { onboarded: true, ..Self::default() }, Some(format!("Couldn’t read settings: {e}"))),
         };
         // Windows editors (Notepad, PowerShell 5) may add a BOM mark at the start.
         let text = text.trim_start_matches('\u{feff}');
@@ -468,7 +468,7 @@ impl Settings {
                 let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
                 let bad = path.with_extension(format!("bad-{ts}.json"));
                 let _ = fs::rename(path, &bad);
-                (Self { onboarded: true, ..Self::default() }, Some(format!("Los ajustes estaban dañados ({e}); se guardó una copia y se usan los valores por defecto.")))
+                (Self { onboarded: true, ..Self::default() }, Some(format!("Settings were corrupted ({e}); a backup was saved and defaults are being used.")))
             }
         }
     }
@@ -529,7 +529,7 @@ mod tests {
     fn exe_normalized() {
         assert_eq!(normalize_exe("EldenRing.exe").as_deref(), Some("eldenring.exe"));
         assert_eq!(normalize_exe("  eldenring ").as_deref(), Some("eldenring.exe"));
-        assert_eq!(normalize_exe("\"C:/Juegos/Mi Juego/Game.EXE\"").as_deref(), Some("game.exe"));
+        assert_eq!(normalize_exe("\"C:/Games/My Game/Game.EXE\"").as_deref(), Some("game.exe"));
         assert_eq!(normalize_exe(&format!("C:{b}Games{b}x.exe", b = '\u{5c}')).as_deref(), Some("x.exe"));
         assert_eq!(normalize_exe(""), None);
         assert_eq!(normalize_exe("   "), None);
@@ -545,7 +545,7 @@ mod tests {
         s.output = "ds4".into();
         s.tuning.swap_ab = true;
         s.tuning.deadzone_left = 12;
-        s.profiles.push(Profile { id: "a".into(), name: "Juego".into(), exe: "juego.exe".into(), ..Default::default() });
+        s.profiles.push(Profile { id: "a".into(), name: "Game".into(), exe: "game.exe".into(), ..Default::default() });
         s.save_to(&p).unwrap();
         let (l, warn) = Settings::load_from(&p);
         assert!(warn.is_none());
@@ -567,7 +567,7 @@ mod tests {
         // no file: fresh install → wizard
         assert!(!Settings::load_from(&d.join("none.json")).0.onboarded);
         // earlier file without the field: existing user → no wizard
-        let p = d.join("viejo.json");
+        let p = d.join("old.json");
         fs::write(&p, r#"{"output":"ds4"}"#).unwrap();
         assert!(Settings::load_from(&p).0.onboarded);
         // the explicit field is respected
@@ -609,7 +609,7 @@ mod tests {
     fn unknown_and_missing_fields_do_not_break() {
         let d = tmpdir("fwd");
         let p = d.join("s.json");
-        fs::write(&p, r#"{"output":"ds4","futuro":123,"profiles":[{"exe":"Game"}]}"#).unwrap();
+        fs::write(&p, r#"{"output":"ds4","future":123,"profiles":[{"exe":"Game"}]}"#).unwrap();
         let (s, warn) = Settings::load_from(&p);
         assert!(warn.is_none());
         assert_eq!(s.output, "ds4");

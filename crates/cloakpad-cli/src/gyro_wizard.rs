@@ -1,9 +1,8 @@
-//! `cloakpad-cli gyro-test`: asistente guided wizard to check the gyroscope and accelerometer of the
+//! `cloakpad-cli gyro-test`: guided wizard to check the gyroscope and accelerometer of the
 //! Switch Pro (axes, signs, scale and output to the right stick). All the decision logic lives in
 //! `cloakpad_core::gyrotest` (pure and tested); here there is only console and controller reading.
 //! It does not touch HidHide or ViGEm: it only reads the controller.
-//! The Spanish flag names (`--sin-pausa`, `--cuenta`, `--espera`, `--reposo`, `--quieto`, `--pasos`, `--ayuda`) are
-//! still accepted as hidden aliases. The CSV metadata keys are kept in Spanish because `gyro-analyze` reads them back.
+//! The CSV metadata keys and test ids are English; `gyro-analyze` still reads the old Spanish ones (see `gyro_analyze`).
 use cloakpad_core::devices::{self, Input};
 use cloakpad_core::gyrotest::*;
 use cloakpad_core::settings::GyroAxes;
@@ -15,7 +14,7 @@ use std::time::{Duration, Instant};
 use crate::gyro_log;
 
 // Inside this module everything printed with `println!`/`print!`/`eprintln!` is also copied to the log
-// (`logs/gyro-test-resultado-*.txt`, see `gyro_log`). To write ONLY to the console (progress bars with `\r`)
+// (`logs/gyro-test-result-*.txt`, see `gyro_log`). To write ONLY to the console (progress bars with `\r`)
 // `std::print!` / `std::println!` are used explicitly.
 macro_rules! println {
     () => { gyro_log::emit("", true) };
@@ -52,23 +51,23 @@ fn parse(args: &[String]) -> Result<Opts, String> {
         let num = |s: &str, name: &str| s.replace(',', ".").parse::<f32>().ok().filter(|v| v.is_finite() && *v >= 0.0).ok_or_else(|| format!("{name}: \"{s}\" is not a valid number"));
         match a.as_str() {
             "--auto" => { o.auto = true; o.no_pause = true; }
-            "--no-pause" | "--sin-pausa" => o.no_pause = true,
-            "--countdown" | "--cuenta" => o.countdown = num(val("--countdown")?, "--countdown")? as u32,
-            "--wait" | "--espera" => o.wait = num(val("--wait")?, "--wait")?,
+            "--no-pause" => o.no_pause = true,
+            "--countdown" => o.countdown = num(val("--countdown")?, "--countdown")? as u32,
+            "--wait" => o.wait = num(val("--wait")?, "--wait")?,
             "--max" => o.max = num(val("--max")?, "--max")?.max(1.0),
-            "--rest" | "--reposo" => o.rest = num(val("--rest")?, "--rest")?.max(0.1),
-            "--still" | "--quieto" => o.still = num(val("--still")?, "--still")?.max(0.3),
-            "--steps" | "--pasos" => o.steps = val("--steps")?.split(',').filter_map(|p| p.trim().parse().ok()).collect(),
-            "-h" | "--help" | "--ayuda" => return Err(String::new()),
+            "--rest" => o.rest = num(val("--rest")?, "--rest")?.max(0.1),
+            "--still" => o.still = num(val("--still")?, "--still")?.max(0.3),
+            "--steps" => o.steps = val("--steps")?.split(',').filter_map(|p| p.trim().parse().ok()).collect(),
+            "-h" | "--help" => return Err(String::new()),
             x => return Err(format!("unknown option: {x}")),
         }
     }
     Ok(o)
 }
 
-/// Number with a decimal comma.
-fn n(x: f32, dec: usize) -> String { format!("{x:.dec$}").replace('.', ",") }
-fn ns(x: f32, dec: usize) -> String { format!("{x:+.dec$}").replace('.', ",") }
+/// Number formatting helpers (decimal point).
+fn n(x: f32, dec: usize) -> String { format!("{x:.dec$}") }
+fn ns(x: f32, dec: usize) -> String { format!("{x:+.dec$}") }
 
 struct Row { name: String, verdict: Verdict, detail: String }
 
@@ -251,8 +250,8 @@ fn step_rest(c: &mut Ctx) -> Result<(), String> {
     c.countdown();
     println!("   Calibrating the gyro bias (0.8 s) and measuring {} s. Do not move it...", n(c.o.still, 1));
     let cal = c.pad.calibrate_gyro();
-    gyro_log::csv_meta("sesgo_dps", &format!("{:?}", c.pad.gyro_bias()));
-    gyro_log::csv_begin(1, "reposo", "rest: noise, bias and gravity");
+    gyro_log::csv_meta("bias_dps", &format!("{:?}", c.pad.gyro_bias()));
+    gyro_log::csv_begin(1, "rest", "rest: noise, bias and gravity");
     let (g, a) = c.collect_still(c.o.still)?;
     let r = judge_rest(&cal, &g, &a);
     if let Some(b) = r.bias { println!("   Calibrated bias (deg/s): x {}  y {}  z {}", ns(b[0], 3), ns(b[1], 3), ns(b[2], 3)); }
@@ -294,7 +293,7 @@ fn step_posture(c: &mut Ctx) -> Result<(), String> {
                     (d.verdict, format!("gravity falls on {} (opposite sign to the expected one, {}).", axis_label(p.axis, -p.sign), axis_label(p.axis, p.sign)))
                 }
                 GravityFinding::WrongAxis { found, sign } => {
-                    let same = p.id != "plano" && found == 2;
+                    let same = p.id != "flat" && found == 2;
                     if !same { c.todo(format!("Accelerometer: in posture '{}' gravity fell on {} instead of {}: swapped axes (imu_axes() in crates/cloakpad-core/src/switch.rs).", p.id, axis_label(found, sign), axis_label(p.axis, p.sign))); }
                     (if same { Verdict::Warn } else { d.verdict }, format!("gravity falls on {} and {} was expected{}", axis_label(found, sign), axis_label(p.axis, p.sign), if same { ": inconclusive, it looks like you did not change posture (still face up); repeat it." } else { "." }))
                 }
@@ -363,11 +362,11 @@ pub fn run(args: &[String]) -> i32 {
     }
     let cmdline = args.join(" ");
     println!("Date: {}   Version: cloakpad-cli {}   Parameters: {}", gyro_log::now_text(), env!("CARGO_PKG_VERSION"), if cmdline.is_empty() { "(none)".into() } else { cmdline.clone() });
-    gyro_log::csv_meta("formato", "cloakpad gyro-test data v1; decimals with a dot; t_ms since the start of each test (PC clock when each report is read)");
-    gyro_log::csv_meta("fecha", &gyro_log::now_text());
+    gyro_log::csv_meta("format", "cloakpad gyro-test data v1; decimals with a dot; t_ms since the start of each test (PC clock when each report is read)");
+    gyro_log::csv_meta("date", &gyro_log::now_text());
     gyro_log::csv_meta("version", &format!("cloakpad-cli {}", env!("CARGO_PKG_VERSION")));
-    gyro_log::csv_meta("parametros", &cmdline);
-    gyro_log::csv_meta("reposo_s", &o.rest.to_string());
+    gyro_log::csv_meta("params", &cmdline);
+    gyro_log::csv_meta("rest_s", &o.rest.to_string());
     gyro_log::csv_meta("max_s", &o.max.to_string());
     gyro_log::csv_meta("raw", "mean of the 3 samples of each report, reconstructed with the calibration (not an exact i16)");
     let code = run_inner(&o);
@@ -419,16 +418,16 @@ fn run_inner(o: &Opts) -> i32 {
     println!("   Controller: {} | VID:PID {:04X}:{:04X} | connection {conn} | path {path}", info.name, info.vid, info.pid);
     println!("   Calibration: gyro origin {:?}, gyro coef. {:?}, GYRO_FULL_DPS = {} (= {} deg/s per unit)", cal.gyro_origin, cal.gyro_coef, n(GYRO_FULL_DPS, 0), n(GYRO_FULL_DPS / (cal.gyro_coef[0] - cal.gyro_origin[0]), 5));
     gyro_log::set_cal(cal);
-    gyro_log::csv_meta("mando", &info.name);
+    gyro_log::csv_meta("controller", &info.name);
     gyro_log::csv_meta("vid_pid", &format!("{:04X}:{:04X}", info.vid, info.pid));
-    gyro_log::csv_meta("ruta", &path);
-    gyro_log::csv_meta("conexion", &conn);
-    gyro_log::csv_meta("calibracion", &format!("{src:?}"));
-    gyro_log::csv_meta("gyro_origen", &format!("{:?}", cal.gyro_origin));
+    gyro_log::csv_meta("path", &path);
+    gyro_log::csv_meta("connection", &conn);
+    gyro_log::csv_meta("calibration", &format!("{src:?}"));
+    gyro_log::csv_meta("gyro_origin", &format!("{:?}", cal.gyro_origin));
     gyro_log::csv_meta("gyro_coef", &format!("{:?}", cal.gyro_coef));
     gyro_log::csv_meta("gyro_full_dps", &GYRO_FULL_DPS.to_string());
-    gyro_log::csv_meta("dps_por_unidad", &(GYRO_FULL_DPS / (cal.gyro_coef[0] - cal.gyro_origin[0])).to_string());
-    gyro_log::csv_meta("sesgo_dps", &format!("{:?}", pad.gyro_bias()));
+    gyro_log::csv_meta("dps_per_unit", &(GYRO_FULL_DPS / (cal.gyro_coef[0] - cal.gyro_origin[0])).to_string());
+    gyro_log::csv_meta("bias_dps", &format!("{:?}", pad.gyro_bias()));
     let mut c = Ctx { pad, o, rows: Vec::new(), segs: vec![None; MOVEMENTS.len()], factors: Vec::new(), todo: Vec::new(), lost: false };
     // is the IMU data arriving?
     let (mut reports, mut nonzero) = (0u32, 0u32);

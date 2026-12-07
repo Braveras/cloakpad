@@ -262,7 +262,7 @@ mod tests {
         assert_eq!(parse_ds4(&ds4(0x02, 0, 0)).unwrap().buttons, btn::RIGHT);
         let s = parse_ds4(&ds4(0x08, 0x01 | 0x02 | 0x10 | 0x20 | 0x40 | 0x80, 0x03)).unwrap();
         for b in [btn::LB, btn::RB, btn::BACK, btn::START, btn::LSTICK, btn::RSTICK, btn::GUIDE, btn::TOUCH] {
-            assert!(s.buttons & b != 0, "falta {b:#x}");
+            assert!(s.buttons & b != 0, "missing {b:#x}");
         }
     }
 

@@ -256,9 +256,9 @@ fn export_settings(engine: State<Engine>) -> Result<String, String> {
 #[tauri::command]
 fn import_settings(json: String, engine: State<Engine>) -> Result<usize, String> {
     let bom = char::from_u32(0xFEFF).unwrap_or(' ');
-    let sh: Shareable = serde_json::from_str(json.trim().trim_start_matches(bom)).map_err(|e| format!("JSON no válido: {e}"))?;
+    let sh: Shareable = serde_json::from_str(json.trim().trim_start_matches(bom)).map_err(|e| format!("Invalid JSON: {e}"))?;
     if sh.output.is_none() && sh.tuning.is_none() && sh.profiles.is_none() {
-        return Err("El texto no parece una configuración de Cloakpad (faltan output, tuning y profiles).".into());
+        return Err("The text doesn’t look like a Cloakpad configuration (output, tuning and profiles are missing).".into());
     }
     // Count after sanitizing, same as it will be saved.
     let n = sh.profiles.as_ref().map_or(0, |p| {
@@ -460,10 +460,10 @@ fn restore_from_tray(app: &AppHandle) {
 }
 
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Abrir Cloakpad", true, None::<&str>)?;
-    let toggle = MenuItem::with_id(app, "toggle", "Activar Cloak", true, None::<&str>)?;
-    let restore = MenuItem::with_id(app, "restore", "Restaurar mi mando", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "Open Cloakpad", true, None::<&str>)?;
+    let toggle = MenuItem::with_id(app, "toggle", "Turn Cloak on", true, None::<&str>)?;
+    let restore = MenuItem::with_id(app, "restore", "Restore my controller", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &toggle, &restore, &PredefinedMenuItem::separator(app)?, &quit])?;
     let mut b = TrayIconBuilder::with_id("main")
         .tooltip("Cloakpad")
@@ -503,7 +503,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
 
 // ── tray localization ──
 // The language is decided by the interface (Settings selector, stored in localStorage) and sent with
-// `set_language` at startup and on change. Until then, Spanish.
+// `set_language` at startup and on change. Until then (and for any unknown language), English.
 struct TrayItems {
     open: MenuItem<tauri::Wry>,
     toggle: MenuItem<tauri::Wry>,
@@ -516,14 +516,14 @@ static TRAY_LANG: std::sync::Mutex<String> = std::sync::Mutex::new(String::new()
 /// (open, turn on, turn off, restore, quit, tooltip with Cloak active). Adding a language = one row here.
 fn tray_labels(lang: &str) -> [&'static str; 6] {
     match lang {
-        "en" => ["Open Cloakpad", "Turn Cloak on", "Turn Cloak off", "Restore my controller", "Quit", "Cloakpad — Cloak on"],
+        "es" => ["Abrir Cloakpad", "Activar Cloak", "Desactivar Cloak", "Restaurar mi mando", "Salir", "Cloakpad — Cloak activo"],
         "pt" => ["Abrir o Cloakpad", "Ativar o Cloak", "Desativar o Cloak", "Restaurar meu controle", "Sair", "Cloakpad — Cloak ativo"],
         "fr" => ["Ouvrir Cloakpad", "Activer Cloak", "Désactiver Cloak", "Restaurer ma manette", "Quitter", "Cloakpad — Cloak actif"],
         "de" => ["Cloakpad öffnen", "Cloak aktivieren", "Cloak deaktivieren", "Meinen Controller wiederherstellen", "Beenden", "Cloakpad — Cloak aktiv"],
         "it" => ["Apri Cloakpad", "Attiva Cloak", "Disattiva Cloak", "Ripristina il mio controller", "Esci", "Cloakpad — Cloak attivo"],
         "ja" => ["Cloakpad を開く", "Cloak をオンにする", "Cloak をオフにする", "コントローラーを元に戻す", "終了", "Cloakpad — Cloak オン"],
         "zh-Hans" => ["打开 Cloakpad", "开启 Cloak", "关闭 Cloak", "还原我的手柄", "退出", "Cloakpad — Cloak 已开启"],
-        _ => ["Abrir Cloakpad", "Activar Cloak", "Desactivar Cloak", "Restaurar mi mando", "Salir", "Cloakpad — Cloak activo"],
+        _ => ["Open Cloakpad", "Turn Cloak on", "Turn Cloak off", "Restore my controller", "Quit", "Cloakpad — Cloak on"],
     }
 }
 

@@ -8,7 +8,7 @@ use vigem_client::{Client, DS4Report, DualShock4Wired, TargetId, XButtons, XGame
 
 /// Does ViGEmBus respond? The message is ready to display.
 pub fn virtual_check() -> Result<(), String> {
-    Client::connect().map(|_| ()).map_err(|e| format!("No se pudo conectar con ViGEmBus: {e}"))
+    Client::connect().map(|_| ()).map_err(|e| format!("Couldn’t connect to ViGEmBus: {e}"))
 }
 
 /// Virtual controller connected to the system.
@@ -19,8 +19,8 @@ pub enum VirtualPad {
 
 impl VirtualGamepad for VirtualPad {
     fn plug(kind: OutputKind) -> Result<Self, String> {
-        let client = Client::connect().map_err(|e| format!("No se pudo conectar con ViGEmBus: {e:?}"))?;
-        let err = |e| format!("No se pudo crear el mando virtual: {e:?}");
+        let client = Client::connect().map_err(|e| format!("Couldn’t connect to ViGEmBus: {e:?}"))?;
+        let err = |e| format!("Couldn’t create the virtual controller: {e:?}");
         match kind {
             OutputKind::Xbox360 => {
                 let mut v = Xbox360Wired::new(client, TargetId::XBOX360_WIRED);
@@ -95,10 +95,10 @@ mod tests {
 
     /// End to end with a real ViGEmBus: the "game" (XInputSetState) rumbles the virtual controller and the
     /// notification arrives through the channel. Needs ViGEmBus; it neither hides nor touches any physical controller.
-    /// `cargo test -p cloakpad-core --lib vigem_vibracion -- --ignored`
+    /// `cargo test -p cloakpad-core --lib vigem_rumble -- --ignored`
     #[test]
     #[ignore = "necesita ViGEmBus instalado"]
-    fn vigem_vibracion_llega_al_canal() {
+    fn vigem_rumble_reaches_the_channel() {
         use windows_sys::Win32::UI::Input::XboxController::{XInputSetState, XINPUT_VIBRATION};
         let mut vp = <VirtualPad as VirtualGamepad>::plug(OutputKind::Xbox360).expect("ViGEmBus");
         let rx = vp.vibration().expect("notificaciones");

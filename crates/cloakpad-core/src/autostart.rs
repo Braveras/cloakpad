@@ -12,7 +12,7 @@ pub fn set_enabled(on: bool) -> Result<(), String> { crate::platform::autostart_
 #[cfg(test)]
 mod tests {
     #[test]
-    fn linea_de_comando_con_comillas() {
+    fn quoted_command_line() {
         assert_eq!(super::command_line("C:/Program Files/x/cloakpad.exe"), "\"C:/Program Files/x/cloakpad.exe\" --minimized");
     }
 }

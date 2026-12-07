@@ -44,13 +44,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn exec_con_espacios_y_caracteres_especiales() {
+    fn exec_with_spaces_and_special_characters() {
         assert_eq!(exec_quote("/opt/Cloak pad/cloakpad-app"), "\"/opt/Cloak pad/cloakpad-app\"");
         assert_eq!(exec_quote("/a/b\"c$d`e\\f%g"), "\"/a/b\\\"c\\$d\\`e\\\\f%%g\"");
     }
 
     #[test]
-    fn entrada_completa() {
+    fn full_entry() {
         let e = entry("/usr/bin/cloakpad-app");
         assert!(e.starts_with("[Desktop Entry]\n"));
         assert!(e.contains("Exec=\"/usr/bin/cloakpad-app\" --minimized\n"));
@@ -60,7 +60,7 @@ mod tests {
     }
 
     #[test]
-    fn carpeta_xdg() {
+    fn xdg_folder() {
         assert_eq!(autostart_dir(Some("/x"), Some("/home/a")), PathBuf::from("/x/autostart"));
         assert_eq!(autostart_dir(None, Some("/home/a")), PathBuf::from("/home/a/.config/autostart"));
         assert_eq!(entry_path(Path::new("/x")), PathBuf::from("/x").join("cloakpad.desktop"));

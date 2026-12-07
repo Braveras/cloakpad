@@ -162,19 +162,19 @@ mod tests {
     }
 
     #[test]
-    fn proceso_nativo_usa_el_nombre_del_exe() {
+    fn native_process_uses_the_exe_name() {
         let p = raw(Some("/usr/bin/Firefox"), Some("firefox"), &["/usr/bin/firefox", "--new-tab"]);
         assert_eq!(exes_of(&p), vec!["firefox.exe"]);
     }
 
     #[test]
-    fn exe_borrado_pierde_el_sufijo() {
-        let p = raw(Some("/opt/juego/game (deleted)"), None, &["/opt/juego/game"]);
+    fn deleted_exe_loses_the_suffix() {
+        let p = raw(Some("/opt/game/game (deleted)"), None, &["/opt/game/game"]);
         assert_eq!(exes_of(&p), vec!["game.exe"]);
     }
 
     #[test]
-    fn juego_de_windows_bajo_proton_se_ve_por_su_cmdline() {
+    fn windows_game_under_proton_is_seen_by_its_cmdline() {
         let p = raw(
             Some("/home/u/.steam/steamapps/common/Proton 9.0/files/bin/wine64-preloader"),
             Some("eldenring.exe"),
@@ -185,14 +185,14 @@ mod tests {
     }
 
     #[test]
-    fn wine_con_ruta_unix_y_nombre_largo_no_depende_de_comm() {
+    fn wine_with_unix_path_and_long_name_does_not_depend_on_comm() {
         // comm truncated to 15: "reallylongnamegam"; the good name is in the cmdline
         let p = raw(Some("/usr/bin/wine-preloader"), Some("reallylongnameg"), &["/usr/bin/wine-preloader", "/games/ReallyLongNameGame.exe", "-windowed"]);
         assert_eq!(exes_of(&p), vec!["reallylongnamegame.exe"]);
     }
 
     #[test]
-    fn un_exe_pasado_como_argumento_a_un_programa_normal_no_cuenta() {
+    fn exe_passed_as_argument_to_a_normal_program_does_not_count() {
         let p = raw(Some("/usr/bin/vim"), Some("vim"), &["vim", "setup.exe"]);
         assert_eq!(exes_of(&p), vec!["vim.exe"]);
         let sh = raw(Some("/usr/bin/bash"), Some("bash"), &["bash", "-c", "wine foo.exe"]);
@@ -201,27 +201,27 @@ mod tests {
     }
 
     #[test]
-    fn cargador_de_wine_sin_exe_no_aporta_nombre() {
+    fn wine_loader_without_exe_gives_no_name() {
         let p = raw(Some("/usr/bin/wineserver"), Some("wineserver"), &["wineserver", "-p"]);
         assert!(exes_of(&p).is_empty());
     }
 
     #[test]
-    fn sin_exe_legible_cae_a_argv0_y_luego_a_comm() {
+    fn unreadable_exe_falls_back_to_argv0_then_comm() {
         assert_eq!(exes_of(&raw(None, Some("zsh"), &["-zsh"])), vec!["-zsh.exe"]);
         assert_eq!(exes_of(&raw(None, Some("kworker"), &[])), vec!["kworker.exe"]);
         assert!(exes_of(&raw(None, None, &[])).is_empty());
     }
 
     #[test]
-    fn juegos_de_biblioteca_nativos_se_ofrecen() {
+    fn native_library_games_are_offered() {
         let p = raw(Some("/home/u/.steam/steamapps/common/Hades/Hades"), Some("Hades"), &["/home/u/.steam/steamapps/common/Hades/Hades"]);
         assert!(looks_like_game(&p));
         assert_eq!(exes_of(&p), vec!["hades.exe"]);
     }
 
     #[test]
-    fn cmdline_se_divide_por_nul() {
+    fn cmdline_is_split_on_nul() {
         assert_eq!(split_cmdline(b"a\0b c\0\0d\0"), vec!["a", "b c", "d"]);
         assert!(split_cmdline(b"").is_empty());
     }
