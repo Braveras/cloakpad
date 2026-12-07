@@ -61,7 +61,7 @@ fn list() {
     let devs = devices::list(&api);
     if devs.is_empty() { println!("Ningún mando reconocido."); }
     for d in devs {
-        println!("{} ({:04X}:{:04X}){}\n    id: {}", d.model.name(), d.vid, d.pid, if d.model.verified() { "" } else { "  [experimental: sin verificar con hardware]" }, d.id);
+        println!("{} ({:04X}:{:04X}){}\n    id: {}", d.name, d.vid, d.pid, if d.model.verified() { "" } else { "  [experimental: sin verificar con hardware]" }, d.id);
     }
 }
 
@@ -70,7 +70,7 @@ fn read_pad(secs: u64) {
     let devs = devices::list(&api);
     let Some(info) = devs.first() else { eprintln!("Ningún mando reconocido."); std::process::exit(1) };
     let pad = devices::Input::open(&api, info, true).unwrap_or_else(|e| { eprintln!("Error abriendo el mando: {e}"); std::process::exit(1) });
-    println!("Leyendo {} durante {secs}s...", info.model.name());
+    println!("Leyendo {} durante {secs}s...", info.name);
     let end = Instant::now() + Duration::from_secs(secs);
     let mut last: Option<PadState> = None;
     while Instant::now() < end {
@@ -98,7 +98,7 @@ fn run(secs: Option<u64>, kind: OutputKind) {
         let s = engine.snapshot();
         if s.message != last_msg { println!("» {}", s.message); last_msg = s.message.clone(); }
         println!("HidHide={} ViGEm={} entrada={} salida={} oculto={} virtual={} slot={:?} {:.0} Hz",
-            s.hidhide_ok, s.vigem_ok, s.input.as_ref().map_or("—", |d| d.name), s.output.name(), s.hidden, s.virtual_connected, s.xinput_slot, s.hz);
+            s.hidhide_ok, s.vigem_ok, s.input.as_ref().map_or("—", |d| d.name.as_str()), s.output.name(), s.hidden, s.virtual_connected, s.xinput_slot, s.hz);
     }
     println!("Saliendo (se restaura HidHide)...");
     drop(engine);

@@ -5,6 +5,7 @@ pub mod devices;
 pub mod diag;
 pub mod dualshock;
 pub mod engine;
+pub mod generic;
 pub mod hidhide;
 pub mod lock;
 pub mod settings;

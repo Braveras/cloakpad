@@ -19,14 +19,14 @@ use tauri::{
 #[derive(Serialize)]
 struct Device {
     id: String,
-    name: &'static str,
+    name: String,
     family: &'static str,
     verified: bool,
 }
 
 impl From<&DeviceView> for Device {
     fn from(d: &DeviceView) -> Self {
-        Self { id: d.id.clone(), name: d.name, family: d.family, verified: d.verified }
+        Self { id: d.id.clone(), name: d.name.clone(), family: d.family, verified: d.verified }
     }
 }
 

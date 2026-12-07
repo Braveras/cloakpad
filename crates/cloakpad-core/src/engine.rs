@@ -26,14 +26,14 @@ use vigem_client::Client;
 #[derive(Clone, Debug)]
 pub struct DeviceView {
     pub id: String,
-    pub name: &'static str,
+    pub name: String,
     pub family: &'static str,
     pub verified: bool,
 }
 
 impl From<&DeviceInfo> for DeviceView {
     fn from(d: &DeviceInfo) -> Self {
-        Self { id: d.id.clone(), name: d.model.name(), family: d.model.family().id(), verified: d.model.verified() }
+        Self { id: d.id.clone(), name: d.name.clone(), family: d.model.family().id(), verified: d.model.verified() }
     }
 }
 
@@ -358,8 +358,8 @@ fn worker(sh: &Shared, rx: mpsc::Receiver<Cmd>, mut settings: Settings) {
                         failed_at = None;
                         emu = Some(e);
                         say(match &decision.profile {
-                            Some(p) => format!("Perfil «{p}»: emulando {} desde {}.", out_kind.name(), c.model.name()),
-                            None => format!("Emulando {} desde {}.", out_kind.name(), c.model.name()),
+                            Some(p) => format!("Perfil «{p}»: emulando {} desde {}.", out_kind.name(), c.name),
+                            None => format!("Emulando {} desde {}.", out_kind.name(), c.name),
                         });
                     }
                     Err(m) => { failed_at = Some(Instant::now()); say(m); }
@@ -445,7 +445,7 @@ mod tests {
     use std::ffi::CString;
 
     fn dev(id: &str, model: PadModel) -> DeviceInfo {
-        DeviceInfo { id: id.into(), model, vid: 0, pid: 0, path: CString::new("x").unwrap() }
+        DeviceInfo { id: id.into(), model, name: model.name().into(), vid: 0, pid: 0, path: CString::new("x").unwrap() }
     }
 
     #[test]

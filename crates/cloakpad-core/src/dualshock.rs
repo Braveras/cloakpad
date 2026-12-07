@@ -74,7 +74,7 @@ impl HidPad {
         Ok(match self.model {
             PadModel::DualShock4 => parse_ds4(&r[..n]),
             PadModel::DualSense => parse_dualsense(&r[..n]),
-            PadModel::SwitchPro => None,
+            PadModel::SwitchPro | PadModel::Generic => None,
         })
     }
 }
