@@ -3,16 +3,33 @@
   "productName": "Cloakpad",
   "version": "0.1.0",
   "identifier": "dev.cloakpad.app",
-  "build": { "frontendDist": "./ui" },
+  "build": {
+    "frontendDist": "./ui"
+  },
   "app": {
     "withGlobalTauri": true,
     "windows": [
-      { "title": "Cloakpad", "width": 920, "height": 640, "minWidth": 760, "minHeight": 560, "resizable": true }
+      {
+        "title": "Cloakpad",
+        "width": 1040,
+        "height": 760,
+        "minWidth": 900,
+        "minHeight": 660,
+        "resizable": true,
+        "label": "main",
+        "decorations": false,
+        "center": true
+      }
     ],
-    "security": { "csp": null }
+    "security": {
+      "csp": null
+    }
   },
   "bundle": {
     "active": false,
-    "icon": ["icons/icon.ico", "icons/icon.png"]
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ]
   }
 }
