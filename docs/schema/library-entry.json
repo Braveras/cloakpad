@@ -1,0 +1,440 @@
+{
+  "$defs": {
+    "Curve": {
+      "oneOf": [
+        {
+          "const": "linear",
+          "type": "string"
+        },
+        {
+          "const": "soft",
+          "type": "string"
+        },
+        {
+          "const": "sharp",
+          "type": "string"
+        }
+      ]
+    },
+    "GyroAxes": {
+      "oneOf": [
+        {
+          "const": "turn",
+          "type": "string"
+        },
+        {
+          "const": "tilt",
+          "type": "string"
+        }
+      ]
+    },
+    "GyroGate": {
+      "oneOf": [
+        {
+          "const": "hold",
+          "type": "string"
+        },
+        {
+          "const": "disable",
+          "type": "string"
+        }
+      ]
+    },
+    "GyroMode": {
+      "oneOf": [
+        {
+          "const": "off",
+          "type": "string"
+        },
+        {
+          "const": "stick",
+          "type": "string"
+        },
+        {
+          "const": "mouse",
+          "type": "string"
+        }
+      ]
+    },
+    "GyroTuning": {
+      "properties": {
+        "accel": {
+          "default": 0.0,
+          "format": "float",
+          "type": "number"
+        },
+        "accel_speed": {
+          "default": 150.0,
+          "format": "float",
+          "type": "number"
+        },
+        "axes": {
+          "$ref": "#/$defs/GyroAxes",
+          "default": "turn"
+        },
+        "button": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "deadzone": {
+          "default": 2.0,
+          "format": "float",
+          "type": "number"
+        },
+        "flick": {
+          "default": false,
+          "type": "boolean"
+        },
+        "flick_smooth_ms": {
+          "default": 0,
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "flick_threshold": {
+          "default": 90,
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "flick_time_ms": {
+          "default": 100,
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gate": {
+          "$ref": "#/$defs/GyroGate",
+          "default": "hold"
+        },
+        "invert_x": {
+          "default": false,
+          "type": "boolean"
+        },
+        "invert_y": {
+          "default": false,
+          "type": "boolean"
+        },
+        "limit": {
+          "default": 100,
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mode": {
+          "$ref": "#/$defs/GyroMode",
+          "default": "off"
+        },
+        "mouse_px_360": {
+          "default": 8000.0,
+          "format": "float",
+          "type": "number"
+        },
+        "ratchet_button": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "real_world": {
+          "default": 1.0,
+          "format": "float",
+          "type": "number"
+        },
+        "sensitivity": {
+          "default": 1.0,
+          "format": "float",
+          "type": "number"
+        },
+        "smooth_threshold": {
+          "default": 30.0,
+          "format": "float",
+          "type": "number"
+        },
+        "smooth_window_ms": {
+          "default": 0,
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "smoothing": {
+          "default": 0,
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stick_turn_dps": {
+          "default": 180.0,
+          "format": "float",
+          "type": "number"
+        },
+        "turn_deg": {
+          "default": 180.0,
+          "format": "float",
+          "type": "number"
+        },
+        "units": {
+          "$ref": "#/$defs/GyroUnits",
+          "default": "legacy"
+        }
+      },
+      "type": "object"
+    },
+    "GyroUnits": {
+      "oneOf": [
+        {
+          "const": "legacy",
+          "type": "string"
+        },
+        {
+          "const": "turn",
+          "type": "string"
+        },
+        {
+          "const": "real",
+          "type": "string"
+        }
+      ]
+    },
+    "Tuning": {
+      "properties": {
+        "curve_left": {
+          "$ref": "#/$defs/Curve",
+          "default": "linear"
+        },
+        "curve_right": {
+          "$ref": "#/$defs/Curve",
+          "default": "linear"
+        },
+        "deadzone_left": {
+          "default": 0,
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "deadzone_right": {
+          "default": 0,
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gyro": {
+          "$ref": "#/$defs/GyroTuning",
+          "default": {
+            "accel": 0.0,
+            "accel_speed": 150.0,
+            "axes": "turn",
+            "button": null,
+            "deadzone": 2.0,
+            "flick": false,
+            "flick_smooth_ms": 0,
+            "flick_threshold": 90,
+            "flick_time_ms": 100,
+            "gate": "hold",
+            "invert_x": false,
+            "invert_y": false,
+            "limit": 100,
+            "mode": "off",
+            "mouse_px_360": 8000.0,
+            "ratchet_button": null,
+            "real_world": 1.0,
+            "sensitivity": 1.0,
+            "smooth_threshold": 30.0,
+            "smooth_window_ms": 0,
+            "smoothing": 0,
+            "stick_turn_dps": 180.0,
+            "turn_deg": 180.0,
+            "units": "turn"
+          }
+        },
+        "invert_lx": {
+          "default": false,
+          "type": "boolean"
+        },
+        "invert_ly": {
+          "default": false,
+          "type": "boolean"
+        },
+        "invert_rx": {
+          "default": false,
+          "type": "boolean"
+        },
+        "invert_ry": {
+          "default": false,
+          "type": "boolean"
+        },
+        "outer_left": {
+          "default": 0,
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "outer_right": {
+          "default": 0,
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "remap": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "shift_button": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "shift_remap": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "swap_ab": {
+          "default": false,
+          "type": "boolean"
+        },
+        "swap_sticks": {
+          "default": false,
+          "type": "boolean"
+        },
+        "swap_triggers_bumpers": {
+          "default": false,
+          "type": "boolean"
+        },
+        "swap_xy": {
+          "default": false,
+          "type": "boolean"
+        },
+        "turbo_buttons": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "turbo_hz": {
+          "default": 10,
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "turbo_mode": {
+          "$ref": "#/$defs/TurboMode",
+          "default": "hold"
+        }
+      },
+      "type": "object"
+    },
+    "TurboMode": {
+      "oneOf": [
+        {
+          "const": "hold",
+          "type": "string"
+        },
+        {
+          "const": "toggle",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "https://github.com/Braveras/cloakpad/schema/library-entry.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One file of the built-in profile library (profiles/<id>.json). Unknown fields are rejected. Semantic rules (verified/notes consistency, process names, ranges) are enforced by cloakpad_core::library::parse.",
+  "properties": {
+    "author": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "match": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "name": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "output": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "passthrough": {
+      "default": false,
+      "type": "boolean"
+    },
+    "schema": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "tags": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "tuning": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Tuning"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "verified": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "name",
+    "description",
+    "author",
+    "verified",
+    "notes"
+  ],
+  "title": "Cloakpad profile library entry",
+  "type": "object"
+}

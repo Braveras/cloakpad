@@ -5,6 +5,7 @@ use std::{fs, io, path::{Path, PathBuf}};
 
 /// Ajustes de botones y sticks que se aplican antes de emitir el mando virtual.
 /// Curva de respuesta de un stick tras la zona muerta.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Curve {
@@ -23,6 +24,7 @@ pub fn valid_button(name: &str) -> bool {
 }
 
 /// Modo del turbo.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum TurboMode {
@@ -34,6 +36,7 @@ pub enum TurboMode {
 }
 
 /// Qué hace el giroscopio.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum GyroMode {
@@ -47,6 +50,7 @@ pub enum GyroMode {
 }
 
 /// Cómo se sostiene el mando: qué giros cuentan como «mirar a los lados».
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum GyroAxes {
@@ -58,6 +62,7 @@ pub enum GyroAxes {
 }
 
 /// Cómo se usa el botón de activación del giro.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum GyroGate {
@@ -69,6 +74,7 @@ pub enum GyroGate {
 }
 
 /// En qué unidades se expresa la sensibilidad del giroscopio.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum GyroUnits {
@@ -118,6 +124,7 @@ pub const GYRO_DZ_MAX: f32 = 20.0;
 pub const GYRO_LIMIT_MIN: u8 = 10;
 
 /// Ajustes del giroscopio (dentro de `Tuning`, así que también por perfil). Ver `gyro.rs`.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct GyroTuning {
@@ -213,6 +220,7 @@ pub const TURBO_HZ_DEFAULT: u8 = 10;
 pub const TURBO_HZ_MIN: u8 = 1;
 pub const TURBO_HZ_MAX: u8 = 30;
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Tuning {
@@ -290,6 +298,7 @@ impl Tuning {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Profile {
@@ -313,6 +322,7 @@ impl Default for Profile {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Settings {
@@ -341,6 +351,19 @@ pub struct Settings {
     pub library_ignored: Vec<String>,
     pub tuning: Tuning,
     pub profiles: Vec<Profile>,
+    /// Local control channel (named pipe) used by the CLI and MCP server. Off by default; see `crate::control`.
+    pub control: ControlSettings,
+}
+
+/// Settings of the local control channel (`crate::control`). Deliberately NOT part of the shareable export
+/// (`export_settings` / `import_settings`), so a pasted configuration can never switch it on.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct ControlSettings {
+    /// Let other programs running as the same Windows user (CLI, MCP server, AI agents) control Cloakpad
+    /// through the named pipe `cloakpad-control-<user>`. Default: `false`.
+    pub enabled: bool,
 }
 
 impl Default for Settings {
@@ -359,6 +382,7 @@ impl Default for Settings {
             library_ignored: vec![],
             tuning: Tuning::default(),
             profiles: vec![],
+            control: ControlSettings::default(),
         }
     }
 }
@@ -411,6 +435,17 @@ impl Settings {
     }
 
     pub fn load() -> (Self, Option<String>) { Self::load_from(&Self::path()) }
+
+    /// Reads the settings file WITHOUT side effects (unlike [`Settings::load`], a corrupt file is not moved
+    /// aside). A missing file gives the defaults. Used by the read-only CLI commands.
+    pub fn read_only() -> Result<Self, String> {
+        let text = match fs::read_to_string(Self::path()) {
+            Ok(t) => t,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(e) => return Err(format!("cannot read settings: {e}")),
+        };
+        serde_json::from_str::<Settings>(text.trim_start_matches('\u{feff}')).map(Settings::sanitized).map_err(|e| format!("settings file is not valid: {e}"))
+    }
 
     pub fn load_from(path: &Path) -> (Self, Option<String>) {
         let text = match fs::read_to_string(path) {

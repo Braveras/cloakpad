@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod control;
 mod feedback;
 
 use cloakpad_core::{
@@ -575,13 +576,15 @@ fn main() {
 
     tauri::Builder::default()
         .manage(Engine::start())
+        .manage(control::ControlHost::default())
         .invoke_handler(tauri::generate_handler![
             get_status, set_enabled, set_output, select_device, recalibrate, calibrate_gyro, set_tuning, clear_profile_tuning, export_settings,
             import_settings, set_option, set_rumble_strength, test_rumble,
             add_profile, remove_profile, set_profile_enabled, set_profile_output, set_profile_passthrough, list_apps, diagnose, fix,
             get_autostart, set_autostart, close_window, restore_now, dismiss_recovery, open_url, install_component, open_game_controllers, set_onboarded,
             set_language, feedback::feedback_state, feedback::feedback_prepare, feedback::open_logs_folder,
-            library::library_list, library::library_import, library::library_suggest, library::library_pref, library::share_profile
+            library::library_list, library::library_import, library::library_suggest, library::library_pref, library::share_profile,
+            control::control_info, control::set_control_enabled
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
@@ -602,13 +605,16 @@ fn main() {
             // Sin bandeja no se puede arrancar oculto: nadie podría abrir la ventana.
             let has_tray = app.handle().tray_by_id("main").is_some();
             if !(minimized && has_tray) { show_window(app.handle()); }
+            // Local control (CLI/MCP) only if the user switched it on in an earlier session.
+            control::start_if_enabled(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())
         .expect("error al construir la aplicación")
         .run(|app, event| {
             if let RunEvent::Exit = event {
-                // Al cerrar: detener el motor, que restaura las listas de HidHide.
+                // Al cerrar: cerrar el canal de control local y detener el motor, que restaura las listas de HidHide.
+                app.state::<control::ControlHost>().stop();
                 app.state::<Engine>().shutdown();
                 lock::clear_pid_file();
                 applog::end_session();
