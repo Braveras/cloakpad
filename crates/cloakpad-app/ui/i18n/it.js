@@ -237,6 +237,7 @@ I18N.add('it', {
   'm.gyroCalibMoved': 'Il controller si è mosso durante la calibrazione del giroscopio; resta la deriva precedente. Tienilo fermo su un tavolo e ripeti.',
   'm.gyroNa': 'Questo controller non ha un giroscopio compatibile.',
   'm.vigemCreate': 'Impossibile creare il controller virtuale: {1}',
+  'm.vigemNotReady': 'Il driver ViGEmBus non è ancora pronto (Windows potrebbe star ancora completando la configurazione). Cloakpad riproverà a breve. ({1})',
   'm.urlDenied': 'Indirizzo non consentito.',
   'm.browserFail': 'Impossibile aprire il browser: {1}',
   'm.joyFail': 'Impossibile aprire joy.cpl: {1}',

@@ -241,6 +241,7 @@ I18N.add('en', {
   'm.gyroCalibMoved': 'The controller moved during gyroscope calibration; the previous bias is kept. Keep it still on a table and try again.',
   'm.gyroNa': 'This controller has no compatible gyroscope.',
   'm.vigemCreate': 'Couldn’t create the virtual controller: {1}',
+  'm.vigemNotReady': 'The ViGEmBus driver isn’t ready yet (Windows may still be setting it up). Cloakpad will try again shortly. ({1})',
   'm.urlDenied': 'Address not allowed.',
   'm.browserFail': 'Couldn’t open the browser: {1}',
   'm.joyFail': 'Couldn’t open joy.cpl: {1}',

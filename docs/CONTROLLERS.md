@@ -1,6 +1,6 @@
 # Supported controllers
 
-Cloakpad is built for any gamepad: it hides the real one and gives games a virtual Xbox 360 or DualShock 4. In practice, only the Switch Pro is verified on real hardware so far; the others below are implemented but experimental.
+Cloakpad is built for any gamepad: it hides the real one and gives games a virtual Xbox 360 or DualShock 4. In practice, only the Switch Pro (by the author) and one PowerA wired pad (by a tester) are verified on real hardware so far; the others below are implemented but experimental.
 
 | Controller | Status | Notes |
 |---|---|---|
@@ -9,7 +9,8 @@ Cloakpad is built for any gamepad: it hides the real one and gives games a virtu
 | DualShock 4 (USB) | Experimental, **never tested with real hardware** | Written from the Linux driver documentation. Rumble is not forwarded and the gyro is not read |
 | DualSense and DualSense Edge (USB) | Experimental, **never tested with real hardware** | Same: rumble is not forwarded and the gyro is not read |
 | DualShock 4 and DualSense (Bluetooth) | Experimental, **no hardware** | Reports 0x11 / 0x31 with CRC32, following `hid-sony` / `hid-playstation`; rumble not forwarded, gyro not read |
-| Other generic HID gamepads | Experimental, **never tested with real hardware** | Parsed from the HID descriptor: d-pad, sticks and buttons 1-11 in the usual DirectInput order. Synthetic reports only. First field report (1 tester, USB, a generic pad that identifies itself as "Xbox One For Windows", 045E:02FF): Cloakpad detected it and turned Cloak on; **no game was tried yet**, so what works is still unknown |
+| PowerA wired pad (USB), reports itself as "Xbox One For Windows" (045E:02FF) | **Verified** by one tester (field report) | Detected, Cloak enabled and the virtual Xbox 360 created. Only this model over USB: other pads sharing that ID or other connections are not confirmed. The first start right after installing ViGEmBus showed `WinError(483)` and recovered on its own; Cloakpad now retries that automatically |
+| Other generic HID gamepads | Experimental, **never tested with real hardware** | Parsed from the HID descriptor: d-pad, sticks and buttons 1-11 in the usual DirectInput order. Synthetic reports only. |
 | Joy-Con, GameCube adapter, Switch 2, DualShock 3, Steam Controller / Steam Deck | **Not supported** | Proprietary protocols; deliberately ignored |
 | Xbox pads (XInput) | Not supported as input | Games already understand them; they are not detected |
 

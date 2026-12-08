@@ -19,7 +19,8 @@ Xbox 360 o DualShock 4 virtual** con tus ajustes aplicados. Juega con un mando q
 «veo mi mando duplicado» y ten perfiles por juego, remapeo, vibración y (si el mando lo tiene) apuntado con giroscopio en un solo sitio.
 
 > **Estado: v0.1, pre-release.** La idea vale para cualquier mando, pero hasta ahora solo el **mando Nintendo Switch Pro
-> (USB y Bluetooth)** está **verificado con hardware real**. DualShock 4, DualSense y mandos HID genéricos están
+> (USB y Bluetooth)** está **verificado con hardware real por el autor**, y un **mando PowerA con cable (USB)** lo ha
+> confirmado una persona que lo probó. DualShock 4, DualSense y otros mandos HID genéricos están
 > implementados pero son **experimentales**; Joy-Con y otros no están soportados (ver [mandos soportados](docs/CONTROLLERS.md)).
 > Plataforma: **Windows 10/11 (verificado en Windows 11)**.
 

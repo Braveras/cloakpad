@@ -237,6 +237,7 @@ I18N.add('fr', {
   'm.gyroCalibMoved': 'La manette a bougé pendant le calibrage du gyroscope ; le biais précédent est conservé. Laissez-la immobile sur une table et recommencez.',
   'm.gyroNa': 'Cette manette n\'a pas de gyroscope compatible.',
   'm.vigemCreate': 'Impossible de créer la manette virtuelle : {1}',
+  'm.vigemNotReady': 'Le pilote ViGEmBus n’est pas encore prêt (Windows le configure peut-être encore). Cloakpad réessaiera sous peu. ({1})',
   'm.urlDenied': 'Adresse non autorisée.',
   'm.browserFail': 'Impossible d’ouvrir le navigateur : {1}',
   'm.joyFail': 'Impossible d’ouvrir joy.cpl : {1}',

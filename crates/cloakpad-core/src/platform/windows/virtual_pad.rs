@@ -17,22 +17,52 @@ pub enum VirtualPad {
     Ds4(DualShock4Wired<Client>),
 }
 
+/// Right after ViGEmBus is installed the bus answers, but plugging a controller can fail for a few seconds
+/// (a field report: `WinError(483)` on the first start). These errors are retried a few times before giving up.
+const PLUG_ATTEMPTS: u32 = 6;
+const PLUG_PAUSE: std::time::Duration = std::time::Duration::from_millis(600);
+
+/// Errors worth retrying: the driver answered but is not ready. A missing or incompatible bus is not.
+fn transient(e: &vigem_client::Error) -> bool {
+    matches!(e, vigem_client::Error::WinError(_) | vigem_client::Error::TargetNotReady)
+}
+
+fn plug_once(kind: OutputKind) -> Result<VirtualPad, vigem_client::Error> {
+    let client = Client::connect()?;
+    match kind {
+        OutputKind::Xbox360 => {
+            let mut v = Xbox360Wired::new(client, TargetId::XBOX360_WIRED);
+            v.plugin()?;
+            v.wait_ready()?;
+            Ok(VirtualPad::Xbox(v))
+        }
+        OutputKind::DualShock4 => {
+            let mut v = DualShock4Wired::new(client, TargetId::DUALSHOCK4_WIRED);
+            v.plugin()?;
+            v.wait_ready()?;
+            Ok(VirtualPad::Ds4(v))
+        }
+    }
+}
+
 impl VirtualGamepad for VirtualPad {
     fn plug(kind: OutputKind) -> Result<Self, String> {
-        let client = Client::connect().map_err(|e| format!("Couldn’t connect to ViGEmBus: {e:?}"))?;
-        let err = |e| format!("Couldn’t create the virtual controller: {e:?}");
-        match kind {
-            OutputKind::Xbox360 => {
-                let mut v = Xbox360Wired::new(client, TargetId::XBOX360_WIRED);
-                v.plugin().map_err(err)?;
-                v.wait_ready().map_err(err)?;
-                Ok(VirtualPad::Xbox(v))
-            }
-            OutputKind::DualShock4 => {
-                let mut v = DualShock4Wired::new(client, TargetId::DUALSHOCK4_WIRED);
-                v.plugin().map_err(err)?;
-                v.wait_ready().map_err(err)?;
-                Ok(VirtualPad::Ds4(v))
+        let mut attempt = 1;
+        loop {
+            match plug_once(kind) {
+                Ok(v) => return Ok(v),
+                Err(e) if transient(&e) && attempt < PLUG_ATTEMPTS => {
+                    crate::applog::warn(format!("Virtual controller not ready yet (attempt {attempt}/{PLUG_ATTEMPTS}): {e:?}"));
+                    attempt += 1;
+                    std::thread::sleep(PLUG_PAUSE);
+                }
+                Err(e) if transient(&e) => {
+                    return Err(format!("The ViGEmBus driver isn’t ready yet (Windows may still be setting it up). Cloakpad will try again shortly. ({e:?})"));
+                }
+                Err(e @ (vigem_client::Error::BusNotFound | vigem_client::Error::BusAccessFailed(_) | vigem_client::Error::BusVersionMismatch)) => {
+                    return Err(format!("Couldn’t connect to ViGEmBus: {e:?}"));
+                }
+                Err(e) => return Err(format!("Couldn’t create the virtual controller: {e:?}")),
             }
         }
     }

@@ -26,6 +26,19 @@ pub struct DeviceInfo {
     pub all_ids: Vec<String>,
 }
 
+/// Specific pads (VID:PID + connection) a tester confirmed on real hardware, besides the models `PadModel::verified` covers.
+/// A generic HID pad is only listed after a field report; the model alone does not make it verified.
+const VERIFIED_PADS: &[(u16, u16, Bus)] = &[
+    (0x045E, 0x02FF, Bus::Usb), // PowerA wired pad that identifies itself as "Xbox One For Windows" (USB), field report
+];
+
+impl DeviceInfo {
+    /// Tested with real hardware: a verified model, or one of the field-reported pads above.
+    pub fn verified(&self) -> bool {
+        self.model.verified() || VERIFIED_PADS.contains(&(self.vid, self.pid, self.bus))
+    }
+}
+
 /// Connection type of an HID device. The path / Instance ID wins when conclusive (`BTHENUM`, the HID profile
 /// UUID, `HID\VID_`); otherwise hidapi's `bus_type()`.
 pub fn bus_of(d: &hidapi::DeviceInfo, id: &str) -> Bus {
@@ -190,6 +203,15 @@ impl Input {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn field_reported_pads_are_verified_only_for_their_id_and_bus() {
+        let mk = |vid, pid, bus, model| DeviceInfo { id: "x".into(), model, name: "n".into(), vid, pid, path: CString::new("x").unwrap(), bus, all_ids: vec![] };
+        assert!(mk(0x045E, 0x02FF, Bus::Usb, PadModel::Generic).verified());
+        assert!(!mk(0x045E, 0x02FF, Bus::Bluetooth, PadModel::Generic).verified()); // not tested over Bluetooth
+        assert!(!mk(0x1234, 0x5678, Bus::Usb, PadModel::Generic).verified()); // other generic pads stay experimental
+        assert!(mk(0x057E, 0x2009, Bus::Usb, PadModel::SwitchPro).verified());
+    }
 
     #[test]
     fn unsupported() {

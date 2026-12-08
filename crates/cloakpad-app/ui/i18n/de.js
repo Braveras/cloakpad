@@ -237,6 +237,7 @@ I18N.add('de', {
   'm.gyroCalibMoved': 'Der Controller hat sich während der Gyroskop-Kalibrierung bewegt; der bisherige Offset bleibt erhalten. Lege ihn ruhig auf einen Tisch und wiederhole es.',
   'm.gyroNa': 'Dieser Controller hat kein kompatibles Gyroskop.',
   'm.vigemCreate': 'Der virtuelle Controller konnte nicht erstellt werden: {1}',
+  'm.vigemNotReady': 'Der ViGEmBus-Treiber ist noch nicht bereit (Windows richtet ihn möglicherweise noch ein). Cloakpad versucht es gleich erneut. ({1})',
   'm.urlDenied': 'Adresse nicht erlaubt.',
   'm.browserFail': 'Der Browser konnte nicht geöffnet werden: {1}',
   'm.joyFail': 'joy.cpl konnte nicht geöffnet werden: {1}',

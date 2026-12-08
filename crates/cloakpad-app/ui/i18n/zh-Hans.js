@@ -237,6 +237,7 @@ I18N.add('zh-Hans', {
   'm.gyroCalibMoved': '校准陀螺仪时手柄移动了；保留之前的偏置。请将其静止放在桌上后重试。',
   'm.gyroNa': '此手柄没有兼容的陀螺仪。',
   'm.vigemCreate': '无法创建虚拟手柄：{1}',
+  'm.vigemNotReady': 'ViGEmBus 驱动尚未就绪（Windows 可能仍在配置）。Cloakpad 稍后会重试。（{1}）',
   'm.urlDenied': '不允许访问该地址。',
   'm.browserFail': '无法打开浏览器：{1}',
   'm.joyFail': '无法打开 joy.cpl：{1}',

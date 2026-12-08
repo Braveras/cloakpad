@@ -250,6 +250,7 @@ I18N.add('es', {
   'm.gyroCalibMoved': 'El mando se movió durante la calibración del giroscopio; se mantiene el sesgo anterior. Déjalo quieto sobre la mesa y repite.',
   'm.gyroNa': 'Este mando no tiene giroscopio compatible.',
   'm.vigemCreate': 'No se pudo crear el mando virtual: {1}',
+  'm.vigemNotReady': 'El driver ViGEmBus aún no está listo (puede que Windows todavía lo esté preparando). Cloakpad lo reintentará en breve. ({1})',
   'm.urlDenied': 'Dirección no permitida.',
   'm.browserFail': 'No se pudo abrir el navegador: {1}',
   'm.joyFail': 'No se pudo abrir joy.cpl: {1}',

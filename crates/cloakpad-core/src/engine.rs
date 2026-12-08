@@ -39,7 +39,7 @@ pub struct DeviceView {
 
 impl From<&DeviceInfo> for DeviceView {
     fn from(d: &DeviceInfo) -> Self {
-        Self { id: d.id.clone(), name: d.name.clone(), vid: d.vid, pid: d.pid, family: d.model.family().id(), verified: d.model.verified(), has_motion: d.model.has_motion(), bus: d.bus.id() }
+        Self { id: d.id.clone(), name: d.name.clone(), vid: d.vid, pid: d.pid, family: d.model.family().id(), verified: d.verified(), has_motion: d.model.has_motion(), bus: d.bus.id() }
     }
 }
 

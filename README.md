@@ -19,8 +19,8 @@ DualShock 4** with your settings applied. Play with a pad the game does not unde
 twice" problem, and get per-game profiles, remapping, rumble and (where the pad has it) gyro aiming, all in one place.
 
 > **Status: v0.1, pre-release.** The idea works for any gamepad, but so far only the **Nintendo Switch Pro controller
-> (USB and Bluetooth)** is **verified on real hardware**. DualShock 4, DualSense and generic HID pads are implemented but
-> **experimental**; Joy-Con and others are unsupported (see [supported controllers](docs/CONTROLLERS.md)).
+> (USB and Bluetooth)** is **verified on real hardware by the author**, and one **PowerA wired pad (USB)** was confirmed by a
+> tester. DualShock 4, DualSense and other generic HID pads are implemented but **experimental**; Joy-Con and others are unsupported (see [supported controllers](docs/CONTROLLERS.md)).
 > Platform: **Windows 10/11 (verified on Windows 11)**.
 
 ## Demo

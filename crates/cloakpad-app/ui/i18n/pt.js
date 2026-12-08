@@ -237,6 +237,7 @@ I18N.add('pt', {
   'm.gyroCalibMoved': 'O controle se mexeu durante a calibração do giroscópio; o viés anterior foi mantido. Deixe-o parado sobre a mesa e repita.',
   'm.gyroNa': 'Este controle não tem giroscópio compatível.',
   'm.vigemCreate': 'Não foi possível criar o controle virtual: {1}',
+  'm.vigemNotReady': 'O driver ViGEmBus ainda não está pronto (o Windows pode ainda estar configurando-o). O Cloakpad tentará de novo em breve. ({1})',
   'm.urlDenied': 'Endereço não permitido.',
   'm.browserFail': 'Não foi possível abrir o navegador: {1}',
   'm.joyFail': 'Não foi possível abrir o joy.cpl: {1}',
