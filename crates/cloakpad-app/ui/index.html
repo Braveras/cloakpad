@@ -1884,7 +1884,7 @@
   }
   // "Install for me" (core/src/install.rs): downloads the official installer, verifies the signature and runs it with UAC.
   const INST = { hh: ['hidhide', 'HidHide'], vg: ['vigem', 'ViGEmBus'] };
-  const inst = { busy: false, msg: { hh: null, vg: null }, kind: { hh: '', vg: '' } };
+  const inst = { busy: false, msg: { hh: null, vg: null }, kind: { hh: '', vg: '' }, pre: { hh: '', vg: '' } };
   async function wizInstall(k) {
     if (inst.busy) return;
     inst.busy = true; inst.kind[k] = ''; inst.msg[k] = () => t('inst.stage.query');
@@ -1903,11 +1903,13 @@
   // Main-screen shortcut: one button installs whatever is missing (HidHide, then ViGEmBus), no need to open the wizard.
   async function fixInstall() {
     if (inst.busy || !last) return;
-    for (const k of ['hh', 'vg']) {
-      if (k === 'hh' ? last.hidhide_ok : last.vigem_ok) continue;
+    const todo = ['hh', 'vg'].filter((k) => !(k === 'hh' ? last.hidhide_ok : last.vigem_ok));
+    todo.forEach((k, i) => { inst.pre[k] = todo.length > 1 ? '(' + (i + 1) + '/' + todo.length + ') ' : ''; }); // "(1/2) " in front of the progress text
+    for (const k of todo) {
       const r = await wizInstall(k);
       if (!r.ok || r.code === 'reboot') break; // an error or a pending reboot: stop and show it
     }
+    inst.pre.hh = inst.pre.vg = '';
   }
   // Shows the button while a component is missing, and the install progress/result instead of the generic note.
   function fixRender() {
@@ -1917,7 +1919,7 @@
     b.hidden = !miss && !inst.busy; b.disabled = inst.busy; $('fix2').hidden = b.hidden; $('fix2').disabled = inst.busy;
     const k = ['hh', 'vg'].find((x) => inst.msg[x] && (inst.busy || (x === 'hh' ? !s.hidhide_ok : !s.vigem_ok)));
     if (k && (miss || inst.busy)) {
-      const note = $('note'), text = inst.msg[k]();
+      const note = $('note'), text = inst.pre[k] + inst.msg[k]();
       if (note.textContent !== text) note.textContent = text;
       note.className = 'note' + (inst.kind[k] ? ' ' + (inst.kind[k] === 'err' ? 'err' : 'warn') : '');
     }
