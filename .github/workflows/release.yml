@@ -103,7 +103,7 @@ jobs:
             dist/Cloakpad-portable-x64-${{ env.VERSION }}.zip
             dist/SHA256SUMS.txt
           generate_release_notes: true
-          prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
 
       - name: Manifests ready for winget and Scoop (workflow artifact)
         uses: actions/upload-artifact@v4

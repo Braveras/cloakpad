@@ -51,8 +51,8 @@ twice" problem, and get per-game profiles, remapping, rumble and (where the pad 
 
 ## Get started
 
-1. Download the installer from the [releases page](https://github.com/Braveras/cloakpad/releases) (Cloakpad is still a
-   pre-release; per-user, no administrator rights), or use Scoop:
+1. Download the installer from the [releases page](https://github.com/Braveras/cloakpad/releases) (Cloakpad is still an
+   early v0.x release; per-user, no administrator rights), or use Scoop:
    `scoop bucket add braveras https://github.com/Braveras/scoop-bucket` then `scoop install cloakpad`
    (winget is coming: the package is under review). You can also [build from source](CONTRIBUTING.md).
 2. On first launch the wizard checks for [HidHide](https://github.com/nefarius/HidHide) and

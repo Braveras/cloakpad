@@ -51,8 +51,8 @@ Xbox 360 o DualShock 4 virtual** con tus ajustes aplicados. Juega con un mando q
 
 ## Primeros pasos
 
-1. Descarga el instalador desde la [página de versiones](https://github.com/Braveras/cloakpad/releases) (Cloakpad aún es
-   una pre-release; por usuario, sin permisos de administrador), o usa Scoop:
+1. Descarga el instalador desde la [página de versiones](https://github.com/Braveras/cloakpad/releases) (Cloakpad es aún
+   una versión 0.x temprana; por usuario, sin permisos de administrador), o usa Scoop:
    `scoop bucket add braveras https://github.com/Braveras/scoop-bucket` y `scoop install cloakpad`
    (winget llegará pronto: el paquete está en revisión). También puedes [compilarlo](CONTRIBUTING.md).
 2. Al abrirlo por primera vez, el asistente detecta [HidHide](https://github.com/nefarius/HidHide) y

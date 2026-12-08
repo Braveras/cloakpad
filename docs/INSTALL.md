@@ -23,7 +23,7 @@ On first launch a wizard walks you through installing whatever is missing.
 
 ## Installation
 
-Pick one, all from the [releases page](https://github.com/Braveras/cloakpad/releases) (Cloakpad is still a pre-release):
+Pick one, all from the [releases page](https://github.com/Braveras/cloakpad/releases) (Cloakpad is still an early v0.x release):
 
 * **Installer**: `Cloakpad_<version>_x64-setup.exe`. It installs **without administrator rights**, for your user only
   (it downloads Microsoft's WebView2 bootstrapper if WebView2 is missing).

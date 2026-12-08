@@ -101,7 +101,7 @@ Get-FileHash .\target\release\bundle\nsis\Cloakpad_*_x64-setup.exe -Algorithm SH
 * `.github/workflows/release.yml`: when a `v*` tag is pushed: checks that the tag matches the version, runs
   the tests, builds the CLI, installs `tauri-cli`, runs `cargo tauri build` (NSIS), assembles the portable zip
   (`Cloakpad-portable-x64-<ver>.zip` with app + CLI + licenses), **signs with SignPath only if the secret
-  `SIGNPATH_API_TOKEN` exists**, computes `SHA256SUMS.txt`, publishes the release (marked *pre-release* while it is `v0.x`, with
+  `SIGNPATH_API_TOKEN` exists**, computes `SHA256SUMS.txt`, publishes the release (a normal release; only tags with a `-` such as `v0.2.0-rc1` are marked *pre-release*, with
   auto-generated notes) and uploads the filled-in winget and Scoop manifests as a workflow artifact
   (`tools/render-manifests.ps1`).
 * Templates: `packaging/winget/` (the 3 YAML files for 0.1.0 with `<INSTALLER_SHA256>`) and `packaging/scoop/cloakpad.json`
