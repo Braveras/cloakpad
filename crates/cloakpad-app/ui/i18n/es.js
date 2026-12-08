@@ -18,7 +18,7 @@ I18N.add('es', {
 
   // ── main-screen notes ──
   'note.crashed': 'Error interno: reinicia Cloakpad. Tu mando físico vuelve a estar visible.',
-  'note.missing': 'Falta un componente de Windows ({list}). Instálalo y reinicia Cloakpad; tu mando sigue funcionando mientras tanto.',
+  'note.missing': 'Falta un componente de Windows ({list}). Cloakpad puede instalarlo por ti; tu mando sigue funcionando mientras tanto.',
   'note.waitEnabled': 'Se activará en cuanto conectes el mando.',
   'note.connect': 'Conecta tu mando por USB (con cable de datos) o empareja el Bluetooth de tu PC.',
   'note.experimental': '{name}: soporte experimental, aún sin probar con un mando real.',

@@ -17,7 +17,7 @@ I18N.add('en', {
   'err.prefix': 'Error: {e}',
 
   'note.crashed': 'Internal error: restart Cloakpad. Your physical controller is visible again.',
-  'note.missing': 'A Windows component is missing ({list}). Install it and restart Cloakpad; your controller keeps working in the meantime.',
+  'note.missing': 'A Windows component is missing ({list}). Cloakpad can install it for you; your controller keeps working in the meantime.',
   'note.waitEnabled': 'It will turn on as soon as you connect your controller.',
   'note.connect': 'Connect your controller over USB (data cable) or pair it with your PC’s Bluetooth.',
   'note.experimental': '{name}: experimental support, not yet tested with a real controller.',

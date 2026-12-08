@@ -420,6 +420,16 @@ async fn install_component(id: String, app: AppHandle) -> InstallReply {
     }
 }
 
+/// The NSIS installer leaves a marker next to the exe after a fresh interactive install; reading it consumes it.
+/// The interface then runs the same "Install for me" flow for whatever is missing (nothing is downloaded before
+/// the interface starts it, and Windows still asks for permission for each component).
+#[tauri::command]
+fn take_setup_flag() -> bool {
+    let Ok(exe) = std::env::current_exe() else { return false };
+    let Some(dir) = exe.parent() else { return false };
+    std::fs::remove_file(dir.join(".install-missing")).is_ok()
+}
+
 /// Opens Windows "Game Controllers" to see the virtual controller without opening a game.
 #[tauri::command]
 fn open_game_controllers() -> Result<(), String> {
@@ -603,7 +613,7 @@ fn main() {
             get_status, set_enabled, set_output, select_device, recalibrate, calibrate_gyro, set_tuning, clear_profile_tuning, export_settings,
             import_settings, set_option, set_rumble_strength, test_rumble,
             add_profile, remove_profile, set_profile_enabled, set_profile_output, set_profile_passthrough, list_apps, diagnose, fix,
-            get_autostart, set_autostart, close_window, restore_now, dismiss_recovery, open_url, install_component, open_game_controllers, set_onboarded,
+            get_autostart, set_autostart, close_window, restore_now, dismiss_recovery, open_url, install_component, take_setup_flag, open_game_controllers, set_onboarded,
             set_language, feedback::feedback_state, feedback::feedback_prepare, feedback::open_logs_folder,
             library::library_list, library::library_import, library::library_suggest, library::library_pref, library::share_profile, library::share_preview, library::share_import,
             control::control_info, control::set_control_enabled,

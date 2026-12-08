@@ -13,7 +13,7 @@ I18N.add('pt', {
   'err.prefix': 'Erro: {e}',
 
   'note.crashed': 'Erro interno: reinicie o Cloakpad. Seu controle físico voltou a ficar visível.',
-  'note.missing': 'Falta um componente do Windows ({list}). Instale-o e reinicie o Cloakpad; seu controle continua funcionando enquanto isso.',
+  'note.missing': 'Falta um componente do Windows ({list}). O Cloakpad pode instalá-lo para você; seu controle continua funcionando enquanto isso.',
   'note.waitEnabled': 'Será ativado assim que você conectar o controle.',
   'note.connect': 'Conecte seu controle por USB (cabo de dados) ou pareie com o Bluetooth do PC.',
   'note.experimental': '{name}: suporte experimental, ainda não testado com um controle real.',

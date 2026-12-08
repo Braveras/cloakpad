@@ -13,7 +13,7 @@ I18N.add('ja', {
   'err.prefix': 'エラー：{e}',
 
   'note.crashed': '内部エラー：Cloakpad を再起動してください。物理コントローラーは再び表示されています。',
-  'note.missing': 'Windows のコンポーネント（{list}）が見つかりません。インストールして Cloakpad を再起動してください。それまでコントローラーは通常どおり使えます。',
+  'note.missing': 'Windows のコンポーネント（{list}）が見つかりません。Cloakpad が代わりにインストールできます。それまでコントローラーは通常どおり使えます。',
   'note.waitEnabled': 'コントローラーを接続すると有効になります。',
   'note.connect': 'データ転送対応の USB ケーブルで接続するか、PC の Bluetooth でペアリングしてください。',
   'note.experimental': '{name}：試験的サポートです。実機ではまだ検証されていません。',

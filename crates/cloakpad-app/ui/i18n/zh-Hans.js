@@ -13,7 +13,7 @@ I18N.add('zh-Hans', {
   'err.prefix': '错误：{e}',
 
   'note.crashed': '内部错误：请重启 Cloakpad。你的实体手柄已重新可见。',
-  'note.missing': '缺少 Windows 组件（{list}）。请安装后重启 Cloakpad；在此期间手柄仍可正常使用。',
+  'note.missing': '缺少 Windows 组件（{list}）。Cloakpad 可以为你安装；在此期间手柄仍可正常使用。',
   'note.waitEnabled': '连接手柄后将自动开启。',
   'note.connect': '请用支持数据传输的 USB 线连接手柄，或通过电脑蓝牙配对。',
   'note.experimental': '{name}：实验性支持，尚未用真实手柄测试。',

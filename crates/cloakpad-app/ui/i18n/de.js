@@ -13,7 +13,7 @@ I18N.add('de', {
   'err.prefix': 'Fehler: {e}',
 
   'note.crashed': 'Interner Fehler: Starte Cloakpad neu. Dein physischer Controller ist wieder sichtbar.',
-  'note.missing': 'Eine Windows-Komponente fehlt ({list}). Installiere sie und starte Cloakpad neu; dein Controller funktioniert in der Zwischenzeit weiter.',
+  'note.missing': 'Eine Windows-Komponente fehlt ({list}). Cloakpad kann sie für dich installieren; dein Controller funktioniert in der Zwischenzeit weiter.',
   'note.waitEnabled': 'Wird aktiviert, sobald du den Controller verbindest.',
   'note.connect': 'Verbinde deinen Controller per USB (Datenkabel) oder koppel ihn über das Bluetooth deines PCs.',
   'note.experimental': '{name}: experimentelle Unterstützung, noch nicht mit einem echten Controller getestet.',

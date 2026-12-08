@@ -326,8 +326,10 @@
   .wiz .choice button:focus-visible, .wiz .btn:focus-visible, .wiz .dclose:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--v); }
   .wiz #wz-back { margin-right: auto; }
   .wiz footer { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 0 0; font-size: inherit; color: inherit; }
-  .btn.primary { background: linear-gradient(120deg, #6a4cff, #14c9ad); border-color: transparent; color: #fff; }
-  .btn.primary:hover:not(:disabled) { filter: brightness(1.1); background: linear-gradient(120deg, #6a4cff, #14c9ad); }
+  .btn.primary { background: linear-gradient(120deg, #6a4cff, #14c9ad) border-box; border-color: transparent; color: #fff; }
+  .btn.primary:hover:not(:disabled) { filter: brightness(1.1); background: linear-gradient(120deg, #6a4cff, #14c9ad) border-box; }
+  .fixbox { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 680px; }
+  .fixbox.on { padding: 14px 20px 16px; border-radius: 14px; background: rgba(255,198,92,.07); border: 1px solid rgba(255,198,92,.4); }
   .restmsg { font-size: 12px; color: var(--muted); min-height: 16px; margin-top: 8px; }
   .restmsg.ok { color: #9fe8da; } .restmsg.error { color: var(--bad); }
   /* localization: system fonts for Japanese/Chinese (Inter only ships Latin) */
@@ -469,7 +471,10 @@
     <svg viewBox="0 0 24 24"><path d="M12 3 19.5 6v5.5c0 4.4-3 8.1-7.5 9.5-4.5-1.4-7.5-5.1-7.5-9.5V6z"/></svg>
     <span id="go-t">Enable</span>
   </button>
-  <div class="note" id="note">&nbsp;</div>
+  <div class="fixbox" id="fixbox">
+    <div class="note" id="note">&nbsp;</div>
+    <button class="btn primary" id="fix" data-i18n="inst.btn" hidden>Install for me</button>
+  </div>
 </div>
 
 <div class="modal" id="wizard" hidden>
@@ -561,6 +566,7 @@
           <div class="pill" id="p-vg"><i class="d"></i>ViGEmBus</div>
           <div class="pill" id="p-hz"><i class="d"></i><span id="hz">— Hz</span></div>
         </div>
+        <button class="btn primary" id="fix2" data-i18n="inst.btn" hidden>Install for me</button>
         <div class="flow">
           <div class="node" id="n-pad"><div class="ic"><svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.4l-.9 3.2a2.5 2.5 0 0 1-4.2.9L14.5 15h-5l-2.2 2.5a2.5 2.5 0 0 1-4.2-.9l-.9-3.2A5 5 0 0 1 7 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.5" r=".6"/><circle cx="17.5" cy="12" r=".6"/></svg></div><div class="t" id="t-pad">Your controller</div><div class="s" id="s-pad">No controller</div></div>
           <div class="link" id="l1"></div>
@@ -1802,6 +1808,7 @@
     const note = $('note');
     if (note.textContent !== text) note.textContent = text;
     note.className = 'note' + (cls ? ' ' + cls : '');
+    fixRender();
   }
 
   // ── physical controller battery ──
@@ -1890,11 +1897,41 @@
     inst.kind[k] = key.startsWith('inst.err.') ? 'err' : (r.code === 'reboot' ? 'warn' : '');
     inst.msg[k] = () => t(key, { name: INST[k][1], detail: r.detail });
     if (last) wizRender(last);
+    fixRender();
+    return r;
   }
+  // Main-screen shortcut: one button installs whatever is missing (HidHide, then ViGEmBus), no need to open the wizard.
+  async function fixInstall() {
+    if (inst.busy || !last) return;
+    for (const k of ['hh', 'vg']) {
+      if (k === 'hh' ? last.hidhide_ok : last.vigem_ok) continue;
+      const r = await wizInstall(k);
+      if (!r.ok || r.code === 'reboot') break; // an error or a pending reboot: stop and show it
+    }
+  }
+  // Shows the button while a component is missing, and the install progress/result instead of the generic note.
+  function fixRender() {
+    const s = last; if (!s) return;
+    const miss = !s.hidhide_ok || !s.vigem_ok;
+    const b = $('fix'); $('fixbox').classList.toggle('on', miss || inst.busy);
+    b.hidden = !miss && !inst.busy; b.disabled = inst.busy; $('fix2').hidden = b.hidden; $('fix2').disabled = inst.busy;
+    const k = ['hh', 'vg'].find((x) => inst.msg[x] && (inst.busy || (x === 'hh' ? !s.hidhide_ok : !s.vigem_ok)));
+    if (k && (miss || inst.busy)) {
+      const note = $('note'), text = inst.msg[k]();
+      if (note.textContent !== text) note.textContent = text;
+      note.className = 'note' + (inst.kind[k] ? ' ' + (inst.kind[k] === 'err' ? 'err' : 'warn') : '');
+    }
+  }
+  $('fix').onclick = $('fix2').onclick = fixInstall;
+  // Right after a fresh install the installer asks the app to set up whatever is missing (see installer-hooks.nsh).
+  invoke('take_setup_flag').then((on) => {
+    if (on) setTimeout(() => { if (last && (!last.hidhide_ok || !last.vigem_ok)) fixInstall(); }, 2500); // let the engine run its first driver check
+  }).catch(() => {});
   T.event.listen('install-progress', (e) => {
     const [cid, stage] = e.payload, k = cid === 'vigem' ? 'vg' : 'hh';
     inst.msg[k] = () => t('inst.stage.' + stage, { name: INST[k][1] });
     if (last && wiz.open) wizRender(last);
+    fixRender();
   });
   function wizRender(s) {
     const row = (id, ok, okText, noText) => {

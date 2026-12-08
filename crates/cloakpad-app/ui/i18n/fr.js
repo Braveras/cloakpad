@@ -13,7 +13,7 @@ I18N.add('fr', {
   'err.prefix': 'Erreur : {e}',
 
   'note.crashed': 'Erreur interne : redémarrez Cloakpad. Votre manette physique est de nouveau visible.',
-  'note.missing': 'Il manque un composant Windows ({list}). Installez-le et redémarrez Cloakpad ; votre manette continue de fonctionner en attendant.',
+  'note.missing': 'Il manque un composant Windows ({list}). Cloakpad peut l’installer pour vous ; votre manette continue de fonctionner en attendant.',
   'note.waitEnabled': 'Cloak s’activera dès que vous connecterez la manette.',
   'note.connect': 'Branchez votre manette en USB (câble de données) ou associez-la au Bluetooth de votre PC.',
   'note.experimental': '{name} : prise en charge expérimentale, pas encore testée avec une vraie manette.',
